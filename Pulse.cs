@@ -7,9 +7,15 @@ using EFT.Communications;
 using Comfort.Common;
 namespace Echo;
 internal static class Pulse {
+ internal static BepInEx.Configuration.ConfigEntry<bool> flip;
+ sealed class Part {
+  public Renderer renderer;
+  public int count;
+ }
+ static readonly List<Part> active=new();
  sealed class Target {
   public Player player;
-  public List<SkinnedMeshRenderer> parts=new();
+  public List<Part> parts=new();
  }
  static readonly List<Target> targets=new();
  static Material edge,center;
@@ -19,7 +25,7 @@ internal static class Pulse {
  static bool visible;
  static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
  static void Stop(){
-  visible=false;targets.Clear();
+  visible=false;targets.Clear();active.Clear();
   if(cmd!=null){cmd.Release();cmd=null;}
   if(mask){mask.Release();UnityEngine.Object.Destroy(mask);mask=null;}
   if(edge)UnityEngine.Object.Destroy(edge);
@@ -51,8 +57,19 @@ internal static class Pulse {
     if(!p||!p.IsAI||(p.Position-me.Position).sqrMagnitude>10000||!Alive(p))continue;
     if(p.Profile?.Info?.Settings?.Role is not (WildSpawnType.infectedAssault or WildSpawnType.infectedScreamer or WildSpawnType.infectedCivil or WildSpawnType.infectedPmc or WildSpawnType.infectedLaborant))continue;
     var t=new Target{player=p};
-    foreach(var mesh in p.GetComponentsInChildren<SkinnedMeshRenderer>(false))
-     if(mesh&&mesh.sharedMesh)t.parts.Add(mesh);
+    // Cache all LODs, including ones disabled at scan time.
+    foreach(var mesh in p.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+     if(!mesh||!mesh.sharedMesh)continue;
+     t.parts.Add(new Part{renderer=mesh,count=mesh.sharedMesh.subMeshCount});
+    }
+    foreach(var item in p.GetComponentsInChildren<MeshRenderer>(true)){
+     if(!item)continue;
+     var filter=item.GetComponent<MeshFilter>();
+     if(!filter||!filter.sharedMesh)continue;
+     string label=(item.name+" "+filter.sharedMesh.name).ToLowerInvariant();
+     if(label.Contains("head")||label.Contains("body")||label.Contains("zombie")||label.Contains("infected")||label.Contains("boots")||label.Contains("glove"))
+      t.parts.Add(new Part{renderer=item,count=filter.sharedMesh.subMeshCount});
+    }
     if(t.parts.Count>0)targets.Add(t);
    }
    int n=targets.Count;
@@ -74,7 +91,7 @@ internal static class Pulse {
  }
  internal static void Draw(){
   if(!visible||Event.current.type!=EventType.Repaint)return;
-  var tint=GUI.color;int depth=GUI.depth;
+  var tint=GUI.color;int depth=GUI.depth;var matrix=GUI.matrix;
   try{
    var cam=Camera.main;if(!cam)return;
    float age=Time.unscaledTime-started;
@@ -83,26 +100,33 @@ internal static class Pulse {
     frame=Time.frameCount;
     cmd.Clear();cmd.SetRenderTarget(new RenderTargetIdentifier(mask));
     cmd.ClearRenderTarget(false,true,Color.clear);
-    var proj=GL.GetGPUProjectionMatrix(cam.projectionMatrix,true);
+    // Supply camera-space projection once. The command buffer handles the render target.
+    cmd.SetViewport(new Rect(0,0,mask.width,mask.height));
+    var proj=cam.projectionMatrix;
     var view=cam.worldToCameraMatrix;
     for(int i=targets.Count-1;i>=0;i--)if(!Alive(targets[i].player))targets.RemoveAt(i);
-    for(int pass=0;pass<5;pass++){
+    active.Clear();
+    foreach(var target in targets)foreach(var part in target.parts){
+     var renderer=part.renderer;
+     if(renderer&&renderer.enabled&&renderer.gameObject.activeInHierarchy)active.Add(part);
+    }
+    // Eight neighbouring pixels form the outside edge. Clear the shared interior last.
+    for(int pass=0;pass<9;pass++){
      var shift=Matrix4x4.identity;
-     shift.m03=(pass==0?-2f:pass==1?2f:0)/mask.width;
-     shift.m13=(pass==2?-2f:pass==3?2f:0)/mask.height;
+     int cell=pass==8?4:pass<4?pass:pass+1;
+     shift.m03=(cell%3-1)*2f/mask.width;
+     shift.m13=(cell/3-1)*2f/mask.height;
      cmd.SetViewProjectionMatrices(view,shift*proj);
-     foreach(var t in targets)foreach(var part in t.parts){
-      if(!part||!part.enabled||!part.gameObject.activeInHierarchy)continue;
-      var mesh=part.sharedMesh;if(!mesh)continue;
-      int count=mesh.subMeshCount;
-      for(int sub=0;sub<count;sub++)cmd.DrawRenderer(part,pass==4?center:edge,sub,0);
-     }
+     foreach(var part in active)
+      for(int sub=0;sub<part.count;sub++)cmd.DrawRenderer(part.renderer,pass==8?center:edge,sub,0);
     }
     Graphics.ExecuteCommandBuffer(cmd);
    }
-   GUI.depth=-850;GUI.color=new Color(1f,.46f,.13f,Mathf.Clamp01((2.5f-age)*2));
-   GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),mask);
-  }catch(Exception e){Fail(e);}finally{GUI.color=tint;GUI.depth=depth;}
+   GUI.matrix=Matrix4x4.identity;GUI.depth=-850;GUI.color=new Color(1f,.46f,.13f,Mathf.Clamp01((2.5f-age)*2));
+   var rect=cam.pixelRect;
+   rect.y=Screen.height-rect.yMax;
+   GUI.DrawTextureWithTexCoords(rect,mask,flip?.Value==true?new Rect(0,1,1,-1):new Rect(0,0,1,1));
+  }catch(Exception e){Fail(e);}finally{GUI.matrix=matrix;GUI.color=tint;GUI.depth=depth;}
  }
 }
 

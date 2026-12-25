@@ -9,7 +9,7 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
 namespace Echo;
-[BepInPlugin("sptecho.seasons.client","Resonance of Tarkov","0.28.7")]
+[BepInPlugin("sptecho.seasons.client","Resonance of Tarkov","0.28.8")]
 public sealed class Client:BasePlugin{
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -19,6 +19,7 @@ public sealed class Client:BasePlugin{
  string origin;
  public override void Load(){
   if(Environment.CommandLine.Contains("-batchmode",StringComparison.OrdinalIgnoreCase))return;
+  Pulse.flip=Config.Bind("Interface","Flip UAV vertically",false,"Flip only the UAV mask vertically / 仅上下翻转 UAV 轮廓");
   var english=Config.Bind("Interface","English",false,"Use English instead of Chinese");
   Language.English=english.Value;Language.Persist=value=>english.Value=value;
   var dataDir=Path.Combine(BepInEx.Paths.GameRootPath,"SPT_Runtime","SPT_Data");
