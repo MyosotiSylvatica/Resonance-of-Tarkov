@@ -1,0 +1,96 @@
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Net;
+using System.Text;
+using System.Threading.Tasks;
+using BepInEx;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Common.Http;
+namespace Echo;
+[BepInPlugin("sptecho.seasons.client","Resonance of Tarkov","0.28.7")]
+public sealed class Client:BasePlugin{
+ [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+ readonly string token=Guid.NewGuid().ToString("N");
+ readonly HttpListener server=new();
+ string origin;
+ public override void Load(){
+  if(Environment.CommandLine.Contains("-batchmode",StringComparison.OrdinalIgnoreCase))return;
+  var english=Config.Bind("Interface","English",false,"Use English instead of Chinese");
+  Language.English=english.Value;Language.Persist=value=>english.Value=value;
+  var dataDir=Path.Combine(BepInEx.Paths.GameRootPath,"SPT_Runtime","SPT_Data");
+  Task.Run(()=>PerkBook.Load(dataDir));
+  Task.Run(Keys);
+  try{RigPlugin.Install(this);}catch(Exception e){Log.LogWarning(e);}
+  NativeRank.Install(message=>Log.LogWarning(message));
+  RaidPerks.Install(message=>Log.LogWarning(message));
+  try{ModalInput.Install();}catch(Exception ex){Log.LogWarning(ex);}
+  try{AddComponent<SeasonMenu>();}catch(Exception ex){Log.LogError(ex);}
+ }
+ async Task Keys(){
+  bool held=false;
+  while(true){
+   await Task.Delay(100);
+   bool down=GetAsyncKeyState(0x11)<0 && GetAsyncKeyState(0x75)<0;
+   GetWindowThreadProcessId(GetForegroundWindow(),out var pid);
+   if(down&&!held&&pid==Environment.ProcessId){
+    try{
+     if(!server.IsListening){
+      var probe=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0);
+      probe.Start();
+      origin="http://127.0.0.1:"+((IPEndPoint)probe.LocalEndpoint).Port;
+      probe.Stop();
+      server.Prefixes.Clear();
+      server.Prefixes.Add(origin+"/");
+      server.Start();
+      _=Serve();
+     }
+     Process.Start(new ProcessStartInfo(origin+(Language.English?"/en#":"/#")+token){UseShellExecute=true});
+    }catch(Exception ex){Log.LogError(ex.Message);}
+   }
+   held=down;
+  }
+ }
+ async Task Serve(){
+  while(server.IsListening){
+   var ctx=await server.GetContextAsync();
+   var r=ctx.Request;
+   var res=ctx.Response;
+   try{
+    res.Headers["Cache-Control"]="no-store";
+    res.Headers["X-Frame-Options"]="DENY";
+    if(r.Url.GetLeftPart(UriPartial.Authority)!=origin){res.StatusCode=403;continue;}
+    byte[] bytes;
+    if((r.RawUrl=="/"||r.RawUrl=="/en")&&r.HttpMethod=="GET"){
+     res.ContentType="text/html; charset=utf-8";
+     bytes=File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(typeof(Client).Assembly.Location),r.RawUrl=="/en"?"Pass.en.html":"Pass.html"));
+    }else if((r.RawUrl=="/perks"||r.RawUrl=="/perks/en")&&r.HttpMethod=="POST"&&r.Headers["Origin"]==origin&&r.Headers["X-Echo"]==token){
+     res.ContentType="application/json; charset=utf-8";
+     bytes=Encoding.UTF8.GetBytes(PerkBook.Web(r.RawUrl=="/perks/en"));
+    }else if(r.RawUrl=="/api"&&r.HttpMethod=="POST"&&r.Headers["Origin"]==origin&&r.Headers["X-Echo"]==token&&r.ContentLength64 is >0 and <4096){
+     using var reader=new StreamReader(r.InputStream);
+     var payload=await reader.ReadToEndAsync();
+     var result=await RequestHandler.PostJsonAsync("/echo/v17/pass",payload);
+     res.ContentType="application/json";
+     RaidPerks.Web(result);bytes=Encoding.UTF8.GetBytes(result);
+    }else{res.StatusCode=403;continue;}
+    res.ContentLength64=bytes.Length;
+    await res.OutputStream.WriteAsync(bytes);
+   }catch(Exception ex){Log.LogError(ex.Message);try{res.StatusCode=502;}catch{}}
+   finally{res.Close();}
+  }
+ }
+}
+
+
+
+
+
+
+
+
+
+
