@@ -1,5 +1,31 @@
 # Changelog / 更新日志
 
+## 0.30.0 — Black Fox specializations & infection controls
+
+**Back up your profiles and update both server and clients.** Fika compatibility: Unknown. Build, automated regression tests and offline UI checks passed. Live raids and Fika co-op have not been verified.
+
+### Disable infected events
+Start the server once, stop it and edit `SPT_Runtime/user/mods/SPTEcho.Seasons/events.json`. Set **EnableInfectedZone** and **EnableHeavyInfectedZone** to **false** and restart. Both default to true. Existing configuration is upgraded automatically.
+
+- Disabled rolls become ordinary raids. Double XP and co-op event chances stay unchanged.
+- Disabling heavy infection also hides Special Ops and blocks reservations. To keep random heavy outbreaks but disable manual deployment, set **AllowHeavySelection** to false.
+- External Halloween events are independent. Infected kill objectives, including Containment, still require kills and may stall without another source of infected.
+
+### Black Fox
+Choose one specialization under Perks at pass level 5. First pick is free, subsequent switches cost 30 TC. Changes apply on your next PMC raid and persist through prestige.
+- Breacher — +20 kg carry limit, 15% less direct combat damage, −8% movement speed.
+- Assault — +15% magazine packing and unpacking speed, −15% recoil, +8% movement speed.
+- Recon — +20 ergonomics and a private 50 m AI scan every 60 seconds for 2 seconds. In infected zones the existing UAV instead reaches 125 m for 3 seconds.
+
+### Interface
+Redesigned daily market, ranks, tasks, campaign and orders. Supply orders now show item icons, available stash quantities and delivery progress. Achievement badges match the dossier.
+
+### 中文更新说明
+- 新增普通、重度感染区独立开关。关闭两类事件的方法见上方，修改后重启服务端。关闭重度会隐藏特殊行动并禁止预约。未调整感染者击杀目标，无感染者来源时战役「感染控制」可能停滞。
+- 黑狐专精三选一，通行证 5 级解锁，首次免费，切换 30 TC，下局 PMC 生效，转生继承。破障手强化负重和防护，突击手提升压卸弹与机动能力并降低后座，侦查手增加人机功效并提供个人扫描。
+- 重制黑市、段位、任务、战役与委托界面，新增回收物品图标、可交数量与交付进度，统一成就徽章。
+- 请先备份存档，双端同步更新。尚未实战及 Fika 联机验证。
+
 ## 0.29.0 · Test build / 测试版
 
 - Daily market at peak rank II. Six personal offers at 10–40% off, rounded to whole TC. Resets at 00:00 UTC+8. First reroll free, then 15 TC. Each item can be bought once per day across rerolls. Higher ranks expand the pool. Black Division also requires pass level 60.

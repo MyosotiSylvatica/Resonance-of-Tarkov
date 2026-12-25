@@ -9,6 +9,8 @@ using SPTarkov.Server.Core.Models.Spt.Config;
 namespace Echo;
 
 public sealed class EventOdds {
+ public bool EnableInfectedZone{get;set;}=true;
+ public bool EnableHeavyInfectedZone{get;set;}=true;
  public bool AllowHeavySelection{get;set;}=true;
  public int HeavyInfectionPercent{get;set;}=5;
  public int InfectionPercent{get;set;}=15;
@@ -20,12 +22,33 @@ public sealed class EventOdds {
  public void Validate(){
   if(HeavyInfectionPercent is <0 or >100||InfectionCap is <1 or >100||SpecialWaveLimit is <1 or >8||CoopPercent is <0 or >100||InfectionPercent is <0 or >100||DoubleXpPercent is <0 or >100||DoubleXpPercent+InfectionPercent>100||InfectionIntensity is <1 or >100)throw new InvalidDataException("Invalid raid event configuration");
  }
- public int Pick(int roll,bool supported,bool outdoor=true)=>roll<DoubleXpPercent?2:roll<DoubleXpPercent+InfectionPercent?(supported?1:0):roll<DoubleXpPercent+InfectionPercent+CoopPercent?3+(roll-DoubleXpPercent-InfectionPercent)%6:supported&&outdoor&&roll<DoubleXpPercent+InfectionPercent+CoopPercent+HeavyInfectionPercent?10:0;
+ public int Filter(int kind)=>kind switch{1 when !EnableInfectedZone=>0,10 when !EnableHeavyInfectedZone=>0,_=>kind};
+ public int Pick(int roll,bool supported,bool outdoor=true){
+  if(roll<DoubleXpPercent)return 2;
+  roll-=DoubleXpPercent;
+  if(roll<InfectionPercent)return supported?Filter(1):0;
+  roll-=InfectionPercent;
+  if(roll<CoopPercent)return 3+roll%6;
+  return supported&&outdoor&&roll-CoopPercent<HeavyInfectionPercent?Filter(10):0;
+ }
  public static EventOdds Load(string file){
+  lock(typeof(EventOdds))return ReadSettings(file);
+ }
+ static EventOdds ReadSettings(string file){
   try{
    if(!File.Exists(file))File.WriteAllText(file,JsonSerializer.Serialize(new EventOdds(),new JsonSerializerOptions{WriteIndented=true}));
-   var settings=JsonSerializer.Deserialize<EventOdds>(File.ReadAllText(file));settings.Validate();return settings;
-  }catch(Exception e){Console.Error.WriteLine("[Resonance] events disabled: "+e.Message);return new(){AllowHeavySelection=false,HeavyInfectionPercent=0,InfectionPercent=0,DoubleXpPercent=0,CoopPercent=0};}
+   var raw=File.ReadAllText(file);
+   var settings=JsonSerializer.Deserialize<EventOdds>(raw);settings.Validate();
+   var doc=System.Text.Json.Nodes.JsonNode.Parse(raw).AsObject();
+   if(doc.TryAdd(nameof(EnableInfectedZone),true)|doc.TryAdd(nameof(EnableHeavyInfectedZone),true)){
+    try{
+     File.WriteAllText(file+".upgrade",doc.ToJsonString(new JsonSerializerOptions{WriteIndented=true}));
+     File.Move(file+".upgrade",file,true);
+    }catch(IOException e){Console.Error.WriteLine("[Resonance] Could not update events.json: "+e.Message);}
+     catch(UnauthorizedAccessException e){Console.Error.WriteLine("[Resonance] Read-only events.json: "+e.Message);}
+   }
+   return settings;
+  }catch(Exception e){Console.Error.WriteLine("[Resonance] events disabled: "+e.Message);return new(){EnableInfectedZone=false,EnableHeavyInfectedZone=false,AllowHeavySelection=false,HeavyInfectionPercent=0,InfectionPercent=0,DoubleXpPercent=0,CoopPercent=0};}
  }
 }
 public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string file=null){
@@ -94,20 +117,20 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
     return -1;
    }
    if(!current.TryGetValue(user,out var ticket))return -1;
-   if(ticket.Bound&&(ticket.Room!=""||room==""))return ticket.Kind;
+   if(ticket.Bound&&(ticket.Room!=""||room==""))return odds.Filter(ticket.Kind);
    if(room==""&&ticket.Room!="") {room=ticket.Room;host=room.Split('/')[0];}
    waiting.Remove(user);
    if(room!=""){
     string key=room+"/"+ticket.Map;
     if(host!=ticket.Profile&&host!=user){
-     if(groups.TryGetValue(key,out var shared)){Join(ticket,shared);ticket.Kind=shared.Kind;ticket.Room=room;ticket.Bound=true;Save();return ticket.Kind;}
+     if(groups.TryGetValue(key,out var shared)){Join(ticket,shared);ticket.Kind=odds.Filter(shared.Kind);ticket.Room=room;ticket.Bound=true;Save();return odds.Filter(ticket.Kind);}
      var owner=current.FirstOrDefault(p=>p.Key==host||p.Value.Profile==host).Value;
      if(owner==null||owner.Map!=ticket.Map||Math.Abs((owner.Time-ticket.Time).TotalMinutes)>15||owner.Room!=""&&owner.Room!=room)return -1;
-     Join(ticket,owner);ticket.Kind=owner.Kind;owner.Room=room;
+     Join(ticket,owner);ticket.Kind=odds.Filter(owner.Kind);owner.Room=room;
     }
     groups[key]=ticket;ticket.Room=room;
    }
-   ticket.Bound=true;Save();return ticket.Kind;
+   ticket.Bound=true;Save();return odds.Filter(ticket.Kind);
   }
  }
  public bool Solo(string user,string raid){
@@ -151,7 +174,7 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
  public int Lookup(string user,string raid){
   lock(gate)return current.TryGetValue(user,out var ticket)&&ticket.Raid==raid?ticket.Kind:0;
  }
- public bool AllowSelection=>odds.AllowHeavySelection;
+ public bool AllowSelection=>odds.EnableHeavyInfectedZone&&odds.AllowHeavySelection;
  public bool LobbyReady(string user){lock(gate)return waiting.TryGetValue(user,out var entry)&&entry.Time>DateTime.UtcNow.AddMinutes(-5);}
  public void Start(string user,string profile,StartLocalRaidRequestData request,StartLocalRaidResponseData response,bool enabled,Func<bool,bool> activate=null){
   lock(gate){
@@ -179,6 +202,7 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
    else if(room!=""&&groups.TryGetValue(key,out var entry))kind=entry.Kind;
    else if(room!=""&&current.Values.FirstOrDefault(t=>t.Map==map&&t.Room==room) is {} peer)kind=peer.Kind;
    else kind=infected?1:odds.Pick(Random.Shared.Next(100),supported,!map.StartsWith("factory")&&map!="laboratory");
+   kind=odds.Filter(kind);
    if(kind is 1 or 10&&!infected){
     if(!supported)kind=0;
     else{

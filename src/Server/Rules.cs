@@ -97,6 +97,13 @@ public class State {
  public string Last{get;set;}="等待首局 PMC 结算";
  public int Level=>Math.Min(100,Xp/1000);
  public double? FenceBackup{get;set;}
+ public int Specialization{get;set;}
+ public bool ChooseSpecialization(int id,int previous,int quote,out int cost){
+  cost=Specialization==0?0:30;
+  if(Level<5||id is <1 or >3||previous!=Specialization||id==previous||cost!=quote)return false;
+  Specialization=id;
+  return true;
+ }
  public int PerkMode{get;set;}=1;
  public int[] OtherPicks{get;set;}=[];
  public void Switch(int mode){

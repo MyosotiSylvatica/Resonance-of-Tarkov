@@ -26,7 +26,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.29.0",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.30.0",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -157,6 +157,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
   if(rules.Season==2)S2.Install(seasons.Perks);
   var odds=EventOdds.Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"events.json"));
   rolls=new RaidEvents(odds,events,System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"rooms-s01.json"));rolls.Prune();
+  Console.WriteLine($"[Resonance] Infected zone={odds.EnableInfectedZone}, heavy={odds.EnableHeavyInfectedZone}, manual={rolls.AllowSelection}");
   if(globals?.Configuration?.SeasonActivity?.InfectionHalloween?.Enabled==true)
    Console.WriteLine("[Resonance] External Halloween event enabled. Check other mods if map selection is empty.");
   // Infection is rolled on the local raid response only. Leave the map selector untouched.
@@ -269,10 +270,13 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
   if(req.Action is "lobby" or "event"){
    var kind=rolls.Sync(id.ToString(),req.Host,req.Room,req.Action=="lobby");
    if(req.Action=="lobby")return JsonSerializer.Serialize(new{kind});
-   if(kind<0)return JsonSerializer.Serialize(new{kind,reason=rolls.PendingReason(id.ToString())});
-   rolls.Count(id.ToString(),req.Humans);
+   if(saves?.GetProfile(id)==null)return JsonSerializer.Serialize(new{kind=-1,reason=kind<0?rolls.PendingReason(id.ToString()):"profile-pending"});
    var picked=Read(id);
-   return JsonSerializer.Serialize(new{kind,token=rolls.Token(id.ToString()),s=new{PerkMode=rules.Season==2&&Day>=0&&Day<60?picked.PerkMode:1,picked.Perks}});
+   bool activeSeason=Day>=0&&Day<60;
+   var selection=new{PerkMode=rules.Season==2&&activeSeason?picked.PerkMode:1,picked.Perks,Specialization=activeSeason&&picked.Level>=5?picked.Specialization:0};
+   if(kind<0)return JsonSerializer.Serialize(new{kind,reason=rolls.PendingReason(id.ToString()),s=selection});
+   rolls.Count(id.ToString(),req.Humans);
+   return JsonSerializer.Serialize(new{kind,token=rolls.Token(id.ToString()),s=selection});
   }
   await gate.WaitAsync();
   try{
@@ -431,6 +435,10 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       if(j>=23&&s.Level<100)return Error("通行证满级后解锁官方文件");
       if(j<1||j==22||j>=prices.Length||!s.Receipts.Add(j==13?$"pack{s.Week}-13":$"b{s.Week}-{j}"))return Error("本周已兑换");
       item=j;count=quantities[j];cost=prices[j];break;
+     case "specialization":
+      if(!s.ChooseSpecialization(j,t,l,out cost))return Error("专精选择无效或价格已变化，请刷新 / Invalid specialization or stale quote");
+      msg="专精已装备，下局 PMC 生效 / Equipped for your next PMC raid";
+      break;
      case "perks":
       if(pmc.SeasonalPerks?.Any(p=>perks.Contains(p.ToString())&&!owned.Contains(p.ToString()))==true)return Error("已有其他赛季词条，请使用独立测试档");if(!(rules.Season==2?S2.Valid(req.Picks,s.Boost):State.Valid(req.Picks,s.Boost)))return Error("配点无效");
       if(s.Perks.Order().SequenceEqual(req.Picks.Order()))return Error("配点相同");
@@ -602,6 +610,8 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
 [Injectable(InjectionType.Singleton)]
 public sealed class InfectedVitals(SPTarkov.Server.Core.Models.Spt.Tables.BotTable bots):IOnLoad{
  public Task OnLoadAsync(CancellationToken token){
+  var odds=EventOdds.Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(Engine).Assembly.Location),"events.json"));
+  if(!odds.EnableInfectedZone&&!odds.EnableHeavyInfectedZone)return Task.CompletedTask;
   foreach(var pair in bots.Types){
    int n=Apply(pair.Key,pair.Value);
    if(n>0)Console.WriteLine($"[Resonance] {pair.Key}: {n} health presets, head <=45, chest <=120");

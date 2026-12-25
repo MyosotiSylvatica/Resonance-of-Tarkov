@@ -17,11 +17,13 @@ static class Inspect{
  static int selected=-1;
  static float retry;
  static bool dragging;
+ // Economy.Supplies order on 0.29.0
+ static readonly string[] supplies=["57347c5b245977448d35f6e1","5c06779c86f77426e00dd782","573477e124597737dd42e191","5d0375ff86f774186372f685","57347ca924597744596b4e71","5c0530ee86f774697952d952","5d40407c86f774318526545a","5d03794386f77420415576f5"];
  static Item Get(int i){
   if(items.TryGetValue(i,out var item))return item;
   var factory=Singleton<ItemFactory>.Instance;
   if(factory==null)return null;
-  return items[i]=factory.CreateItem(MongoID.Generate().ToString(),i>=10000?Info21.Loot[i-10000][0]:Market.TemplateFor(i),null);
+  return items[i]=factory.CreateItem(MongoID.Generate().ToString(),i>=20000?supplies[i-20000]:i>=10000?Info21.Loot[i-10000][0]:Market.TemplateFor(i),null);
  }
  static void Warn(Exception e)=>Console.WriteLine("[Echo preview] "+e.Message);
  public static void Close(){
@@ -59,17 +61,17 @@ static class Inspect{
     }
    }catch(Exception e){missing.Add(id);Warn(e);}
   }
-  string tag=id==22?"TC":id==0?"RUB":id>=23&&id<=30?"DOC":fallback switch{1=>"MED",4=>"CASE",9 or 10 or 11=>"AMMO",_=>"S01"};
+  string tag=id>=20000?"FIR":id==22?"TC":id==0?"RUB":id>=23&&id<=30?"DOC":fallback switch{1=>"MED",4=>"CASE",9 or 10 or 11=>"AMMO",_=>"S01"};
   int mid=y+h/2;
   UI.Fill(x+w/4,mid-h/4,w/2,1,0x659084);
   UI.Fill(x+w/4,mid+h/4,w/2,1,0x659084);
   UI.Label(x,y,w,h,tag,h>100?42:12,0xb1cfc6,1);
  }
- public static void Hero(int id,int fallback){
+ public static void Hero(int id,int fallback,bool market=false){
   if(selected!=id){Close();selected=id;retry=Time.unscaledTime+.14f;}
-  if(id<0){Icon(id,fallback,504,244,432,336);return;}
+  if(id<0){Icon(id,fallback,market?522:504,market?287:244,432,336);return;}
   var ev=Event.current;
-  var area=new Rect(474,232,492,352);
+  var area=market?new Rect(492,279,492,352):new Rect(474,232,492,352);
   try{
    if(ev.type==EventType.Repaint&&!model&&Time.unscaledTime>=retry){
     retry=Time.unscaledTime+2;
@@ -98,10 +100,10 @@ static class Inspect{
     if(ev.type==EventType.MouseUp)dragging=false;
     if(dragging&&ev.type==EventType.MouseDrag){model.Rotate(-ev.delta.x*.65f,ev.delta.y*.55f,-75,75);ev.Use();}
     if(ev.type==EventType.ScrollWheel&&area.Contains(ev.mousePosition)){model.Zoom(-Math.Sign(ev.delta.y)*.1f);ev.Use();}
-    UI.Label(470,633,500,25,"按住左键旋转    /    滚轮缩放",13,0x97bdb6,1);
+    UI.Label(market?488:470,market?664:633,500,25,"按住左键旋转    /    滚轮缩放",13,0x97bdb6,1);
     return;
    }
   }catch(Exception e){Warn(e);Close();selected=id;retry=float.PositiveInfinity;}
-  Icon(id,fallback,504,244,432,336);
+  Icon(id,fallback,market?522:504,market?287:244,432,336);
  }
 }

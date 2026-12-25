@@ -3,7 +3,7 @@ using System.IO;
 using UnityEngine;
 namespace Echo;
 internal static class UI{
- static Texture2D[] art=new Texture2D[36];
+ static Texture2D[] art=new Texture2D[47];
  static readonly string[] RankFiles=["6a9ea2bb05dd081b7c075474.png","6a9ea2c174a7863a0a081fb2.png","6a9ea2c738c444da160c0e07.png","6a9ea2d496d27802c90d9354.png","6a9ea2e6cdb700b4cb05a16c.png","6a9ea2ef209c6302a605cbc8.png","6a9ea2f6fed3028c7702cfc0.png"];
  static readonly Texture2D[] Badges=new Texture2D[7];
  static readonly bool[] Tried=new bool[7];
@@ -54,13 +54,37 @@ internal static class UI{
   }
   GUI.DrawTexture(new Rect(x,y,w,30),bands[i]);
  }
- static GUIStyle style;
+ static GUIStyle style,navZh,navEn;
+ static Font navFont;
+ public static void NavLabel(int x,string text,bool selected,bool hover){
+  if(Event.current.type!=EventType.Repaint)return;
+  bool en=Language.English;
+  var nav=en?navEn:navZh;
+  if(nav==null){
+   nav=new GUIStyle(GUI.skin.label);
+   nav.alignment=TextAnchor.MiddleCenter;nav.wordWrap=false;nav.richText=false;nav.clipping=TextClipping.Clip;
+   if(en)navEn=nav;
+   else{
+    navZh=nav;
+    try{
+     navFont=Font.CreateDynamicFontFromOSFont("SimSun",20);
+     if(navFont&&navFont.HasCharacter('段')){navFont.hideFlags=HideFlags.HideAndDontSave;nav.font=navFont;}
+    }catch(Exception){ /* Use the existing game font on unsupported systems. */ }
+   }
+  }
+  text=Language.Text(text);
+  nav.fontSize=en?Math.Min(17,Math.Max(12,174/Math.Max(1,text.Length))):20;
+  nav.normal.textColor=Tint(selected?0xfffce8:hover?0xf3f3e9:0xc0cac6);
+  GUI.Label(new Rect(x,30,108,selected?34:36),text,nav);
+ }
  static Color Tint(int c,float alpha=1)=>new Color((c>>16)/255f,((c>>8)&255)/255f,(c&255)/255f,alpha);
  public static void Fill(int x,int y,int w,int h,int c,float a=1){
   if(Event.current.type!=EventType.Repaint||w<=0)return;
   var old=GUI.color;GUI.color=Tint(c,a);GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=old;
  }
- public static void Image(int i,int x,int y,int w,int h){
+ public static void Image(int i,int x,int y,int w,int h)=>DrawArt(i,x,y,w,h,-1);
+ public static void FoxPortrait(int role,int x,int y,int w,int h)=>DrawArt(46,x,y,w,h,role);
+ static void DrawArt(int i,int x,int y,int w,int h,int role){
   if(Event.current.type!=EventType.Repaint)return;
   if(!art[i]){
    using var src=typeof(UI).Assembly.GetManifestResourceStream("echo"+i+".png");
@@ -69,7 +93,11 @@ internal static class UI{
    ImageConversion.LoadImage(tex,(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)bytes.ToArray(),true);
    tex.filterMode=i>=12?FilterMode.Bilinear:FilterMode.Point;tex.hideFlags=HideFlags.HideAndDontSave;art[i]=tex;
   }
-  GUI.DrawTexture(new Rect(x,y,w,h),art[i]);
+  if(role<0)GUI.DrawTexture(new Rect(x,y,w,h),art[i]);
+  else{
+   float inset=3f/art[i].height;
+   GUI.DrawTextureWithTexCoords(new Rect(x,y,w,h),art[i],new Rect(0,(2-role)/3f+inset,1,1f/3f-2*inset));
+  }
  }
  public static void Label(int x,int y,int w,int h,string label,int size,int c,int align=0){
   if(Event.current.type!=EventType.Repaint)return;

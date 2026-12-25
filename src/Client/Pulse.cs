@@ -22,7 +22,9 @@ internal static class Pulse {
  static RenderTexture mask;
  static CommandBuffer cmd;
  static float started,ready; static int frame;
- static bool visible;
+ static bool visible,personal;
+ internal static bool Visible=>visible;
+ static float duration=2.5f;
  static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
  static Camera WorldCamera(){
   var manager=EFT.CameraControl.CameraManager.Instance;
@@ -47,23 +49,29 @@ internal static class Pulse {
   m.SetColor("_Color",color);return m;
  }
  static bool Alive(Player p)=>p&&p.gameObject.activeInHierarchy&&p.HealthController?.IsAlive==true;
- internal static void Tick(float now){
+ internal static void Tick(float now,bool infection){
   try{
    if(!visible&&now<ready)return;
    var world=Singleton<GameWorld>.Instance;var me=world?world.MainPlayer:null;
-   if(!Alive(me)){if(visible)Stop();return;}
-   if(visible){if(now-started>=2.5f)Stop();return;}
+   if(!Alive(me)||!infection&&!RaidPerks.Recon){if(visible)Stop();return;}
+   if(visible){if(now-started>=duration)Stop();return;}
    bool first=ready==0;
-   ready=now+30;
+   personal=!infection;
+   int radius=personal?50:RaidPerks.Recon?125:100;
+   duration=radius==125?3.5f:2.5f;
+   ready=now+(personal?60:30);
    if(first){
-    Tell("UAV 已上线 · 每 30 秒自动扫描周围 100 米","UAV online · Scanning 100 m every 30 seconds");
+    if(personal)Tell("侦查手 · 每 60 秒感知 50 米内敌情","Recon · Scanning 50 m every 60 seconds");
+    else Tell($"UAV 已上线 · 每 30 秒扫描 {radius} 米",$"UAV online · Scanning {radius} m every 30 seconds");
     return;
    }
    var list=world.AllAlivePlayersList;
+   string group=personal?me.GroupId:null;
    for(int i=0;i<list.Count;i++){
     var p=list[i];
-    if(!p||!p.IsAI||(p.Position-me.Position).sqrMagnitude>10000||!Alive(p))continue;
-    if(p.Profile?.Info?.Settings?.Role is not (WildSpawnType.infectedAssault or WildSpawnType.infectedScreamer or WildSpawnType.infectedCivil or WildSpawnType.infectedPmc or WildSpawnType.infectedLaborant))continue;
+    if(!p||p==me||p.IsYourPlayer||!p.IsAI||(p.Position-me.Position).sqrMagnitude>radius*radius||!Alive(p))continue;
+    if(personal&&!string.IsNullOrEmpty(group)&&group!="0"&&p.GroupId==group)continue;
+    if(!personal&&p.Profile?.Info?.Settings?.Role is not (WildSpawnType.infectedAssault or WildSpawnType.infectedScreamer or WildSpawnType.infectedCivil or WildSpawnType.infectedPmc or WildSpawnType.infectedLaborant))continue;
     var t=new Target{player=p};
     // Cache all LODs, including ones disabled at scan time.
     foreach(var mesh in p.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
@@ -90,7 +98,8 @@ internal static class Pulse {
     if(!mask.Create())throw new InvalidOperationException("mask allocation");
     started=now;visible=true;frame=-1;
    }
-   Tell($"UAV 扫描 · 100 米内发现 {n} 名感染者",$"UAV scan · {n} infected within 100 m");
+   if(personal)Tell($"侦查手 · 50 米内发现 {n} 个 AI 目标",$"Recon · {n} AI targets within 50 m");
+   else Tell($"UAV 扫描 · {radius} 米内发现 {n} 名感染者",$"UAV scan · {n} infected within {radius} m");
   }catch(Exception e){Fail(e);}
  }
  static void Fail(Exception e){
@@ -106,7 +115,7 @@ internal static class Pulse {
    if(rect.width<=0||rect.height<=0)return;
    if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
    float age=Time.unscaledTime-started;
-   if(age>=2.5f)return;
+   if(age>=duration)return;
    if(frame!=Time.frameCount){
     frame=Time.frameCount;
     cmd.Clear();cmd.SetRenderTarget(new RenderTargetIdentifier(mask));
@@ -133,7 +142,7 @@ internal static class Pulse {
     }
     Graphics.ExecuteCommandBuffer(cmd);
    }
-   GUI.matrix=Matrix4x4.identity;GUI.depth=-850;GUI.color=new Color(1f,.46f,.13f,Mathf.Clamp01((2.5f-age)*2));
+   GUI.matrix=Matrix4x4.identity;GUI.depth=-850;GUI.color=personal?new Color(.3f,1f,.87f,Mathf.Clamp01((duration-age)*2)):new Color(1f,.46f,.13f,Mathf.Clamp01((duration-age)*2));
 
    GUI.DrawTextureWithTexCoords(rect,mask,flip?.Value==true?new Rect(0,1,1,-1):new Rect(0,0,1,1));
   }catch(Exception e){Fail(e);}finally{GUI.matrix=matrix;GUI.color=tint;GUI.depth=depth;}

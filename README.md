@@ -1,8 +1,8 @@
 # Resonance of Tarkov
 
-**S01 · Blockade / 封锁线** · v0.29.0 · SPT 5.0.x · Solo PvE & Fika
+**S01 · Blockade / 封锁线** · v0.30.0 · SPT 5.0.x · Solo PvE & Fika
 
-Client 0.29.0 · Server 0.29.0 / 客户端 0.29.0 · 服务端 0.29.0
+Client 0.30.0 · Server 0.30.0 / 客户端 0.30.0 · 服务端 0.30.0
 
 [English](#english) · [简体中文](#中文) · [Releases](../../releases) · [Changelog / 更新日志](CHANGELOG.md) · [Build / 编译](docs/BUILD.md)
 
@@ -10,7 +10,7 @@ Client 0.29.0 · Server 0.29.0 / 客户端 0.29.0 · 服务端 0.29.0
 
 ## English
 
-See [0.29.0 test notes](CHANGELOG.md) for the daily market, honor stars and UAV changes.
+See [0.30.0 test notes](CHANGELOG.md) for Black Fox specializations, infection settings and the UI redesign.
 
 Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a personal battle pass and contribute to a campaign shared by the whole server. Play solo or work with a Fika squad, even if you extract at different times.
 
@@ -26,6 +26,12 @@ Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a p
 In regular and heavy infection zones, a UAV checks a 100 m radius every 30 seconds. Orange outlines last two seconds and fade over half a second. Each player sees their own sweep.
 
 Squad kills advance the shared objective. Your own kills determine your loot. Every 20, 50, and 100 kills guarantees an extra Common, Rare, or Epic item or better. These milestones stack. You keep up to 15 of the highest-quality drops, even if you die. Collect them from system mail within seven days.
+
+### Infected event settings
+
+Start the server once, stop it, then edit `SPT_Runtime/user/mods/SPTEcho.Seasons/events.json`. Set both `EnableInfectedZone` and `EnableHeavyInfectedZone` to `false` to disable both outbreaks. Each defaults to `true`. Restart the server after editing. Fika uses the server settings.
+
+Disabled rolls become ordinary raids. Disabling heavy infection also hides Special Ops and blocks queued deployments. To disable manual deployment only, set `AllowHeavySelection` to `false`. Independent Halloween events and other mods are unaffected. Infected kill objectives still require infected kills.
 
 ### Installation
 
@@ -55,6 +61,14 @@ Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能�
 普通和重度感染区每 30 秒自动扫描玩家周围 100 米。橙色轮廓持续 2 秒，随后用 0.5 秒淡出。每位队员独立扫描。
 
 小队共享清剿进度，个人击杀决定战利品。每击杀 20、50、100 只感染者，分别额外获得至少普通、稀有、史诗品质的奖励，保底可叠加。单局保留品质最高的 15 件，阵亡也可获得。请在 7 天内领取系统邮件。
+
+### 感染事件设置
+
+首次启动服务端后停服，编辑 `SPT_Runtime/user/mods/SPTEcho.Seasons/events.json`，保存后重启。Fika 统一读取服务端配置。
+
+- `EnableInfectedZone` 控制普通感染区，`EnableHeavyInfectedZone` 控制重度感染区。两项默认均为 `true`，均设为 `false` 可关闭两类事件。
+- 关闭的事件回退为普通战局。关闭重度感染也会隐藏特殊行动并阻止预约生效。仅需关闭手动预约时，将 `AllowHeavySelection` 设为 `false`。
+- 不影响外部万圣节活动或其他模组。感染者击杀目标仍需实际击杀才能推进。
 
 ### 安装
 

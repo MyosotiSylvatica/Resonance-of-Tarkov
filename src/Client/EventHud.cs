@@ -183,7 +183,7 @@ internal static class EventHud {
   }
   public static void Tick(float now){
    if(heavy&&now>=nextFog){if(Singleton<EFT.GameWorld>.Instance)HeavyMap(now);else{RestoreWeather();nextFog=now+3;}}
-   if(token!="")Pulse.Tick(now);
+   if(token!=""||RaidPerks.Recon||Pulse.Visible)Pulse.Tick(now,token!="");
    Patrol(now);
    if(token==""||now<poll&&(!authority||now<wave))return;
    var w=Singleton<EFT.GameWorld>.Instance;
@@ -350,7 +350,7 @@ internal static class EventHud {
    UnityEngine.Debug.Log($"[Resonance] infection sample={4-samples} observedAI={bots} infectedAlive={zombies}");
   }catch(Exception e){UnityEngine.Debug.LogWarning("[Resonance] infection sample failed: "+e.Message);}
  }
- static void Reset(){Horde.Reset();samples=0;aidToken=near="";hp=-1;restored=tries=0;treatment=null;sync.Stop();reason="pending";result=null;}
+ static void Reset(){RaidPerks.EndRaid();Horde.Reset();samples=0;aidToken=near="";hp=-1;restored=tries=0;treatment=null;sync.Stop();reason="pending";result=null;}
  public static void Tick(){
   float now=Time.unscaledTime;
   if(now<next)return;
@@ -384,10 +384,12 @@ internal static class EventHud {
     try{
      var data=JsonSerializer.Deserialize<JsonElement>(body);
      if(data.ValueKind==JsonValueKind.String)data=JsonSerializer.Deserialize<JsonElement>(data.GetString());
-     if(data.TryGetProperty("s",out var selection))RaidPerks.Sync(selection);
+     
+     if(data.TryGetProperty("s",out var selection))RaidPerks.BeginRaid(selection);
      int value=data.GetProperty("kind").GetInt32();
      if(value is >=0 and <=8 or 10){
       if(sync.Sent>1||now-sentAt>2)UnityEngine.Debug.Log("[Resonance] event sync recovered requests="+sync.Sent+" lastSeconds="+(now-sentAt).ToString("0.0"));
+
       if(value==6)aidToken=data.GetProperty("token").GetString();
       if(value is 1 or 10){Horde.Begin(data.GetProperty("token").GetString(),now,value==10);samples=3;auditAt=now+30;}
       sync.Stop();Notify(value);return;

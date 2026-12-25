@@ -5,7 +5,7 @@ namespace Echo;
 internal sealed class Dashboard {
  static string L(string zh,string en)=>Language.English?en:zh;
  const int Ink=0x10191d,Text=0xe9e9d9,Dim=0x9cafb0,Gold=0xf4bd63,Sea=0x80dcc4,Edge=0x34454b;
- int tab,page,slot,lane,product=31,category,confirm=-1,option=-1;
+ int tab,page,slot,lane,product=31,category=8,confirm=-1,option=-1;
  bool located;
  JsonElement data,s;
  int level,balance;
@@ -62,14 +62,16 @@ internal sealed class Dashboard {
 
   UI.Image(12,0,0,1440,810);
   for(int k=0;k<3;k++)UI.Fill(46+k*8,34+k*4,5,28-k*8,Sea);
-  UI.Label(82,17,190,36,"Resonance of Tarkov",15,Dim);
+  UI.Label(82,17,175,36,"RESONANCE",18,Text);
   UI.Label(82,39,180,36,"S01   /   封锁线",14,Sea);
   string[] tabs=["通行证","商店","段位","任务","词条",L("战役","Campaign"),L("档案","Dossier"),L("委托","Orders"),L("特殊行动","Special Ops")];
-  for(int i=0;i<tabs.Length;i++){
+  bool showOps=json.ValueKind==JsonValueKind.Object&&json.TryGetProperty("operation",out var opEnabled)&&opEnabled.ValueKind==JsonValueKind.True;
+  if(!showOps&&tab==8){tab=0;Reset();}
+  for(int i=0;i<(showOps?tabs.Length:tabs.Length-1);i++){
    int x=264+i*111;
    if(tab==i)UI.Image(13,x,30,108,36);
    else if(UI.Hover(x,30,108,36))UI.Fill(x,30,108,36,Text,.09f);
-   UI.Label(x,30,108,36,tabs[i],Language.English?17:20,tab==i?Ink:Text,1);
+   UI.NavLabel(x,tabs[i],tab==i,UI.Hover(x,30,108,36));
    if(UI.Hit(x,30,108,36)){Inspect.Close();tab=i;Reset();}
   }
   UI.Label(1280,30,112,36,"返回",23,UI.Hover(1280,30,112,36)?Sea:Text,2);
@@ -87,15 +89,17 @@ internal sealed class Dashboard {
   if(!located){Locate();located=true;}
 
   int xp=s.GetProperty("Xp").GetInt32(),cap=level==100?2000:1000;
-  UI.Label(44,82,45,36,"LV",15,Dim);Number(76,93,level,3,Sea);
-  UI.Fill(120,98,178,4,Edge);UI.Fill(120,98,178*(xp%cap)/cap,4,Sea);
-  UI.Label(317,82,220,36,(xp%cap)+" / "+cap+" XP",15,Dim);
-  Identity(s,535,85,400,data.TryGetProperty("operatorName",out var player)?player.GetString():null);
-  UI.Label(945,82,212,36,L("赛季剩余  ","Remaining  ")+Math.Max(0,60-data.GetProperty("day").GetInt32())+L(" 天"," days"),15,Dim,2);
-  UI.Fill(1182,86,1,28,Edge);
+  UI.RankIcon(Math.Clamp(s.GetProperty("Rp").GetInt32()/500,0,6),44,99,45);
+  Identity(s,100,106,189,data.TryGetProperty("operatorName",out var player)?player.GetString():null,true);
+  UI.Fill(292,109,1,24,Edge);UI.Label(310,104,32,35,"LV",13,Dim);
+  Number(338,112,level,4,Sea);UI.Fill(395,119,168,4,Edge);UI.Fill(395,119,168*(xp%cap)/cap,4,Sea);
+  UI.Label(580,103,220,36,(xp%cap)+" / "+cap+" XP",14,Dim);
   int step=balance>999999?3:4,bx=1354-balance.ToString().Length*4*step;
-  Inspect.Icon(22,3,bx-47,80,40,40);Number(bx,100-5*step/2,balance,step,Gold);
-  UI.Label(1358,82,40,36,"TC",16,Gold);
+  int sep=Math.Min(1218,bx-64);
+  UI.Label(sep-255,103,232,36,L("赛季剩余  ","Remaining  ")+Math.Max(0,60-data.GetProperty("day").GetInt32())+L(" 天"," days"),15,Dim,2);
+  UI.Fill(sep,108,1,27,Edge);
+  Inspect.Icon(22,3,bx-43,104,35,35);Number(bx,121-5*step/2,balance,step,Gold);
+  UI.Label(1358,103,40,36,"TC",16,Gold);
   if(tab==8){Operations();return;}
   if(tab==7){
    if(data.TryGetProperty("economy",out var eco))Desk(eco);
@@ -108,6 +112,7 @@ internal sealed class Dashboard {
    if(tab==6){Archive(campaign,status);return;}
   }else if(tab>4){UI.Label(48,200,900,52,"Server 0.18.0 required",24,Gold);return;}
   if(tab>=2){if(tab==2)Rank();else if(tab==3)Tasks();else Perks();return;}
+  if(tab==1){Shop();return;}
   UI.Fill(48,156,384,577,Ink,.94f);
   UI.Fill(1008,156,384,577,Ink,.94f);
   UI.Fill(450,156,540,577,0x102328,.86f);
@@ -116,7 +121,7 @@ internal sealed class Dashboard {
   foreach(int x in new[]{464,954})foreach(int y in new[]{170,699}){
    UI.Fill(x,y,22,2,Dim);UI.Fill(x==464?x:x+20,y==170?y:y-20,2,22,Dim);
   }
-  if(tab==0)Pass();else Shop();
+  Pass();
  }
 
  static readonly string[] cn=["归来者","清道夫","猎头者","感染终结者","不死之人","协同先锋","远行者","先遣队员","破围者","战役骨干","封锁线传奇","涅槃者","轮回老兵","不朽传奇","疫区幸存者","清道夫·零号","末日行者","最后的生还者","星火先驱","永夜之冠"];
@@ -128,20 +133,30 @@ internal sealed class Dashboard {
  static void Tag(int i,int x,int y,int w){
   UI.Band(i,x,y,w,hue[i],endHue[i]);
   if(i>=18)UI.Fill(x+1,y+29,(int)((w-1)*(.65f+.34f*UnityEngine.Mathf.Sin(UnityEngine.Time.unscaledTime*2))),1,hue[i]);UI.Fill(x,y,2,30,hue[i]);
-  UI.Label(x+4,y,w-8,30,(Language.English?en:cn)[i],15,hue[i],1);
+  string title=(Language.English?en:cn)[i];int size=Math.Clamp((int)((w-12)/(title.Length*(Language.English ? .64 : 1.08))),11,15);UI.Label(x+4,y,w-8,30,title,size,hue[i],1);
  }
- static void Identity(JsonElement row,int x,int y,int w,string name){
+ static void Identity(JsonElement row,int x,int y,int w,string name,bool compact=false){
   if(row.TryGetProperty("Title",out var t)&&t.TryGetInt32(out var i)&&i>=0&&i<20){
-   Tag(i,x,y,132);x+=144;w-=144;
+   int tw=compact?106:116;Tag(i,x,y,tw);x+=tw+8;w-=tw+8;
   }
   if(string.IsNullOrWhiteSpace(name))return;
   double units=0;foreach(char ch in name)units+=ch>127?1.04:.75;
   int size=Math.Clamp((int)((w-10)/units),11,17);
-  if(units*size>w-10)name=name.Substring(0,Math.Min(name.Length,(w-20)/12))+"…";
+  if(units*size>w-10)name=name.Substring(0,Math.Min(name.Length,Math.Max(1,(w-20)/12)))+"…";
   UI.Label(x,y,w,30,name,size,Text);
  }
  internal static string Honor(JsonElement state)=>state.ValueKind==JsonValueKind.Object&&state.TryGetProperty("Title",out var v)&&v.GetInt32() is >=0 and <20?(Language.English?en:cn)[v.GetInt32()]:"";
  int viewed;
+ void Board(int x,int y,int w,int h){
+  UI.Image(38,x,y,w,h);
+  UI.Fill(x,y,w,1,Edge);UI.Fill(x,y+h-1,w,1,Edge);
+  UI.Fill(x,y,1,h,Edge);UI.Fill(x+w-1,y,1,h,Edge);
+ }
+ void LineText(int x,int y,int w,string v,int color,int size=15,int align=0)=>UI.Label(x,y-15,w,30,v,size,color,align);
+ void Meter(int x,int y,int w,int n,int g,int c){
+  UI.Fill(x,y,w,4,Edge);
+  if(g>0&&n>0)UI.Fill(x,y,w*Math.Min(n,g)/g,4,c);
+ }
  void Campaign(JsonElement c){
   bool cycles=c.TryGetProperty("completed",out var completed);
   int currentRound=cycles?completed.GetInt32()+1:1;
@@ -149,85 +164,127 @@ internal sealed class Dashboard {
   int round=viewed==0?currentRound:viewed;
   string[] names=Language.English?["Breakthrough","Reclaim","Threat removal","Containment","First light"]:["突破封锁","夺回要地","清除威胁","感染控制","最后的曙光"];
   string[] goals=Language.English?["Scav kills","Extractions","Boss kills","Infected kills","Objectives"]:["击杀 Scav","成功撤离","击杀首领","消灭感染者","完成事件目标"];
-  UI.Label(48,151,424,56,L("全服战役   /   已完成 ","Campaign   /   Cleared ")+(currentRound-1),23,Text);
-  UI.Label(475,151,207,56,L("参战人数  ","Players  ")+c.GetProperty("players").GetInt32(),17,Sea);
-  if(UI.Small(720,161,65,"<")&&round>1)viewed=round-1;
-  UI.Label(786,151,236,56,L("第 ","Round ")+round+" / "+currentRound,19,round==currentRound?Sea:Gold,1);
-  if(UI.Small(1025,161,65,">")&&round<currentRound)viewed=round+1;
-  if(UI.Small(1102,161,127,L("当前轮","Current")))viewed=0;
-  if(UI.Small(1239,161,153,L("查找未领","Unclaimed"))){
+  int Progress(int i)=>(int)Math.Clamp(c.GetProperty("total")[i].GetInt32()-Cycle.Before(round,i),0L,(long)Cycle.Goal(round,i));
+  int chapter=0;
+  while(chapter<5&&Progress(chapter)==Cycle.Goal(round,chapter))chapter++;
+  bool open=chapter==5;
+  int focus=Math.Min(chapter,4);
+  LineText(44,180,460,L("全服战役","Server campaign"),Text,23);
+  LineText(700,180,696,L("已完成  ","Rounds cleared  ")+(currentRound-1)+L("  轮     /     参战人数  ","     /     Players  ")+c.GetProperty("players").GetInt32(),Sea,16,2);
+  UI.Image(42,44,217,1352,168);UI.Fill(44,217,4,168,Sea);
+  LineText(73,251,650,L("第 ","Round ")+round+L(" 轮   /   ","   /   ")+(open?L("已完成","Cleared"):L("第 ","Chapter ")+(focus+1)+L(" 章","")),Sea,17);
+  LineText(72,296,730,open?L("全章达标","All chapters complete"):names[focus],Text,28);
+  int goalNow=Cycle.Goal(round,focus);
+  LineText(73,352,230,goals[focus]+"   "+Progress(focus)+" / "+goalNow,Text,16);
+  Meter(310,350,320,Progress(focus),goalNow,open?Sea:Gold);
+  if(UI.Small(958,238,46,"<")&&round>1)viewed=round-1;
+  LineText(1006,256,86,round+" / "+currentRound,Text,15,1);
+  if(UI.Small(1094,238,46,">")&&round<currentRound)viewed=round+1;
+  if(UI.Small(1146,238,102,L("当前轮","Current")))viewed=0;
+  if(UI.Small(1254,238,125,L("查找未领","Unclaimed"))){
    var keys=s.GetProperty("Receipts").EnumerateArray().Select(v=>v.GetString()).ToHashSet();
    viewed=0;
    for(int r=1;r<currentRound;r++)if(Enumerable.Range(0,6).Any(k=>!keys.Contains(Cycle.Key(r,k)))){viewed=r;break;}
   }
-  bool open=true;
+  Board(44,399,986,329);Board(1045,399,351,329);
+  LineText(68,425,190,L("战役章节","Chapter"),Dim);LineText(277,425,240,L("全服进度","Server progress"),Dim);
+  LineText(578,425,150,L("赛季贡献","Contribution"),Dim,14,1);LineText(742,425,146,L("章节奖励","Reward"),Dim);LineText(897,425,119,L("状态","Status"),Dim,15,1);
   for(int i=0;i<5;i++){
-   int y=216+i*94,goal=Cycle.Goal(round,i),tc=Cycle.Reward(round,i);
-   int n=(int)Math.Clamp(c.GetProperty("total")[i].GetInt32()-Cycle.Before(round,i),0L,(long)goal);
-   bool got=Got(Cycle.Key(round,i)),current=open;
-   open&=n>=goal;
-   int tint=open?Sea:current?Gold:Dim;
-   UI.Fill(48,y,1344,86,Ink);UI.Fill(48,y,4,86,tint);
-   Number(72,y+25,i+1,5,tint);
-   UI.Label(114,y,238,86,names[i],21,Text);
-   UI.Label(352,y+7,250,40,goals[i],17,Dim);
-   UI.Label(575,y+7,205,40,n+" / "+goal,18,tint,2);
-   UI.Fill(352,y+56,428,7,Edge);UI.Fill(352,y+56,(int)(428*Math.Min(1,n/(double)goal)),7,tint);
-   UI.Label(808,y,165,86,L("赛季贡献 ","Season ")+s.GetProperty("Contribution")[i].GetInt32(),16,Dim);
-   UI.Label(974,y,201,86,tc>0?tc+" TC":(Language.English?Market.En:Market.Zh)[i==1?0:2],17,Gold);
-   ActionButton(1185,y+20,180,got?L("已领取","Claimed"):open?L("领取","Claim"):current?L("进行中","In progress"):L("待开放","Locked"),open&&!got&&data.GetProperty("played").GetBoolean(),()=>send("chapter",i,round,0),Sea);
+   int y=474+i*55,goal=Cycle.Goal(round,i),tc=Cycle.Reward(round,i),n=Progress(i);
+   bool got=Got(Cycle.Key(round,i)),ready=i<chapter;
+   int tint=ready?Sea:i==chapter?Gold:Dim;
+   if(i==chapter){UI.Fill(45,y-27,984,54,Gold,.08f);UI.Fill(45,y-27,3,54,Gold);}
+   UI.Fill(60,y-27,952,1,Edge);Number(68,y-8,i+1,3,tint);
+   LineText(104,y,170,names[i],tint,16);
+   LineText(277,y-7,155,goals[i],Text,14);LineText(431,y-7,129,n+" / "+goal,tint,14,2);
+   Meter(277,y+12,283,n,goal,tint);
+   LineText(578,y,150,s.GetProperty("Contribution")[i].GetInt32().ToString(),tint,15,1);
+   UI.Label(742,y-24,150,48,tc>0?tc+" TC":(Language.English?Market.En:Market.Zh)[i==1?0:2],14,Gold);
+   if(ready&&!got)ActionButton(897,y-23,119,L("领取","Claim"),data.GetProperty("played").GetBoolean(),()=>send("chapter",i,round,0),Sea);
+   else LineText(897,y,119,got?L("已领取","Claimed"):i==chapter?L("进行中","In progress"):L("待开放","Locked"),tint,14,1);
   }
   bool box=Got(Cycle.Key(round,5));
-  UI.Label(48,686,870,46,L("全章达标自动进下一轮 · 完成一局 PMC 可补领 · 每轮额外奖励特等物资箱","Auto-advance on completion. Play one PMC raid to claim past rewards and an epic crate."),16,Dim);
-  if(cycles)ActionButton(988,686,377,box?L("本轮物资箱已领","Crate claimed"):L("领取本轮特等物资箱","Claim epic supplies"),open&&!box&&data.GetProperty("played").GetBoolean(),()=>send("chapter",5,round,0));
+  LineText(1065,429,247,L("本轮奖励","Round reward"),Text,17);LineText(1310,429,66,chapter+" / 5",Sea,16,2);
+  Inspect.Icon(17,4,1088,452,265,144);
+  LineText(1060,613,321,L("特等物资箱  × 1","Epic supplies × 1"),Gold,17,1);
+  UI.Label(1058,631,325,37,L("全章达标自动换轮 · 完成一局 PMC 可补领","Auto-advances. Play a PMC raid to claim past rewards."),13,Dim,1);
+  if(cycles)ActionButton(1065,670,311,box?L("本轮物资箱已领","Crate claimed"):open?L("领取本轮特等物资箱","Claim epic supplies"):L("完成全部章节后领取","Finish all chapters"),open&&!box&&data.GetProperty("played").GetBoolean(),()=>send("chapter",5,round,0));
  }
- int batch,quotedWeek,quotedRevision;
+ int batch,quotedWeek,quotedRevision,orderId=-1;
  void Desk(JsonElement e){
   int N(JsonElement obj,string k)=>obj.GetProperty(k).GetInt32();
   string Name(JsonElement v)=>v.GetProperty(Language.English?"En":"Zh").GetString();
-  void Heading(int x,int y,int w,string title){
-   UI.Fill(x,y,w,45,0x26363a,.82f);UI.Label(x+15,y,w-30,45,title,18,Text);
-  }
   int week=N(s,"Week"),revision=N(s,"Revision");
   if(week!=quotedWeek||revision!=quotedRevision)confirm=-1;
-  UI.Fill(44,140,375,572,Ink,.8f);UI.Fill(434,140,518,572,Ink,.8f);UI.Fill(967,140,429,572,Ink,.8f);
-  Heading(44,140,375,L("战局薪酬  /  今日","Raid pay  /  Today"));
-  int wage=N(e,"wage");
-  UI.Label(60,195,340,40,wage+" / "+(50+5*Boost26)+" TC",23,Sea);
-  UI.Fill(60,242,340,5,Edge);UI.Fill(60,242,340*wage/(50+5*Boost26),5,Sea);
-  UI.Label(60,260,340,65,L("单局基础上限 15 TC   ·   风险 +","Base cap 15 TC   ·   Risk +")+N(e,"risk")+"%\n"+L("阵亡减半，匆匆撤离无薪酬","Half on death, no pay for run-throughs"),15,Dim);
-  Heading(44,345,375,L("今日悬赏  /  首次成功撤离","Daily bounties  /  First extraction"));
-  int y=402;
+  LineText(44,180,420,L("委托中心","Orders"),Text,23);
+  LineText(635,180,761,L("每周回收额度已占用    ","Weekly payout reserved    ")+N(e,"reserved")+" / 100 TC",Sea,16,2);
+  Board(44,217,291,511);Board(349,217,599,511);Board(962,217,434,511);
+  UI.Image(43,45,218,289,137);
+  LineText(64,248,260,L("战局薪酬","Daily raid pay"),Text,18);
+  int wage=N(e,"wage"),cap=50+5*Boost26;
+  Number(65,289,wage,6,Sea);LineText(150,305,166,"/ "+cap+" TC",Text,18);
+  Meter(64,336,250,wage,cap,Sea);
+  LineText(64,383,253,L("单局基础上限   15 TC","Base cap   15 TC / raid"),Dim);
+  LineText(64,412,253,L("风险加成  +","Risk  +")+N(e,"risk")+"%",Dim);
+  UI.Label(64,424,252,43,L("阵亡减半，匆匆撤离无薪酬","Half on death. No pay for run-throughs."),14,Dim);
+  UI.Fill(64,471,250,1,Edge);LineText(64,503,250,L("今日悬赏","Daily bounties"),Text,18);
+  LineText(64,534,250,L("每张地图首次成功撤离","First extraction per map"),Dim,14);
+  int y=561;
   foreach(var z in e.GetProperty("zones").EnumerateArray()){
-   bool done=z.GetProperty("done").GetBoolean();
-   UI.Label(61,y,210,53,Name(z),19,Text);
-   UI.Label(252,y,148,53,done?L("已完成","Complete"):"+"+N(z,"Pay")+" TC",17,done?Sea:Gold,2);
-   UI.Fill(60,y+55,340,1,Edge);y+=68;
+   bool paid=z.GetProperty("done").GetBoolean();
+   UI.Image(y==561?44:45,64,y,250,52);
+   LineText(75,y+26,145,Name(z),Text,15);LineText(218,y+26,87,paid?L("已完成","Done"):"+"+N(z,"Pay")+" TC",paid?Sea:Gold,14,2);y+=60;
   }
-  UI.Label(61,561,338,120,L("按北京时间零点刷新\n地图悬赏、成就和事件奖励\n不占用薪酬额度","Daily reset at 00:00 UTC+8\nBounties, titles and event rewards\nare outside the daily pay cap"),16,Dim);
-  Heading(434,140,518,L("每周回收   /   已占用 ","Weekly supplies   /   Reserved ")+N(e,"reserved")+" / 100 TC");
-  y=193;
-  foreach(var row in e.GetProperty("orders").EnumerateArray()){
-   int i=N(row,"i"),need=N(row,"Need"),done=N(row,"done"),stock=N(row,"stock"),qty=Math.Min(stock,need-done);
-   bool open=row.GetProperty("open").GetBoolean(),asking=confirm==i&&batch==qty;
-   UI.Label(450,y,266,36,Name(row)+"    "+done+" / "+need,17,Text);
-   UI.Label(450,y+31,260,32,L("可交 ","Stock ")+stock+"     +"+N(row,"Pay")+" TC",14,Dim);
-   ActionButton(728,y+9,207,done==need?L("已结清","Paid"):!open?L("额度不足","Over cap"):qty==0?L("物资不足","No stock"):(asking?L("确认扣除 ×","Confirm ×"):L("提交 ×","Submit ×"))+qty,open&&qty>0,()=>{
-    if(asking){Reset();send("deliver",i,qty,week);}
-    else{confirm=i;batch=qty;quotedRevision=revision;quotedWeek=week;}
+  LineText(64,700,255,L("北京时间 00:00 刷新","Daily reset  00:00 UTC+8"),Dim,13);
+  LineText(367,248,215,L("每周回收","Weekly supplies"),Text,17);
+  LineText(582,248,348,L("仅限仓库最外层的战局拾取物","Loose found-in-raid stash items only"),Dim,14,2);
+  var rows=e.GetProperty("orders");
+  int index=0;
+  JsonElement chosen=default;
+  foreach(var row in rows.EnumerateArray()){
+   int id=N(row,"i"),x=365+index%2*289,top=277+index/2*105;
+   if(index++==0&&!rows.EnumerateArray().Any(v=>N(v,"i")==orderId))orderId=id;
+   if(UI.Hit(x,top,277,95)&&!busy){orderId=id;confirm=-1;}
+   bool active=orderId==id;
+   if(active)chosen=row;
+   int need=N(row,"Need"),done=N(row,"done"),stock=N(row,"stock");
+   UI.Fill(x,top,277,95,active?Sea:Edge);
+   UI.Fill(x+1,top+1,275,93,active?0x203a3a:UI.Hover(x,top,277,95)?0x243436:0x162327);
+   for(int a=1;a<5;a++)UI.Fill(x+a*25,top+2,1,91,Edge,.45f);
+   Inspect.Icon(20000+id,0,x+6,top+5,116,85);
+   LineText(x+129,top+20,94,Name(row),Text,Language.English?12:15);
+   LineText(x+222,top+20,49,N(row,"Pay")+" TC",Gold,12,2);
+   LineText(x+129,top+48,144,L("已交   ","Sent   ")+done+" / "+need,Dim,14);
+   LineText(x+129,top+74,144,done==need?L("已结清","Paid"):L("仓库可交   ","Available   ")+stock,done==need||stock>0?Sea:Dim,14);
+  }
+  if(chosen.ValueKind==JsonValueKind.Object){
+   int id=N(chosen,"i"),left=N(chosen,"Need")-N(chosen,"done"),amount=Math.Min(left,N(chosen,"stock"));
+   bool open=chosen.GetProperty("open").GetBoolean(),asking=confirm==id&&batch==amount;
+   LineText(368,620,171,Name(chosen)+" × "+amount,Text,16);
+   LineText(540,620,191,L("交齐奖励   +","Full payout   +")+N(chosen,"Pay")+" TC",Gold,14);
+   ActionButton(738,597,191,left==0?L("已结清","Paid"):!open?L("额度不足","Over cap"):amount==0?L("物资不足","No stock"):(asking?L("确认扣除 ×","Confirm ×"):L("提交 ×","Submit ×"))+amount,open&&amount>0,()=>{
+    if(asking){Reset();send("deliver",id,amount,week);}
+    else{confirm=id;batch=amount;quotedRevision=revision;quotedWeek=week;}
    },asking?Gold:Sea);
-   UI.Fill(450,y+67,485,1,Edge);y+=70;
   }
-  UI.Label(450,615,490,93,L("仅扣除仓库最外层的战局拾取物。分批提交会预留整单额度，交齐发奖，赛季周切换时清零。提交后请重登同步仓库。","Loose FIR stash items only. Partial orders reserve full payout. Finish before weekly reset. Relog after submitting to refresh stash."),15,confirm>=0?Gold:Dim);
-  Heading(967,140,429,L("成就奖励   /   赛季一次","Achievements   /   Once per season"));
+  UI.Fill(367,659,563,1,Edge);
+  UI.Label(367,666,563,54,L("分批提交将预留整单额度，交齐后发奖。赛季周切换时进度清零。\n提交后请重新登录，同步仓库。","Partial orders reserve full payout. Complete before the weekly reset.\nRelog after submitting to refresh your stash."),14,confirm>=0?Gold:Dim);
+  bool Ready(int i)=>s.GetProperty("Honors")[i].GetInt32()>=data.GetProperty("campaign").GetProperty("threshold")[i].GetInt32();
+  int count=0;
+  for(int i=0;i<8;i++)if(Ready(i)&&!Got("medal-"+i))count++;
+  LineText(981,248,240,L("成就奖励","Achievements"),Text,17);
+  LineText(1215,248,162,count+L(" 项可领取"," available"),Sea,14,2);
+  string[] labels=Language.English?["Extract","Scav kills","Boss kills","Infected kills","Survival streak","Event objectives","Maps survived","AI PMC kills"]:["成功撤离","击杀 Scav","击杀首领","击杀感染者","连续撤离","完成事件目标","撤离地图数","击杀 AI PMC"];
   for(int i=0;i<8;i++){
-   int row=192+64*i;bool got=Got("medal-"+i),ready=s.GetProperty("Honors")[i].GetInt32()>=data.GetProperty("campaign").GetProperty("threshold")[i].GetInt32();
-   UI.Image(i+14,970,row+1,56,56);UI.Label(1022,row,192,58,(Language.English?en:cn)[i],17,ready?Text:Dim);
-   ActionButton(1200,row+6,178,got?L("已领取","Claimed"):(ready?L("领取 ","Claim "):L("锁定 ","Locked "))+e.GetProperty("medals")[i].GetInt32()+" TC",ready&&!got,()=>send("medal",i,0,0));
+   int cy=298+56*i;bool got=Got("medal-"+i),ready=Ready(i);
+   UI.Fill(980,cy-27,399,1,Edge);UI.Image(TitleArt(i),980,cy-26,52,52);
+   LineText(1044,cy-10,154,(Language.English?en:cn)[i],Text,15);
+   LineText(1044,cy+11,156,labels[i],Dim,12);
+   LineText(1199,cy,75,"+"+e.GetProperty("medals")[i]+" TC",Gold,14,2);
+   if(ready&&!got)ActionButton(1283,cy-23,94,L("领取","Claim"),true,()=>send("medal",i,0,0),Sea);
+   else LineText(1283,cy,94,got?L("已领取","Claimed"):L("未达成","Locked"),got?Sea:Dim,14,1);
   }
  }
-
-
  int selected=-2;
  int Boost26=>s.TryGetProperty("Boost",out var plus)?plus.GetInt32():0;
  void Archive(JsonElement c,string status){
@@ -375,6 +432,7 @@ internal sealed class Dashboard {
  int Icon(int j)=>Market.Part(j)?6:Market.Ammo(j)?9:j>=23?5:j==1?1:j<6?4:j<13?9+j%2:j<16?11:j==17?7:j==21?8:5+j%2;
  int drugPage,shopWeek=-1,kitPart;
  string MedName(int j){
+  if(j>=16&&j<=21)return j switch{16=>L("稀有物资箱","Rare supplies"),17=>L("特等物资箱","Epic supplies"),18=>L("稀有武器箱","Rare weapons"),19=>L("稀有装备箱","Rare gear"),20=>L("稀有贵重物品箱","Rare valuables"),_=>L("装备箱（S0）","S0 gear")};
   if(j<140)return Catalog.Names[j].Replace("上锁的","").Replace("通行证 0 赛季","S0");
   if(j>=156)return j switch{156=>L("普通 · 上锁","Common · Locked"),157=>L("特等 · 上锁","Epic · Locked"),158=>L("普通 · 已解锁","Common · Open"),159=>L("稀有 · 已解锁","Rare · Open"),160=>L("特等 · 已解锁","Epic · Open"),_=>L("黑色军团","Black Division")};
   if(j<153)return (j==140?L("吗啡","Morphine"):j==141?L("肾上腺素","Adrenaline"):Market.DrugNames[j-140])+" ×"+Market.Units[j-140];
@@ -491,62 +549,98 @@ internal sealed class Dashboard {
  void DailyShop(JsonElement offers){
   int day=data.GetProperty("day").GetInt32(),roll=s.GetProperty("BazaarRoll").GetInt32(),peak=s.GetProperty("Peak").GetInt32();
   if(day!=dailyDay||roll!=dailyRoll){Reset();dailyDay=day;dailyRoll=roll;product=offers[0].GetInt32();}
+  UI.Image(38,44,222,385,498);UI.Image(36,444,222,587,498);
+  UI.Image(38,1046,222,350,498);UI.Image(39,1047,223,348,48);
+  UI.Label(60,231,230,32,L("今日货架","Daily stock"),18,Text);
+  UI.Label(1067,231,230,32,L("兑换详情","Offer details"),18,Text);
+  var time=DateTime.UtcNow.AddHours(8);
+  UI.Label(1070,163,322,40,L("距离刷新    ","Resets in    ")+(time.Date.AddDays(1)-time).ToString(@"hh\:mm\:ss"),15,Sea,2);
   if(peak<1){
-   UI.RankIcon(1,640,302,160);
-   UI.Label(462,482,515,48,L("达到幸存者 II 解锁每日黑市","Reach Survivor II to unlock"),21,Gold,1);
-   return;
+   UI.RankIcon(1,666,348,144);
+   UI.Label(485,510,504,58,L("达到幸存者 II 解锁每日黑市","Reach Survivor II to unlock"),20,Gold,1);
+   UI.Label(60,290,350,54,L("每天六件商品，首次刷新免费。","Six daily offers. First reroll free."),15,Dim);
+   UI.Label(1067,294,307,60,L("在段位页查看黑市权益","See Rank for market perks"),16,Dim);return;
   }
-  int selectedDay=-1;
   var sold=s.GetProperty("BazaarSold");
   bool Taken(int id)=>sold.EnumerateArray().Any(v=>v.GetInt32()==id);
-  for(int k=0;k<6;k++){
-   int i=k*3,id=offers[i].GetInt32(),x=60+k%2*182,y=252+k/2*123;
-   bool taken=Taken(id);
-   Cell(id is >=153 and <=155?Market.Kits[id-153][0]:id,x,y,175,116,Icon(id),MedName(id),taken?L("已售出","Sold"):"-"+offers[i+1]+"%   "+offers[i+2]+" TC",product==id,taken?Dim:Gold);
-   if(UI.Hit(x,y,175,116)&&!busy){Reset();product=id;}
+  int selectedDay=-1,remaining=0;
+  for(int i=0;i<18;i+=3){
+   int id=offers[i].GetInt32();
+   if(id==product)selectedDay=i;
+   if(!Taken(id))remaining++;
   }
-  for(int i=0;i<18;i+=3)if(offers[i].GetInt32()==product)selectedDay=i;
-  if(selectedDay<0){product=offers[0].GetInt32();selectedDay=0;Reset();}
+  if(selectedDay<0){selectedDay=0;product=offers[0].GetInt32();Reset();}
+  UI.Label(288,232,125,32,"0"+remaining+"   /   06",14,Dim,2);
+  for(int k=0;k<6;k++){
+   int i=k*3,id=offers[i].GetInt32(),x=57+k%2*182,y=274+k/2*127;
+   bool taken=Taken(id),focus=id==product,hot=UI.Hover(x,y,175,120);
+   UI.Fill(x,y,175,120,focus?Sea:hot?Dim:Edge);
+   UI.Image(40,x+1,y+1,173,118);
+   if(focus||hot)UI.Fill(x+1,y+1,173,118,Sea,focus?.15f:.07f);
+   UI.Fill(x+1,y+1,47,19,focus?Sea:Edge);
+   UI.Label(x+1,y,47,20,"-"+offers[i+1]+"%",11,focus?Ink:Text,1);
+   Inspect.Icon(id is >=153 and <=155?Market.Kits[id-153][0]:id,Icon(id),x+24,y+12,127,76);
+   UI.Fill(x+7,y+90,161,1,Edge);
+   UI.Label(x+6,y+91,108,28,MedName(id),12,taken?Dim:Text);
+   UI.Label(x+112,y+91,57,28,taken?L("已售出","Sold"):offers[i+2]+" TC",12,taken?Dim:Gold,2);
+   if(UI.Hit(x,y,175,120)&&!busy){Reset();product=id;selectedDay=i;}
+  }
   int cost=offers[selectedDay+2].GetInt32(),fee=roll==0?0:15;
+  int original=product>=140?Market.Price(product,Array.Empty<int>()):data.GetProperty("prices")[product].GetInt32();
   bool gone=Taken(product);
-  Hero(Icon(product),L("个人黑市   /   每日 00:00 UTC+8","Daily market   /   00:00 UTC+8"),MedName(product),Gold);
-  UI.Label(1032,180,336,38,L("黑市报价","Daily offer"),18,Gold);
-  UI.Label(1032,235,336,82,MedName(product),22,Text);
+  string index=(selectedDay/3+1).ToString("00");
+  UI.Label(481,251,245,30,"SUPPLY    /    "+index,13,Sea);
+  UI.Label(800,251,193,30,L("物品预览","Preview"),13,Dim,2);
+  Inspect.Hero(product is >=153 and <=155?Market.Kits[product-153][0]:product,Icon(product),true);
+  UI.Label(473,623,529,37,MedName(product),23,Text,1);
+  UI.Label(1270,231,103,32,index+"   /   06",13,Dim,2);
+  UI.Label(1069,285,302,58,MedName(product),22,Text);
+  UI.Label(1069,342,302,29,L("个人黑市   /   ","Daily market   /   ")+ranks[Math.Min(6,peak)],14,Sea);
+  UI.Fill(1069,384,302,1,Edge);
   if(product is >=153 and <=155){
    var bundle=Market.Kits[product-153];
-   for(int i=0;i<bundle.Length;i++)UI.Label(1032,313+i*29,336,28,Market.DrugNames[bundle[i]-140]+" ×1",16,Sea);
-  }else UI.Label(1032,325,336,90,L("每种商品每天限购一次。刷新不会重置限购。请在 7 天内收取邮件。","Once per item per day, including rerolls. Collect by mail within 7 days."),16,Dim);
-  UI.Label(1032,432,336,46,L("最高段位   ","Peak   ")+ranks[Math.Min(6,peak)],17,Sea);
-  Number(1032,515,cost,6,Gold);UI.Label(1140,506,220,55,"TC    −"+offers[selectedDay+1]+"%",18,Gold);
-  UI.Label(1032,565,336,46,balance<cost?L("还差 ","Short by ")+(cost-balance)+" TC":L("兑换后余额 ","Remaining ")+(balance-cost)+" TC",16,Dim);
-  ActionButton(60,650,357,fee==0?L("免费刷新一次","Free reroll"):confirm==-2?L("确认扣除 15 TC","Confirm 15 TC"):L("刷新   /   15 TC","Reroll   /   15 TC"),balance>=fee,()=>{
+   for(int i=0;i<bundle.Length;i++)UI.Label(1069,395+i*26,302,25,Market.DrugNames[bundle[i]-140]+" ×1",14,Sea);
+  }else UI.Label(1069,397,302,83,L("通过系统邮件发放，请在 7 天内领取。\n每种商品每日限购一次。\n刷新货架不会重置限购。","Collect by mail within 7 days. Each item is limited to one per day, including rerolls."),14,Dim);
+  UI.Label(1069,499,220,32,L("今日剩余","Daily stock"),15,Text);
+  UI.Label(1290,499,81,32,gone?"0 / 1":"1 / 1",15,Sea,2);UI.Fill(1069,539,302,1,Edge);
+  Inspect.Icon(22,3,1069,564,36,36);Number(1120,565,cost,7,Gold);
+  UI.Label(1124+28*cost.ToString().Length,565,45,36,"TC",16,Gold);
+  string old=original+" TC";UI.Label(1280,565,91,36,old,14,Dim,2);
+  UI.Fill(1371-old.Length*8,584,old.Length*8,1,Dim);
+  UI.Label(1069,614,190,32,balance<cost?L("还差","Short by"):L("兑换后余额","Remaining"),14,Dim);
+  UI.Label(1254,614,117,32,Math.Abs(balance-cost)+" TC",14,Text,2);
+  ActionButton(57,659,357,fee==0?L("换一批    /    今日免费 1 次","Reroll   /   1 free today"):confirm==-2?L("确认扣除 15 TC","Confirm 15 TC"):L("刷新   /   15 TC","Reroll   /   15 TC"),balance>=fee,()=>{
    if(fee>0&&confirm!=-2){confirm=-2;return;}Reset();send("bazaar",-1,roll,day);
   },Sea);
-  ActionButton(1032,650,336,gone?L("已售出","Sold"):balance<cost?L("余额不足","Insufficient"):confirm==product?L("确认扣除 ","Confirm ")+cost+" TC":L("兑换商品","Redeem"),!gone&&balance>=cost,()=>{
+  ActionButton(1069,659,302,gone?L("已售出","Sold"):balance<cost?L("余额不足","Insufficient"):confirm==product?L("确认扣除 ","Confirm ")+cost+" TC":L("兑换商品","Redeem"),!gone&&balance>=cost,()=>{
    if(confirm!=product){confirm=product;return;}Reset();send("bazaar",product,roll,day);
   });
  }
  void Shop(){
   int[] first=[6,16,1,23,132],end=[14,22,6,31,140];
-  string[] cats=[L("弹药","Ammo"),L("箱子","Cases"),L("补给","Supply"),L("文件","Docs"),L("配件","Mods"),L("针剂","Stims"),L("组合包","Kits"),L("特供","Deals"),L("黑市","Market")];
+  string[] cats=[L("弹药","Ammo"),L("箱子","Cases"),L("补给","Supply"),L("文件","Docs"),L("配件","Mods"),L("针剂","Stims"),L("组合包","Kits"),L("特供","Deals"),L("每日黑市","Market")];
   bool supported=data.TryGetProperty("deals",out var specials)&&specials.GetArrayLength()==6;
   bool daily=data.TryGetProperty("bazaar",out var offers)&&offers.GetArrayLength()==18;
   if(!daily&&category==8||!supported&&category>=5){category=0;product=31;Reset();}
-  UI.Fill(48,156,942,43,Ink);
-  for(int i=0;i<(supported?daily?9:8:5);i++){
-   int x=49+104*i;bool active=category==i;
-   int tint=i>=7?Gold:Sea;
-   UI.Fill(x,157,101,40,active?tint:UI.Hover(x,157,101,40)?Edge:0x1c292d,active?.19f:1f);
-   UI.Label(x,157,101,40,cats[i],17,active||i>=7?tint:Text,1);
-   if(active)UI.Fill(x,195,101,2,tint);
-   if(!UI.Hit(x,157,101,40)||busy)continue;
+  if(category!=8){
+   UI.Image(38,48,205,384,528);UI.Image(38,1008,156,384,577);
+   UI.Image(36,450,205,540,528);UI.Image(39,1008,156,384,50);
+  }
+  for(int slot29=0;slot29<(supported?daily?9:8:5);slot29++){
+   int i=daily&&supported?(slot29+8)%9:slot29;
+   int x=44+106*slot29;bool active=category==i;
+   int tint=i==7?Gold:Sea;
+   UI.Fill(x,163,103,39,active?tint:UI.Hover(x,163,103,39)?Edge:0x1c292d,active?.19f:1f);
+   UI.Label(x,163,103,39,cats[i],17,active||i==7?tint:Text,1);
+   if(active)UI.Fill(x,201,103,2,tint);
+   if(!UI.Hit(x,163,103,39)||busy)continue;
    category=i;Reset();kitPart=0;
    product=i==8?offers[0].GetInt32():i==0?Market.Pages[ammoPage][0]:i<5?first[i]:i==5?140+8*drugPage:i==6?153:specials[0].GetInt32();
   }
+  if(category==8){DailyShop(offers);return;}
   UI.Label(61,201,155,37,cats[category],17,Text);
   UI.Label(213,201,205,37,L("可用  ","Available  ")+balance+" TC",16,Gold,2);
   UI.Fill(60,237,360,1,Edge);
-  if(category==8){DailyShop(offers);return;}
   if(category==2&&data.TryGetProperty("campaign",out var campaign23)&&campaign23.TryGetProperty("completed",out _)){
    if(UI.Small(60,241,178,L("常规补给","Standard"),!storage)){storage=false;product=1;Reset();}
    if(UI.Small(241,241,178,L("收纳容器","Storage"),storage)){storage=true;product=162;Reset();}
@@ -607,31 +701,115 @@ internal sealed class Dashboard {
   }
  }
  void Tasks(){
-  string[] names=["击杀敌人","成功撤离","战局经验","击杀敌人","成功撤离","战局经验","击杀首领","完成战局","击杀至少 3 人并撤离","单局 3000 经验并撤离"];
-  string[] goals=["达到 10 级","撤离 10 次","击杀 60 人","击杀 2 名首领","撤离 4 张地图","完成 15 项日常"];
+  string[] names=Language.English?["Kills","Extractions","Raid XP","Kills","Extractions","Raid XP","Boss kills","Raids completed","Extract with 3+ kills","Extract with 3000+ XP"]:["击杀敌人","成功撤离","战局经验","击杀敌人","成功撤离","战局经验","击杀首领","完成战局","击杀至少 3 人并撤离","单局 3000 经验并撤离"];
+  string[] goals=Language.English?["Reach level 10","Extract 10 times","Get 60 kills","Kill 2 bosses","Survive 4 maps","Finish 15 dailies"]:["达到 10 级","撤离 10 次","击杀 60 人","击杀 2 名首领","撤离 4 张地图","完成 15 项日常"];
+  LineText(44,180,400,L("任务中心","Tasks"),Text,23);
+  int daily=0,weekly=0;
   for(int k=0;k<2;k++){
-   int x=48+680*k;
-   UI.Fill(x,156,664,577,Ink);
-   UI.Label(x+22,170,615,42,k==0?"每日任务   /   北京时间 00:00 刷新":"每周任务   /   每 7 个赛季日刷新",19,Sea);
+   int x=k==0?44:707,w=k==0?647:689;
+   Board(x,219,w,509);
+   LineText(x+20,249,242,k==0?L("每日任务","Daily tasks"):L("每周任务","Weekly tasks"),Sea,18);
+   LineText(x+264,249,w-284,k==0?L("北京时间 00:00 刷新","Resets at 00:00 UTC+8"):L("每 7 个赛季日刷新","Resets every 7 season days"),Dim,14,2);
+   UI.Fill(x+18,276,w-36,1,Edge);
    for(int j=0;j<(k==0?3:7);j++){
-    int i=j+k*3,y=225+j*70;
+    int i=j+k*3,y=303+j*62;
     int val=s.GetProperty(k==0?"Daily":"Weekly")[j].GetInt32(),goal=data.GetProperty("goals")[i].GetInt32();
-    UI.Label(x+24,y,285,32,names[i],17,Text);
-    UI.Label(x+302,y,155,32,val+" / "+goal,16,Dim,2);
-    UI.Label(x+460,y,178,32,(val>=goal?"已结算  ":"")+"+"+data.GetProperty("bonus")[i]+" XP",15,val>=goal?Sea:Gold,2);
-    UI.Fill(x+24,y+43,614,4,Edge);
-    UI.Fill(x+24,y+43,614*Math.Min(val,goal)/goal,4,Sea);
+    bool done=val>=goal;
+    if(done){if(k==0)daily++;else weekly++;}
+    Number(x+21,y-8,j+1,3,Dim);
+    LineText(x+55,y,w-405,names[i],done?Sea:Text,16);
+    LineText(x+w-348,y,148,val+" / "+goal,done?Sea:Text,15,2);
+    LineText(x+w-198,y,178,(done?L("已结算  ","Paid  "):"")+"+"+data.GetProperty("bonus")[i]+" XP",done?Sea:Gold,15,2);
+    Meter(x+55,y+22,w-255,val,goal,Sea);
    }
   }
-  UI.Label(72,432,610,30,L("封锁线  /  前往 Prapor 接取赛季任务，共 20 节","Blockade  /  20 campaign tasks at Prapor"),15,Sea);
-  UI.Label(72,464,604,41,"精英合约   /   完成五项即可免费开通",19,Gold);
+  LineText(660,180,736,L("每日任务   ","Daily   ")+daily+" / 3     ·     "+L("每周任务   ","Weekly   ")+weekly+" / 7",Sea,16,2);
+  UI.Image(41,45,471,645,88);
+  LineText(65,498,590,L("封锁线   /   赛季任务","Blockade   /   Season quests"),Text,19);
+  LineText(65,532,590,L("前往 Prapor 接取   ·   共 20 节","Visit Prapor   ·   20 quests"),Text,14);
+  LineText(64,592,205,L("精英合约","Elite contracts"),Gold,18);
+  int total=0;
   for(int i=0;i<6;i++){
    bool done=s.GetProperty("Contracts")[i].GetBoolean();
-   UI.Label(72+i%2*300,516+i/2*55,289,42,(done?"[完成]  ":"[待办]  ")+goals[i],16,done?Sea:Dim);
+   int x=65+i%3*207,y=640+i/3*46;
+   UI.Fill(x,y-8,16,16,done?Sea:Dim);UI.Fill(x+1,y-7,14,14,Ink);
+   if(done){total++;UI.Fill(x+4,y-4,8,8,Sea);}
+   LineText(x+25,y,179,goals[i],done?Sea:Dim,14);
   }
+  LineText(270,592,400,Math.Min(total,5)+" / 5    "+(elite?L("精英轨道已激活","Elite active"):L("完成五项免费开通","Complete five to unlock Elite")),Gold,15,2);
  }
  int pinned=-1;
+ bool specialization;
+ int previewRole=-1,foxRevision=-1,foxQuote;
+ void BlackFox(){
+  bool supported=s.TryGetProperty("Specialization",out var saved);
+  int current=supported?saved.GetInt32():0,price=current==0?0:30,rev=s.GetProperty("Revision").GetInt32();
+  bool unlocked=supported&&level>=5&&data.GetProperty("day").GetInt32() is >=0 and <60;
+  if(foxRevision!=rev){foxRevision=rev;previewRole=current-1;confirm=-1;}
+  LineText(363,181,1032,!supported?L("请更新服务端至 0.30.0","Requires server 0.30.0"):!unlocked?L("赛季期间通行证 5 级解锁","Available at pass level 5 during the season"):current==0?L("首次选择免费   /   之后每次切换 30 TC   /   下局 PMC 生效","First choice free   /   Changes cost 30 TC   /   Next PMC raid"):L("仅可装备一项   /   战局外切换   /   下局 PMC 生效","One active role   /   Switch outside raids   /   Next PMC raid"),Sea,15,2);
+  for(int i=0;i<3;i++){
+   int x=44+457*i;
+   if(UI.Hit(x,225,437,425)&&!busy){previewRole=i;confirm=-1;}
+  }
+  for(int i=0;i<3;i++){
+   int x=44+457*i,c=i==0?Gold:i==1?0xf58d72:Sea;
+   bool active=previewRole==i,hot=UI.Hover(x,225,437,497);
+   Board(x,225,437,497);
+   UI.FoxPortrait(i,x+1,226,435,227);
+   UI.Fill(x+1,431,435,22,Ink,.28f);
+   LineText(x+24,347,215,Language.English?"BLACK FOX   /   0"+(i+1):i==0?"BREACHER":i==1?"ASSAULT":"RECON",c,14);
+   UI.Label(x+22,359,290,55,Language.English?(i==0?"Breacher":i==1?"Assault":"Recon"):i==0?"破障手":i==1?"突击手":"侦查手",33,Text);
+   LineText(x+24,429,245,i==0?L("重装突破","Heavy entry"):i==1?L("机动作战","Mobile assault"):L("敌情感知","Threat detection"),c,16);
+   void Stat(int row,string name,string value,int color){
+    int y=482+49*row;
+    LineText(x+24,y,260,name,Text,16);
+    LineText(x+280,y,133,value,color,18,2);
+    UI.Fill(x+24,y+25,389,1,Edge);
+   }
+   string note;
+   if(i==0){
+    Stat(0,L("负重上限","Carry capacity"),"+20 kg",c);
+    Stat(1,L("全部位直接伤害","Direct damage taken"),"−15%",c);
+    Stat(2,L("移动速度","Movement speed"),"−8%",0xfa876f);
+    note=L("减伤不适用于出血、饥饿和脱水。","Excludes bleeding, starvation and dehydration.");
+   }else if(i==1){
+    Stat(0,L("压弹与卸弹速度","Magazine packing / unpacking"),"+15%",c);
+    Stat(1,L("水平与垂直后座","Horizontal and vertical recoil"),"−15%",c);
+    Stat(2,L("移动速度","Movement speed"),"+8%",c);
+    note=L("与词条叠加后，移速加成最高 15%。","Speed bonus capped at 15% including perks.");
+   }else{
+    Stat(0,L("枪械人机功效","Weapon ergonomics"),"+20",c);
+    Stat(1,L("感知半径","Detection range"),"50 m",c);
+    Stat(2,L("每 60 秒自动感知","Auto scan every 60 s"),L("持续 2 秒","2 s"),c);
+    note=L("仅自己可见。感染区 UAV 增强至 125 米 / 3 秒。","Private scan. Infected zone UAV increases to 125 m / 3 s.");
+   }
+   UI.Label(x+24,607,389,47,note,14,Dim);
+   UI.Fill(x+23,662,391,40,active||hot?c:Edge);
+   UI.Fill(x+24,663,389,38,active?Ink:0x243338);
+   bool equipped=current==i+1,asking=confirm==70+i&&foxQuote==price;
+   bool allowed=unlocked&&!equipped&&balance>=price&&!busy;
+   if(asking)UI.Fill(x+23,662,391,40,c);
+   string caption=equipped?L("当前已装备","Equipped"):!supported?L("需要更新服务端","Server update required"):!unlocked?L("未解锁","Locked"):balance<price?L("余额不足   /   30 TC","Insufficient funds   /   30 TC"):asking?(price==0?L("确认免费装备","Confirm free selection"):L("确认扣除 30 TC","Confirm 30 TC")):price==0?L("免费装备","Equip free"):L("切换专精","Switch role");
+   if(allowed&&!asking&&price>0){
+    LineText(x+60,682,140,caption,Text,15,2);
+    Inspect.Icon(22,3,x+210,669,26,26);LineText(x+242,682,120,"30 TC",Gold,15);
+   }else LineText(x+23,682,391,caption,asking?Ink:equipped?c:allowed?Text:Dim,16,1);
+   if(UI.Hit(x+23,662,391,40)&&!busy){
+    previewRole=i;
+    if(asking&&allowed){confirm=-1;send("specialization",i+1,price,current);return;}
+    foxQuote=price;confirm=allowed?70+i:-1;
+   }
+   if(active||hot){
+    UI.Fill(x,225,437,2,c);UI.Fill(x,720,437,2,c);
+    UI.Fill(x,225,2,497,c);UI.Fill(x+435,225,2,497,c);
+   }
+  }
+ }
  void Perks(){
+  if(UI.Small(44,163,148,L("词条配置","Modifiers"),!specialization)){specialization=false;confirm=-1;}
+  if(UI.Small(196,163,148,L("战术专精","Specialization"),specialization)){specialization=true;confirm=-1;}
+  UI.Fill(specialization?196:44,198,148,2,Sea);
+  if(specialization){BlackFox();return;}
   int hover=-1;
   bool second=data.TryGetProperty("modifiers",out var mods)&&mods.ValueKind==JsonValueKind.Array;
   var rows=second?mods.EnumerateArray().ToArray():Array.Empty<JsonElement>();
@@ -655,15 +833,15 @@ internal sealed class Dashboard {
   int points=Boost26+Picks.Sum(i=>costs[i]);
   for(int k=0;k<2;k++){
    int x=48+k*458;
-   UI.Fill(x,156,442,577,Ink);
-   UI.Label(x+20,174,246,46,k==0?"减益    /    获得点数":"增益    /    消耗点数",21,k==0?Gold:Sea);
+   Board(x,210,442,523);
+   UI.Label(x+20,211,246,42,k==0?"减益    /    获得点数":"增益    /    消耗点数",21,k==0?Gold:Sea);
    var list=Enumerable.Range(0,costs.Length).Where(i=>i!=43&&i!=46&&(costs[i]<0)==(k==1)).ToArray();
    int pages=(list.Length+6)/7;
-   if(UI.Small(x+273,177,36,"<"))perkPage[k]=(perkPage[k]+pages-1)%pages;
-   if(UI.Small(x+388,177,36,">"))perkPage[k]=(perkPage[k]+1)%pages;
-   UI.Label(x+311,177,74,36,(perkPage[k]+1)+" / "+pages,14,Dim,1);
+   if(UI.Small(x+273,214,36,"<"))perkPage[k]=(perkPage[k]+pages-1)%pages;
+   if(UI.Small(x+388,214,36,">"))perkPage[k]=(perkPage[k]+1)%pages;
+   UI.Label(x+311,214,74,36,(perkPage[k]+1)+" / "+pages,14,Dim,1);
    int row=0;foreach(int i in list.Skip(7*perkPage[k]).Take(7)){
-    int y=225+row++*71;
+    int y=255+row++*68;
     bool has=Picks.Contains(i),blocked=Status(i)==0||Picks.Any(j=>Conflict(i,j));
     UI.Fill(x+16,y,410,64,has?0x264844:0x18262b);
     UI.Fill(x+16,y,3,64,has?Sea:Edge);
@@ -680,14 +858,14 @@ internal sealed class Dashboard {
     }
    }
   }
-  UI.Fill(964,156,428,577,Ink);
+  Board(964,210,428,523);
   int focus=pinned>=0?pinned:hover>=0?hover:0;
   var info=second?null:PerkBook.Get(focus,Language.English);
-  UI.Label(984,161,386,32,pinned<0?L("悬停查看 · 点图标固定 · 点文字配点","Hover for details · icon pins · text selects"):L("已固定 · 再点图标取消固定","Pinned · click icon to release"),14,Dim);
-  Icon(focus,984,202,55);
-  UI.Label(1050,196,320,39,Name(focus),20,Text);
-  UI.Label(1050,233,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts"),15,costs[focus]>0?Gold:Sea);
-  UI.Label(985,261,384,100,"S"+lastMode+" · "+Badge(focus)+" / "+(info?.Detail??Summary(focus)),15,Text);
+  UI.Label(984,211,386,28,pinned<0?L("悬停查看 · 点图标固定 · 点文字配点","Hover for details · icon pins · text selects"):L("已固定 · 再点图标取消固定","Pinned · click icon to release"),14,Dim);
+  Icon(focus,984,242,48);
+  UI.Label(1050,236,320,32,Name(focus),20,Text);
+  UI.Label(1050,266,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts"),15,costs[focus]>0?Gold:Sea);
+  UI.Label(985,291,384,72,"S"+lastMode+" · "+Badge(focus)+" / "+(info?.Detail??Summary(focus)),15,Text);
   var conflicts=Enumerable.Range(0,costs.Length).Where(j=>Conflict(focus,j)).Select(j=>Name(j)).ToArray();
   UI.Label(985,362,384,58,conflicts.Length==0?L("无互斥词条","No conflicts"):L("互斥 · ","Conflicts · ")+string.Join(" / ",conflicts),14,Gold);
   UI.Fill(986,429,382,1,Edge);
@@ -703,64 +881,92 @@ internal sealed class Dashboard {
   ActionButton(990,639,369,same?"已保存":points<0?"点数不足":balance<price?"余额不足":confirm==42?"确认保存   /   "+price+" TC":"保存配点",!same&&points>=0&&balance>=price,()=>{if(confirm==42){send("perks",-1,0,0);confirm=-1;}else confirm=42;});
  }
 
- bool honorPage;
- void HonorPage(int rp,int stars){
-  int claimed=s.GetProperty("HonorClaimed").GetInt32(),peak=s.GetProperty("Peak").GetInt32();
-  int next=3000+2000*(stars+1);
-  UI.Label(608,226,734,40,L("荣誉星  ","Honor stars  ")+stars+"     /     "+rp+" RP",23,Gold);
-  UI.Fill(608,275,746,6,Edge);UI.Fill(608,275,(int)(746*Math.Clamp((rp-next+2000)/2000f,0,1)),6,Gold);
-  UI.Label(608,287,740,32,L("下一星  ","Next star  ")+next+" RP    /    "+L("每星 100 TC + 稀有物资箱","100 TC + Rare supplies per star"),16,Text);
-  ActionButton(608,330,350,stars>claimed?L("领取荣誉星奖励  ×1   /   剩余 ","Claim one   /   Pending ")+(stars-claimed):L("暂无待领奖励","No rewards pending"),stars>claimed,()=>send("honor",claimed+1,0,0));
-  for(int i=0;i<2;i++){
-   int id=18+i,need=5+i*5,y=398+i*45;
-   Tag(id,608,y,163);
-   bool worn=s.GetProperty("Title").GetInt32()==id;
-   UI.Label(785,y,140,30,need+L(" 星解锁"," stars"),15,Dim);
-   if(UI.Small(937,y,175,worn?L("卸下","Unequip"):stars>=need?L("佩戴","Equip"):L("未解锁","Locked"),worn)&&stars>=need&&!busy)send("title",worn?-1:id,0,0);
-  }
-  UI.Label(608,492,730,32,L("黑市货池   /   按历史最高段位永久开放至赛季末","Market pool   /   Peak rank this season"),17,Sea);
-  string[] perks=Language.English?["Daily market","Medical kits","Arena mods","Equipment cases","Black Division (LV 60)","Elite cases"]:["每日黑市","医疗组合包","竞技场配件","防具箱","黑色军团（需 LV 60）","特等箱"];
-  for(int i=0;i<6;i++){
-   int x=608+i%2*378,y=534+i/2*56;
-   UI.RankIcon(i+1,x,y,42);
-   UI.Label(x+50,y,310,42,ranks[i+1]+"  /  "+perks[i],15,peak>i?Sea:Dim);
-  }
- }
+ int rankSection=1;
  void Rank(){
-  int rp=s.GetProperty("Rp").GetInt32(),r=Math.Min(6,rp/500);
-  UI.Fill(48,156,510,577,Ink);UI.Fill(578,156,814,577,Ink);
-  UI.Label(74,182,440,45,"个人段位   /   单局最多 +60 RP",19,Sea);UI.Label(74,682,469,42,"普通 +2   首领 +10   撤离 +20   阵亡击杀分减半",15,Dim);
-  UI.RankIcon(r,74,230,78);UI.Label(163,237,380,60,ranks[r]+(r==6?"":L("   小段 ","   Div. ")+new[]{"III","II","I"}[rp%500*3/500])+"   /   "+rp+" RP",17,Text);
-  for(int i=0;i<7;i++){
-   UI.Fill(74,315+i*52,450,51,i==r?0x264944:0x17262b);
-   UI.RankIcon(i,82,318+i*52,44);UI.Label(144,316+i*52,232,24,ranks[i]+"   "+i*500+" RP"+(i==0?"":"   +"+new[]{0,30,50,80,120,200,200}[i]+" TC"),14,i==r?Sea:Text);
-   UI.Label(144,339+i*52,234,24,(Language.English?Season.RankEn:Season.RankZh)[i],13,Dim);
-   bool taken=Got("rank-"+i),ready=i<=s.GetProperty("Peak").GetInt32()&&(i>0||data.GetProperty("played").GetBoolean());
-   if(!taken&&ready)ActionButton(392,318+i*52,119,L("领取","Claim"),true,()=>send("rank",i,0,0),Sea);
-   else UI.Label(382,315+i*52,135,51,taken?"已领取":"未解锁",14,Dim,1);
+  int rp=s.GetProperty("Rp").GetInt32(),r=Math.Clamp(rp/500,0,6),peak=Math.Clamp(s.GetProperty("Peak").GetInt32(),0,6);
+  bool has=s.TryGetProperty("HonorStars",out var earned);
+  int stars=has?earned.GetInt32():0;
+  if(!has&&rankSection==1)rankSection=0;
+  UI.Fill(44,163,1352,43,0x152126);
+  for(int i=0;i<3;i++){
+   if(i==1&&!has)continue;
+   int x=44+i*151;
+   bool active=i==rankSection;
+   if(active||UI.Hover(x,163,151,43))UI.Fill(x,163,151,43,Sea,active?.15f:.07f);
+   if(active)UI.Fill(x,204,151,2,Sea);
+   UI.Label(x,163,151,42,i==0?L("排位等级","Rank levels"):i==1?L("荣誉与权益","Honor & perks"):L("赛季排行榜","Leaderboard"),15,active?Sea:Dim,1);
+   if(UI.Hit(x,163,151,43))rankSection=i;
   }
-  if(s.TryGetProperty("HonorStars",out var stars)){
-   if(UI.Small(608,173,212,L("赛季排行榜","Leaderboard"),!honorPage))honorPage=false;
-   if(UI.Small(830,173,270,L("荣誉与权益","Honor & rewards")+"   /   "+stars.GetInt32(),honorPage))honorPage=true;
-   if(honorPage){HonorPage(rp,stars.GetInt32());return;}
-  }else UI.Label(608,174,700,34,"赛季排行榜",22,Text);
-  if(s.TryGetProperty("Summary",out var summary))UI.Label(605,209,770,62,summary.GetString(),14,Sea);
+  UI.Label(978,163,397,43,L("最高段位     /     ","Peak rank     /     ")+ranks[peak],15,Sea,2);
+  UI.Image(37,44,223,872,497);UI.Image(38,932,223,464,497);UI.Image(39,933,224,462,48);
+  UI.Label(79,249,325,30,"S01    /    SEASON RANK",13,Dim);
+  UI.Label(614,249,265,30,L("当前段位","Current rank"),14,Dim,2);
+  int[] centers=[121,218,317,480,643,743,839];
+  for(int i=0;i<7;i++){
+   int k=(r+i+4)%7,size=i==3?242:Math.Abs(i-3)==1?100:82;
+   UI.RankIcon(k,centers[i]-size/2,410-size/2,size);
+   if(i!=3)UI.Label(centers[i]-49,481,98,30,ranks[k],12,Dim,1);
+  }
+  UI.Label(200,539,560,42,ranks[r],28,Text,1);
+  if(r==6&&stars>0)UI.Label(180,580,600,37,stars>10?"★  × "+stars:string.Join("   ",Enumerable.Repeat("★",stars)),19,Gold,1);
+  else UI.Label(170,580,620,37,r==6?L("每 2,000 RP 获得一颗荣誉星","One star per 2,000 RP"):L("小段位   ","Division   ")+new[]{"III","II","I"}[rp%500*3/500],16,Gold,1);
+  int next=r==6?3000+2000*(stars+1):(r+1)*500;
+  UI.Label(112,625,275,31,rp.ToString("N0")+" / "+next.ToString("N0")+" RP",15,Sea);
+  UI.Label(395,625,453,31,(r==6?L("距离下一颗荣誉星还需  ","Next star in  "):L("距离下一段位还需  ","Next rank in  "))+(next-rp)+" RP",14,Dim,2);
+  float progress=Math.Clamp(1f-(next-rp)/(r==6?2000f:500f),0f,1f);
+  for(int i=0;i<40;i++)UI.Fill(112+i*738/40,666,16,6,i<(int)(40*progress)?Sea:Edge);
+  if(rankSection==1){
+   int claimed=s.GetProperty("HonorClaimed").GetInt32();
+   UI.Label(956,232,220,32,L("赛季荣誉","Season honors"),18,Text);
+   UI.Label(1170,232,202,32,L("荣誉星    ★  ","Stars    ★  ")+stars.ToString("00"),15,Gold,2);
+   UI.Label(956,288,224,32,L("星级奖励","Star rewards"),16,Text);
+   UI.Label(1180,288,191,32,L("待领取    ","Pending    ")+(stars-claimed),14,Sea,2);
+   for(int i=0;i<2;i++){
+    int x=956+i*213;
+    UI.Fill(x,330,202,101,Edge);UI.Fill(x+1,331,200,99,0x19272b);
+    Inspect.Icon(i==0?22:Market.Boxes[0],i==0?3:5,x+49,336,104,64);
+    UI.Label(x,399,202,29,i==0?"100 TC":L("稀有物资箱  ×1","Rare supplies ×1"),14,Text,1);
+   }
+   ActionButton(956,445,415,stars>claimed?L("领取星级奖励","Claim star reward"):L("暂无待领奖励","No rewards pending"),stars>claimed,()=>send("honor",claimed+1,0,0));
+   UI.Fill(956,512,415,1,Edge);UI.Label(956,521,370,32,L("专属称号","Exclusive titles"),16,Text);
+   for(int i=0;i<2;i++){
+    int id=18+i,need=5+i*5,y=563+i*55;
+    UI.Fill(956,y,415,47,0x192529);Tag(id,956,y+8,136);
+    bool worn=s.GetProperty("Title").GetInt32()==id;
+    UI.Label(1105,y,140,47,"★   "+need+L("  解锁","  required"),14,Dim);
+    bool hot=UI.Hover(1240,y,131,47);
+    UI.Label(1240,y,117,47,worn?(hot?L("卸下","Unequip"):L("已佩戴","Equipped")):stars>=need?L("佩戴","Equip"):L("未解锁","Locked"),14,stars>=need?Sea:Dim,2);
+    if(stars>=need&&!busy&&UI.Hit(1240,y,131,47))send("title",worn?-1:id,0,0);
+   }
+   UI.Label(956,674,415,33,L("达到 3,000 RP 后，每增加 2,000 RP 获得一颗星。","Earn a star per 2,000 RP beyond 3,000 RP."),13,Dim);return;
+  }
+  if(rankSection==0){
+   UI.Label(956,232,419,32,L("段位奖励   /   黑市权益","Rank rewards   /   Market perks"),18,Text);
+   string[] perks=Language.English?["Base shop","Daily market","Medical kits","Arena mods","Equipment","Black Division LV 60","Elite cases"]:["基础商店","每日黑市","医疗组合包","竞技场配件","防具箱","黑色军团 LV 60","特等箱"];
+   for(int i=0;i<7;i++){
+    int y=280+i*56;
+    UI.Fill(945,y,438,53,i==r?0x264944:0x17262b);UI.RankIcon(i,950,y+4,44);
+    UI.Label(1001,y,272,26,ranks[i]+"   "+i*500+" RP   /   "+perks[i],12,i<=peak?Sea:Dim);
+    UI.Label(1001,y+24,272,26,(Language.English?Season.RankEn:Season.RankZh)[i]+(i==0?"":"   +"+new[]{0,30,50,80,120,200,200}[i]+" TC"),12,Dim);
+    bool taken=Got("rank-"+i),ready=i<=peak&&(i>0||data.GetProperty("played").GetBoolean());
+    if(!taken&&ready)ActionButton(1278,y+3,99,L("领取","Claim"),!busy,()=>send("rank",i,0,0),Sea);
+    else UI.Label(1278,y,99,52,taken?L("已领取","Claimed"):L("未解锁","Locked"),13,Dim,1);
+   }
+   UI.Label(951,677,430,34,L("普通 +2   首领 +10   撤离 +20   单局上限 +60 RP","Kill +2   Boss +10   Extract +20   Cap +60 RP"),13,Dim);return;
+  }
+  UI.Label(956,232,420,32,L("赛季排行榜","Season leaderboard"),18,Text);
   int n=0;
   foreach(var row in data.GetProperty("board").EnumerateArray().OrderByDescending(z=>z.GetProperty("Rp").GetInt32()).Take(8)){
-   int y=270+n*56;
-   UI.Label(608,y,65,50,(++n).ToString("00"),19,n<=3?Gold:Dim);
-   UI.RankIcon(Math.Min(6,row.GetProperty("Rp").GetInt32()/500),675,y+4,40);Identity(row,725,y+10,420,row.GetProperty("Name").ToString());
-   UI.Label(1160,y,187,50,row.GetProperty("Rp")+" RP",17,Sea,2);
-   UI.Fill(608,y+50,738,1,Edge);
+   int y=278+n*44;
+   UI.Label(944,y,33,43,(++n).ToString("00"),14,n<=3?Gold:Dim,1);
+   UI.RankIcon(Math.Clamp(row.GetProperty("Rp").GetInt32()/500,0,6),979,y+4,34);
+   Identity(row,1017,y+6,262,row.GetProperty("Name").ToString());
+   UI.Label(1282,y,94,43,row.GetProperty("Rp")+" RP",14,Sea,2);UI.Fill(946,y+43,432,1,Edge);
   }
-  if(n==0)UI.Label(608,246,720,50,"首局 PMC 结算后上榜",17,Dim);
+  if(n==0)UI.Label(950,287,418,43,L("首局 PMC 结算后上榜","Complete a PMC raid first"),15,Dim,1);
+  if(s.TryGetProperty("Summary",out var summary))UI.Label(950,635,425,79,summary.GetString(),12,Sea);
  }
 }
-
-
-
-
-
-// SPT preview data
 static class Info21{public static readonly string[][][] Effects=[[["镇痛","Pain","300s"],["缓解震荡","Contusion",""]],[["镇痛","Pain","60s"],["缓解震荡","Contusion","60s"],["耐力","Endurance","+10 1s → 60s"],["力量","Strength","+10 1s → 60s"],["抗压","Stress Resistance","-10 1s → 60s"],["生命恢复","Health Rate","+4 1s → 15s"],["水分变化","Hydration Rate","-1 50s → 30s"],["能量变化","Energy Rate","-0.8 50s → 30s"]],[["镇痛","Pain","240s"],["缓解震荡","Contusion","240s"],["生命恢复","Health Rate","+1 1s → 300s"],["代谢","Metabolism","+20 1s → 300s"],["健康","Health","+20 1s → 300s"],["活力","Vitality","+20 1s → 300s"],["手部震颤","Hands Tremor","270s → 30s"],["隧道视野","Quantum Tunnelling","270s → 30s"]],[["最大体力","Max Stamina","+30 1s → 240s"],["体力恢复","Stamina Rate","+2 1s → 240s"],["手部震颤","Hands Tremor","200s → 40s"],["隧道视野","Quantum Tunnelling","200s → 40s"]],[["止轻出血","Light Bleeding","180s"],["止重出血","Heavy Bleeding","180s"],["活力","Vitality","+20 1s → 180s"],["代谢","Metabolism","-5 1s → 180s"],["止血","Remove All Blood Losses","180s"],["手部震颤","Hands Tremor","170s → 40s"],["水分变化","Hydration Rate","-1.4 170s → 40s"]],[["止轻出血","Light Bleeding","60s"],["止重出血","Heavy Bleeding","60s"],["健康","Health","+5 1s → 60s"],["止血","Remove All Blood Losses","1s → 60s"],["水分变化","Hydration Rate","-0.3 1s → 120s"]],[["镇痛","Pain","120s"],["耐力","Endurance","+10 1s → 120s"],["力量","Strength","+20 1s → 120s"],["最大体力","Max Stamina","+30 1s → 120s"],["水分变化","Hydration Rate","-0.45 1s → 60s"],["能量变化","Energy Rate","-0.45 1s → 60s"]],[["力量","Strength","+10 1s → 900s"],["耐力","Endurance","+20 1s → 900s"],["体力恢复","Stamina Rate","+0.5 1s → 900s"],["水分变化","Hydration Rate","-0.1 30s → 900s"],["能量变化","Energy Rate","-0.1 30s → 900s"]],[["负重上限","Weight Limit","+50% 1s → 900s"],["生命恢复","Health Rate","-0.1 1s → 900s"]],[["缓解震荡","Contusion",""],["生命恢复","Health Rate","+6.5 1s → 60s"],["能量变化","Energy Rate","+0.5 1s → 60s"],["代谢","Metabolism","+20 1s → 90s"],["免疫力","Immunity","+20 1s → 90s"],["能量变化","Energy Rate","-3 65s → 20s"],["耐力","Endurance","-5 65s → 60s"],["健康","Health","-5 65s → 60s"]],[["耐力","Endurance","+20 1800s"],["力量","Strength","+20 1800s"],["专注","Attention","+20 1800s"],["感知","Perception","+20 1800s"],["负重上限","Weight Limit","+45% 1800s"],["最大体力","Max Stamina","-20 1800s"],["体力恢复","Stamina Rate","-1 1800s"],["生命恢复","Health Rate","-1 1800s"]],[["抗压","Stress Resistance","+30 1s → 60s"],["健康","Health","+30 1s → 60s"],["活力","Vitality","+30 1s → 60s"],["耐力","Endurance","-10 65s → 60s"],["体力恢复","Stamina Rate","-0.8 65s → 60s"]],[["体温","Body Temperature","-4 1s → 600s"],["能量变化","Energy Rate","+0.05 1s → 600s"],["水分变化","Hydration Rate","+0.05 1s → 600s"],["感知","Perception","+30 1s → 600s"],["体温","Body Temperature","+6 606s → 300s"]]];public static readonly int[][] Pools=[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123],[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123],[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123],[124,125,126,127,128,66,129,130,34,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,113,148,149,150,151,68]];public static readonly string[][] Loot=[["545cdb794bdc2d3a198b456a","6B43 屏障-Sh 防弹衣（数码丛林迷彩）","6B43 Zabralo-Sh body armor (EMR)"],["5648a7494bdc2d9d488b4583","PACA 软质防弹背心","PACA Soft Armor"],["5ab8e4ed86f7742d8e50c7fa","MF-UNTAR防弹背心","MF-UNTAR body armor"],["5ab8e79e86f7742d8b372e78","BNTI Gzhel-K（彩瓷-K）防弹衣","BNTI Gzhel-K body armor"],["5b44cd8b86f774503d30cba2","IOTV Gen4 防弹衣（全面防护型，复合迷彩）","IOTV Gen4 body armor (Full Protection Kit, MultiCam)"],["5b44cf1486f77431723e3d05","IOTV Gen4 防弹衣（突击型，复合迷彩）","IOTV Gen4 body armor (Assault Kit, MultiCam)"],["5b44d0de86f774503d30cba8","IOTV Gen4 防弹衣（高机动型，复合迷彩）","IOTV Gen4 body armor (High Mobility Kit, MultiCam)"],["5b44d22286f774172b0c9de8","BNTI Kirasa-N（胸甲-N）防弹衣","BNTI Kirasa-N body armor"],["5c0e51be86f774598e797894","6B13 突击甲（丛林迷彩）","6B13 assault armor (Flora)"],["5c0e53c886f7747fa54205c7","6B13 突击甲（数码丛林迷彩）","6B13 assault armor (EMR)"],["5c0e541586f7747fa54205c9","6B13 M 突击甲（Killa 版）","6B13 M assault armor (Killa Edition)"],["5c0e57ba86f7747fa141986d","6B23-2 防弹衣（山地丛林迷彩）","6B23-2 body armor (Mountain Flora)"],["5c0e5bab86f77461f55ed1f3","6B23-1 防弹衣（数码丛林迷彩）","6B23-1 body armor (EMR)"],["5c0e5edb86f77461f55ed1f7","BNTI Zhuk（甲虫）防弹衣（战地记者版）","BNTI Zhuk body armor (Press)"],["5c0e625a86f7742d77340f62","BNTI Zhuk（甲虫）防弹衣（数码丛林迷彩）","BNTI Zhuk body armor (EMR)"],["5c0e655586f774045612eeb2","HighCom Trooper TFO 防弹背心（复合迷彩）","HighCom Trooper TFO body armor (MultiCam)"],["5ca2151486f774244a3b8d30","FORT Redut-M（堡垒-M）防弹衣","FORT Redut-M body armor"],["5ca21c6986f77479963115a7","FORT Redut-T5（堡垒-T5）防弹衣（烟雾迷彩）","FORT Redut-T5 body armor (Smog)"],["5df8a2ca86f7740bfe6df777","6B2 防弹衣（丛林迷彩）","6B2 body armor (Flora)"],["5e4abb5086f77406975c9342","LBT-6094A Slick 插板背心（黑色）","LBT-6094A Slick Plate Carrier (Black)"],["5e9dacf986f774054d6b89f4","FORT Defender-2 防弹衣","FORT Defender-2 body armor"],["5f5f41476bdad616ad46d631","NPP KlASS Korund-VM（刚玉-VM）防弹衣（黑色）","NPP KlASS Korund-VM body armor (Black)"],["5fd4c474dd870108a754b241","5.11 Hexgrid 插板背心","5.11 Tactical Hexgrid plate carrier"],["6038b4b292ec1c3103795a0b","LBT 6094A Slick 插板背心（黄褐色）","LBT-6094A Slick Plate Carrier (Coyote Tan)"],["6038b4ca92ec1c3103795a0d","LBT 6094A Slick 插板背心（橄榄绿）","LBT-6094A Slick Plate Carrier (Olive Drab)"],["609e8540d5c319764c2bc2e9","NFM THOR 隐蔽型强化防弹背心","NFM THOR Concealable Reinforced Vest body armor"],["60a283193cb70855c43a381d","NFM THOR 一体式防弹护甲","NFM THOR Integrated Carrier body armor"],["62a09d79de7ac81993580530","DRD防弹衣","DRD body armor"],["63737f448b28897f2802b874","Hexatac HPC 插板背心（黑系复合迷彩）","Hexatac HPC Plate Carrier (MultiCam Black)"],["64abd93857958b4249003418","Interceptor OTV防弹衣（通用迷彩）","Interceptor OTV body armor (UCP)"],["64be79c487d1510151095552","NPP KlASS Kora-Kulon防弹衣","NPP KlASS Kora-Kulon body armor (Black)"],["64be79e2bf8412471d0d9bcc","NPP KlASS Kora-Kulon防弹衣（数码迷彩）","NPP KlASS Kora-Kulon body armor (EMR)"],["5645bc214bdc2d363b8b4571","FORT Kiver-M 防弹头盔","FORT Kiver-M bulletproof helmet"],["59e7711e86f7746cae05fbe1","Kolpak -1S防暴头盔","Kolpak-1S riot helmet"],["5a154d5cfcdbcb001a3b00da","Ops-Core FAST MT 超级高切头盔（黑色）","Ops-Core FAST MT Super High Cut helmet (Black)"],["5a7c4850e899ef00150be885","6B47 Ratnik-BSh 头盔（橄榄绿）","6B47 Ratnik-BSh helmet (Olive Drab)"],["5aa2a7e8e5b5b00016327c16","USEC 棒球帽（灰褐色）","USEC baseball cap (Coyote)"],["5aa2b9ede5b5b000137b758b","Kinda牛仔帽","Kinda cowboy hat"],["5aa2ba46e5b5b000137b758d","UX PRO无檐小便帽","UX PRO beanie"],["5aa7cfc0e5b5b00015693143","6B47 Ratnik-BSh 头盔（数码迷彩盔罩）","6B47 Ratnik-BSh helmet (EMR cover)"],["5aa7d03ae5b5b00016327db5","UNTAR头盔","UNTAR helmet"],["5aa7d193e5b5b000171d063f","SSSh-94 SFERA-S 头盔","SSSh-94 SFERA-S helmet"],["5aa7e276e5b5b000171d0647","Altyn 突击头盔（橄榄绿）","Altyn assault helmet (Olive Drab)"],["5aa7e454e5b5b0214e506fa2","ZSh-1-2M 头盔（橄榄绿）","ZSh-1-2M helmet (Olive Drab)"],["5aa7e4a4e5b5b000137b76f2","ZSh-1-2M 头盔（黑色盔罩）","ZSh-1-2M helmet (Black cover)"],["5ac8d6885acfc400180ae7b0","Ops-Core FAST MT 超级高切 头盔（城市褐）","Ops-Core FAST MT Super High Cut helmet (Urban Tan)"],["5b40e1525acfc4771e1c6611","HighCom Striker ULACH IIIA 头盔（黑色）","HighCom Striker ULACH IIIA helmet (Black)"],["5b40e2bc5acfc40016388216","HighCom Striker ULACH IIIA 头盔（沙漠黄）","HighCom Striker ULACH IIIA helmet (Desert Tan)"],["5b40e3f35acfc40016388218","HighCom Striker ACHHC IIIA 头盔（黑色）","HighCom Striker ACHHC IIIA helmet (Black)"],["5b40e4035acfc47a87740943","HighCom Striker ACHHC IIIA 头盔（橄榄绿）","HighCom Striker ACHHC IIIA helmet (Olive Drab)"],["5b43271c5acfc432ff4dce65","头巾","Bandana"],["5b4327aa5acfc400175496e0","军用科技奔尼帽","MIL-TEC boonie hat"],["5b4329075acfc400153b78ff","绒球毛线帽","Pompon hat"],["5b432d215acfc4771e1c6624","LZSh 轻型头盔（橄榄绿）","LShZ lightweight helmet (Olive Drab)"],["5c06c6a80db834001b735491","SSh-68钢盔（橄榄绿）","SSh-68 steel helmet (Olive Drab)"],["5c091a4e0db834001d5addc8","Maska-1SCh 防弹头盔（橄榄绿）","Maska-1SCh bulletproof helmet (Olive Drab)"],["5c0d2727d174af02a012cf58","PSH-97 \"Jeta\"头盔","PSh-97 DJETA riot helmet"],["5c0e874186f7745dc7616606","Maska-1SCh 防弹头盔（Killa 版）","Maska-1SCh bulletproof helmet (Killa Edition)"],["5c17a7ed2e2216152142459c","Crye Precision AirFrame 头盔（黄褐色）","Crye Precision AirFrame helmet (Tan)"],["5ca20ee186f774799474abc2","Vulkan-5 (火神) LShZ-5 重型防弹头盔 (黑色)","Vulkan-5 LShZ-5 bulletproof helmet (Black)"],["5d5e7d28a4b936645d161203","MSA ACH TC-2001 MICH系列头盔","MSA ACH TC-2001 MICH Series helmet (Olive Drab)"],["5d5e9c74a4b9364855191c40","MSA ACH TC-2002 MICH系列头盔","MSA ACH TC-2002 MICH Series helmet (Olive Drab)"],["5d6d3716a4b9361bc8618872","BNTI LShZ-2DTM 头盔（黑色）","BNTI LShZ-2DTM helmet (Black)"],["5d96141523f0ea1b7f2aacab","Door Kicker 奔尼帽","Door Kicker boonie hat"],["5e00c1ad86f774747333222c","Team Wendy EXFIL 防弹头盔（黑色）","Team Wendy EXFIL Ballistic Helmet (Black)"],["5e01ef6886f77445f643baa4","Team Wendy EXFIL 防弹头盔（狼棕色）","Team Wendy EXFIL Ballistic Helmet (Coyote Brown)"],["5e4bfc1586f774264f7582d3","MSA Gallet TC 800 High Cut 作战头盔","MSA Gallet TC 800 High Cut combat helmet (Black)"],["5ea05cf85ad9772e6624305d","Tac-Kek Fast MT 头盔（不防弹的仿制品）","Tac-Kek FAST MT helmet (Replica)"],["5ea17ca01412a1425304d1c0","Diamond Age Bastion 头盔（黑色）","Diamond Age Bastion helmet (Black)"],["5f60b34a41e30a4ab12a6947","Galvion 凯门鳄 复合防弹头盔（灰色）","Galvion Caiman Hybrid helmet (Grey)"],["5f60c74e3b85f6263c145586","Rys-T 防弹头盔（黑色）","Rys-T assault helmet (Black)"],["61bca7cda0eae612383adf57","NFM \"HJELM\" 头盔","NFM HJELM helmet (Hellhound Grey)"],["65719f0775149d62ce0a670b","NPP KlASS Tor-2 头盔（橄榄绿）","NPP KlASS Tor-2 helmet (Olive Drab)"],["544a5caa4bdc2d1a388b4568","Crye Precision AVS 插板胸挂（丛林绿）","Crye Precision AVS plate carrier (Ranger Green)"],["5648a69d4bdc2ded0b8b457b","BlackRock胸挂","BlackRock chest rig (Gray)"],["572b7adb24597762ae139821","Scav背心","Scav Vest"],["5929a2a086f7744f4b234d43","UMTBS 6Sh112 Scout-Sniper胸挂（数码丛林迷彩）","UMTBS 6Sh112 Scout-Sniper chest rig (EMR)"],["592c2d1a86f7746dbe2af32a","ANA Tactical Alpha胸挂","ANA Tactical Alpha chest rig (Olive Drab)"],["59e7643b86f7742cbf2c109a","WARTECH TV-109 + TV-106 胸挂（A-TACS 橄榄绿迷彩）","WARTECH TV-109 + TV-106 chest rig (A-TACS FG)"],["5ab8dab586f77441cd04f2a2","WARTECH MK3 TV-104 胸挂 (复合迷彩)","WARTECH MK3 TV-104 chest rig (MultiCam)"],["5ab8dced86f774646209ec87","ANA Tactical M2 插板胸挂（橄榄绿）","ANA Tactical M2 plate carrier (OD Green)"],["5b44c8ea86f7742d1627baf1","Blackhawk! Commando胸挂（Desert Tan）","BlackHawk! Commando chest harness (Desert Tan)"],["5b44cad286f77402a54ae7e5","5.11 Tactical TacTec 插板胸挂（丛林绿）","5.11 Tactical TacTec plate carrier (Ranger Green)"],["5c0e3eb886f7742015526062","6B5-16 Zh-86 Uley 防弹胸挂（卡其色）","6B5-16 Zh-86 Uley armored rig (Khaki)"],["5c0e446786f7742013381639","6B5-15 Zh-86 Uley 防弹胸挂（丛林迷彩）","6B5-15 Zh-86 Uley armored rig (Flora)"],["5c0e6a1586f77404597b4965","Poyas-A + Poyas-B 复合胸挂","Poyas-A + Poyas-B gear rig"],["5c0e722886f7740458316a57","ANA Tactical M1 插板胸挂（橄榄绿）","ANA Tactical M1 plate carrier (OD Green)"],["5c0e746986f7741453628fe5","WARTECH TV-110 插板胸挂（灰褐色）","WARTECH TV-110 plate carrier (Coyote)"],["5c0e9f2c86f77432297fe0a3","Blackhawk! Commando胸挂（黑）","BlackHawk! Commando chest harness (Black)"],["5ca20abf86f77418567a43f2","Triton M43-A胸挂","Dynaforce Triton M43-A chest harness (Black)"],["5d5d646386f7742797261fd9","6B3TM-01 防弹胸挂（卡其色）","6B3TM-01 armored rig (Khaki)"],["5d5d85c586f774279a21cbdb","Haley Strategic D3CRX 胸挂（丛林绿）","Haley Strategic D3CRX Chest Harness (Ranger Green)"],["5d5d87f786f77427997cfaef","Ars Arma A18 Skanda 插板胸挂（复合迷彩）","Ars Arma A18 Skanda plate carrier (MultiCam)"],["5d5d8ca986f7742798716522","SOE微型胸挂","SOE Micro Rig (MultiCam)"],["5df8a42886f77412640e2e75","Velocity Systems多用途巡逻背心","Velocity Systems MPPV Multi-Purpose Patrol Vest (Wolf Grey)"],["5e4abc1f86f774069619fbaa","Spiritus Systems Bank Robber 胸挂","Spiritus Systems Bank Robber chest rig (MultiCam Black)"],["5e4abfed86f77406a2713cf7","Splav Tarzan M22 胸挂","Splav Tarzan M22 chest rig (Smog)"],["5e4ac41886f77406a511c9a8","Ars Arma CPC MOD.1 插板胸挂（A-TACS FG 迷彩）","Ars Arma CPC MOD.1 plate carrier (A-TACS FG)"],["5e9db13186f7742f845ee9d3","LBT-1961A 承重胸挂（MAS 灰色）","LBT-1961A Load Bearing Chest Rig (MAS Grey)"],["5f5f41f56760b4138443b352","Direct Action Thunderbolt 紧凑型胸挂","Direct Action Thunderbolt compact chest rig (Shadow Grey)"],["5fd4c4fa16cac650092f6771","IDEA DIY胸挂","DIY IDEA chest rig"],["5fd4c60f875c30179f5d04c2","Gear Craft GC-BSS-MK1 胸挂 (A-TACS 橄榄绿迷彩)","Gear Craft GC-BSS-MK1 chest rig (A-TACS FG)"],["6034d0230ca681766b6a0fb5","CSA 胸挂（黑色）","CSA chest rig (Black)"],["603648ff5a45383c122086ac","Azimut SS \"Zhuk\"胸挂（黑）","Azimut SS Zhuk chest harness (Black)"],["6040dd4ddcf9592f401632d2","Azimut SS \"Zhuk\"胸挂（SURPAT）","Azimut SS Zhuk chest harness (SURPAT)"],["609e860ebd219504d8507525","Crye Precision AVS 插板胸挂（Tagilla 版）","Crye Precision AVS plate carrier (Tagilla Edition)"],["60a3c68c37ea821725773ef5","CQC 鱼鹰 MK4A 防弹胸挂（防护型，多地形迷彩）","CQC Osprey MK4A plate carrier (Protection, MTP)"],["60a3c70cde5f453f634816a3","CQC 鱼鹰 MK4A 防弹胸挂（突击型，多地形迷彩）","CQC Osprey MK4A plate carrier (Assault, MTP)"],["60a621c49c197e4e8c4455e6","Stich Profi MK2胸挂（突击型，A-TACS FG迷彩）","Stich Profi Chest Rig MK2 (Assault, A-TACS FG)"],["60a6220e953894617404b00a","Stich Profi MK2胸挂（侦察型，A-TACS FG迷彩）","Stich Profi Chest Rig MK2 (Recon, A-TACS FG)"],["61bc85697113f767765c7fe7","Eagle Industries MMAC 插板胸挂 （丛林绿）","Eagle Industries MMAC plate carrier (Ranger Green)"],["61bcc89aef0f505f0c6cd0fc","FirstSpear Strandhogg 插板胸挂（丛林绿）","First Spear Strandhogg plate carrier (Ranger Green)"],["628b9784bcf6e2659e09b8a2","S&S Precision PlateFrame 插板胸挂（Goons 特别版）","S&S Precision PlateFrame plate carrier (Goons Edition)"],["628b9c7d45122232a872358f","Crye Precision CPC 插板胸挂（Goons 特别版）","Crye Precision CPC plate carrier (Goons Edition)"],["628baf0b967de16aab5a4f36","LBT-1961A 承重胸挂（Goons特别版）","LBT-1961A Load Bearing Chest Rig (Goons Edition)"],["628cd624459354321c4b7fa2","Tasmanian Tiger SK 插板胸挂（黑系复合迷彩）","Tasmanian Tiger SK plate carrier (MultiCam Black)"],["628d0618d1ba6e4fa07ce5a4","NPP KlASS Bagariy 防弹胸挂（数码丛林迷彩）","NPP KlASS Bagariy plate carrier (EMR)"],["628dc750b910320f4c27a732","ECLiPSE RBAV-AF 插板胸挂（丛林绿）","ECLiPSE RBAV-AF plate carrier (Ranger Green)"],["63611865ba5b90db0c0399d1","Azimut SS \"Khamelion\"胸挂（橄榄色）","Azimut SS \"Khamelion\" chest harness (Olive)"],["639343fce101f4caa40a4ef3","Shellback Tactical Banshee 插板胸挂（A-TACS AU 迷彩）","Shellback Tactical Banshee plate carrier (A-TACS AU)"],["64a536392d2c4e6e970f4121","WARTECH TV-115 插板胸挂（橄榄绿）","WARTECH TV-115 plate carrier (Olive Drab)"],["64a5366719bab53bd203bf33","Eagle Allied Industries MBSS 插板胸挂（狼棕色）","Eagle Allied Industries MBSS plate carrier (Coyote Brown)"],["64be7095047e826eae02b0c1","Zulu Nylon Gear M4 低特征胸挂（丛林绿）","Zulu Nylon Gear M4 Reduced Signature Chest Rig (Ranger Green)"],["64be7110bf597ba84a0a41ea","56式胸挂","Type 56 Chicom chest harness"],["66b5f6985891c84aab75ca76","Peltor ComTac VI 耳机（狼棕色）","Peltor ComTac VI headset (Coyote Brown)"],["69c1632ca078dbb51e0e31b5","Peltor ComTac VI 耳机（黑色）","Peltor ComTac VI headset (Black)"],["69c163b17c7040819b086502","Peltor ComTac VI 耳机（丛林绿）","Peltor ComTac VI headset (Ranger Green)"],["66b5f693acff495a294927e3","Peltor ComTac V 耳机（橄榄绿）","Peltor ComTac V headset (OD Green)"],["69413241b1ce1e5fbb09ed0a","CENS ProFlex DX5 战术耳塞","CENS ProFlex DX5 tactical earplug"],["65709d2d21b9f815e208ff95","Diamond Age NeoSteel 高切头盔 (黑色)","Diamond Age NeoSteel High Cut helmet (Black)"],["6759655674aa5e0825040d62","MTEK FLUX 防弹头盔（橄榄绿）","MTEK FLUX Ballistic helmet (Olive Drab)"],["689b880fff8b4adc420f5b56","Avon M53A1 防毒面具","Avon M53A1 gas mask"],["689b404db49f27df1c0873f6","Gentex Ops-Core SOTR 面罩","Gentex Ops-Core SOTR respirator"],["62a61c988ec41a51b34758d5","Oakley SI Batwolf 墨镜","Oakley SI Batwolf glasses"],["689b3fffa1295e322207a677","Gatorz Specter 军规防弹眼镜","Gatorz Specter MILSPEC ballistic glasses"],["5c1a1cc52e221602b3136e3d","Oakley SI M Frame 护目镜","Oakley SI M Frame safety glasses"],["62a09e410b9d3c46de5b6e78","JohnB \"Liquid DNB\"墨镜","JohnB Liquid DNB glasses"],["68bede896b0736bebc012ad7","大佬墨镜","Sunglasses (Deal With It)"],["68947a8ce4bf255d1b0ca759","Tasmanian Tiger Modular Pack 45 Plus 模块化背包 (黑系复合迷彩)","Tasmanian Tiger Modular Pack 45 Plus (MultiCam Black)"],["68947ad3e4bf255d1b0ca75c","Mystery Ranch NICE 框架式承重系统","Mystery Ranch NICE Frame Load Sling"],["68947ab5a733b1602007e2fe","Mystery Ranch 2 日突击包 (黑色)","Mystery Ranch 2 Day Assault Pack (Black)"],["5df8a4d786f77412672a1e3b","6Sh118 突击背包（数码丛林迷彩）","6Sh118 raid backpack (EMR)"],["5ab8ebf186f7742d8b372e80","SSO Attack 2 突击背包（卡其色）","SSO Attack 2 raid backpack (Khaki)"],["5c0e774286f77468413cc5b2","Mystery Ranch Blackjack 50 背包（复合迷彩）","Mystery Ranch Blackjack 50 backpack (MultiCam)"],["689479cb47e5acd1e10be986","Ferro Concepts FCPC V5 插板胸挂 (黑色军团)","Ferro Concepts FCPC V5 Plate Carrier (Black Division)"],["689479eb30cc5ba7be00f5ff","Spiritus Systems LV-119 插板胸挂 (黑色军团 V2)","Spiritus Systems LV-119 Plate Carrier (Black Division V2)"],["68947a4be4bf255d1b0ca746","First Spear Siege-R Optimized M.A.S.S. 插板胸挂 (黑色军团)","First Spear Siege-R Optimized M.A.S.S. Plate Carrier (Black Division)"],["689479a4a733b1602007e2eb","Spiritus Systems LV-119 插板胸挂 (黑色军团 V1)","Spiritus Systems LV-119 Plate Carrier (Black Division V1)"],["6a461aed7391ab085a093760","BD 狗牌 •| 铁灰","BD dogtag •| Ferrum"],["6a461bf82b2264dbe10d0ee6","BD 狗牌 •| 绿色","BD dogtag •|| Green"],["6a461c41ec88c6b9a509fb17","BD 狗牌 •| 红色","BD dogtag •||| Red"],["5d6d2e22a4b9361bd5780d05","Oakley SI Gascan 墨镜","Oakley SI Gascan glasses"]];}
+
 

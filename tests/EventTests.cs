@@ -69,6 +69,30 @@ static class EventTests{
   var odds=new EventOdds();
   if(Enumerable.Range(0,100).Count(r=>odds.Pick(r,true)==1)!=15||Enumerable.Range(0,100).Count(r=>odds.Pick(r,true)==2)!=20||Enumerable.Range(0,100).Count(r=>odds.Pick(r,false)==1)!=0)throw new Exception("odds");
   if(Enumerable.Range(0,100).Count(x=>odds.Pick(x,true)==10)!=5||Enumerable.Range(0,100).Any(x=>odds.Pick(x,true,false)==10||odds.Pick(x,false)==10))throw new Exception("heavy odds");
+  foreach(bool normalOn in new[]{false,true})foreach(bool heavyOn in new[]{false,true}){
+   var flags=new EventOdds{EnableInfectedZone=normalOn,EnableHeavyInfectedZone=heavyOn};
+   for(int n=0;n<100;n++){
+    int baseline=odds.Pick(n,true);
+    if(flags.Pick(n,true)!=(baseline==1&&!normalOn||baseline==10&&!heavyOn?0:baseline))throw new Exception("infection toggle odds");
+   }
+   if(new RaidEvents(flags,config).AllowSelection!=heavyOn)throw new Exception("manual toggle");
+  }
+  var legacyFile=System.IO.Path.GetTempFileName();
+  try{
+   System.IO.File.WriteAllText(legacyFile,"{\"InfectionPercent\":32,\"EnableInfectedZone\":false,\"Custom\":9}");
+   var migrated=EventOdds.Load(legacyFile);
+   if(migrated.EnableInfectedZone||!migrated.EnableHeavyInfectedZone||migrated.InfectionPercent!=32||!System.IO.File.ReadAllText(legacyFile).Contains("Custom")||!System.IO.File.ReadAllText(legacyFile).Contains("EnableHeavyInfectedZone"))throw new Exception("settings migration");
+  }finally{System.IO.File.Delete(legacyFile);}
+  var offEvents=new RaidEvents(new EventOdds{EnableInfectedZone=false,EnableHeavyInfectedZone=false,DoubleXpPercent=0,InfectionPercent=100},config);
+  string lead=new string('e',24),mate=new string('f',24);
+  foreach(var who in new[]{mate,lead}){
+   offEvents.Sync(who,lead,"ABC123",true);
+   var reply=new StartLocalRaidResponseData{ServerId=who,LocationLoot=loc};
+   offEvents.Start(who,who,new(){Location="bigmap",PlayerSide="Pmc"},reply,true,_=>throw new Exception("disabled reservation consumed"));
+   if(!ReferenceEquals(reply.LocationLoot,loc)||offEvents.Lookup(who,who)!=0)throw new Exception("disabled raid");
+  }
+  foreach(var who in new[]{lead,mate})if(offEvents.Sync(who,lead,"ABC123",false)!=0)throw new Exception("disabled Fika infection");
+  Console.WriteLine("Infection switches, legacy migration, manual selection and Fika guest-first passed");
   var heavyOdds=new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,HeavyInfectionPercent=100};
   heavyOdds.Validate();
   var severe=new RaidEvents(heavyOdds,config);

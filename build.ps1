@@ -41,7 +41,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.ImageConversionModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Comfort.dll","$root\BepInEx\interop\CoreServices.dll","$root\BepInEx\interop\Il2CppSystem.dll"
  $clientRefs+=Get-Item "$root\BepInEx\core\0Harmony.dll","$root\BepInEx\interop\UnityEngine.InputLegacyModule.dll","$root\BepInEx\interop\UnityEngine.UIModule.dll"
- $assets=0..35 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
+ $assets=0..46 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
  $clientRefs+=Get-Item "$root\BepInEx\interop\PlayerEnums.dll","$root\BepInEx\interop\UnityEngine.AIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Unity.TextMeshPro.dll","$root\BepInEx\interop\Diz.Binding.dll"
  BuildEcho Client $clientRefs ($assets+@('src/Client/RaidPerks.cs','src/Client/SyncWindow.cs','src/Client/NativeRank.cs','src/Client/Pulse.cs','src/Client/InfectionRig.cs','src/Client/EventHud.cs','src/Client/Client.cs','src/Client/Menu.cs','src/Client/Modal.cs','src/Client/Banner.cs','src/Shared/Catalog.cs','src/Shared/Market.cs','src/Shared/Season.cs','src/Client/Language.cs','src/Client/PerkBook.cs','src/Client/Report.cs','src/Client/Dashboard.cs','src/Client/Inspect.cs','src/Client/UI.cs'))
@@ -58,7 +58,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='0.29.0'
+  $version='0.30.0'
   $zip="artifacts/Resonance-of-Tarkov-$version.zip"
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $archive=[IO.Compression.ZipFile]::Open((Join-Path $PSScriptRoot "$zip.tmp"),'Create')

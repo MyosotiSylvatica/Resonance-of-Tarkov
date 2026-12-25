@@ -15,6 +15,16 @@ class Test{
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(){
+ var fox=new State{Xp=4999};
+ Check(!fox.ChooseSpecialization(1,0,0,out _),"Fox level gate");
+ fox.Xp=5000;
+ Check(!fox.ChooseSpecialization(4,0,0,out _)&&fox.ChooseSpecialization(1,0,0,out var firstFee)&&firstFee==0,"Fox first free");
+ Check(!fox.ChooseSpecialization(1,1,30,out _)&&!fox.ChooseSpecialization(2,1,0,out _)&&!fox.ChooseSpecialization(2,0,30,out _)&&fox.Specialization==1,"Fox duplicate and stale quotes");
+ Check(fox.ChooseSpecialization(2,1,30,out var paidFee)&&paidFee==30,"Fox paid switch");
+ fox=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(fox));
+ fox.Roll(8);fox.Rebirth++;
+ Check(fox.Specialization==2&&!fox.ChooseSpecialization(2,1,30,out _)&&fox.ChooseSpecialization(3,2,30,out _),"Fox persistence and replay");
+
  var market29=new State();market29.Roll(21);
  var fees29=Enumerable.Repeat(80,168).ToArray();
  Check(!market29.TradeDaily("p",fees29,21,0,-1,out _),"market locked");
