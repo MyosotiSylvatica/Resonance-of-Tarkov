@@ -24,6 +24,14 @@ internal static class Pulse {
  static float started,ready; static int frame;
  static bool visible;
  static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
+ static Camera WorldCamera(){
+  var manager=EFT.CameraControl.CameraManager.Instance;
+  var camera=manager?.Camera;
+  return camera&&camera.isActiveAndEnabled?camera:Camera.main;
+ }
+ static Rect OutputRect(Rect viewport,int width,int height){
+  return new Rect(viewport.x*width,(1f-viewport.yMax)*height,viewport.width*width,viewport.height*height);
+ }
  static void Stop(){
   visible=false;targets.Clear();active.Clear();
   if(cmd!=null){cmd.Release();cmd=null;}
@@ -75,7 +83,7 @@ internal static class Pulse {
    int n=targets.Count;
    if(n>0){
     var shader=Shader.Find("Hidden/Internal-Colored");
-    if(!shader||!shader.isSupported||!Camera.main)throw new InvalidOperationException("camera or color shader unavailable");
+    if(!shader||!shader.isSupported||!WorldCamera())throw new InvalidOperationException("camera or color shader unavailable");
     edge=Ink(shader,Color.white);center=Ink(shader,Color.clear);
     cmd=new CommandBuffer();
     mask=new RenderTexture(Math.Max(1,Screen.width/2),Math.Max(1,Screen.height/2),0,RenderTextureFormat.ARGB32);
@@ -93,7 +101,10 @@ internal static class Pulse {
   if(!visible||Event.current.type!=EventType.Repaint)return;
   var tint=GUI.color;int depth=GUI.depth;var matrix=GUI.matrix;
   try{
-   var cam=Camera.main;if(!cam)return;
+   var cam=WorldCamera();if(!cam)return;
+   var rect=OutputRect(cam.rect,Screen.width,Screen.height);
+   if(rect.width<=0||rect.height<=0)return;
+   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
    float age=Time.unscaledTime-started;
    if(age>=2.5f)return;
    if(frame!=Time.frameCount){
@@ -123,8 +134,7 @@ internal static class Pulse {
     Graphics.ExecuteCommandBuffer(cmd);
    }
    GUI.matrix=Matrix4x4.identity;GUI.depth=-850;GUI.color=new Color(1f,.46f,.13f,Mathf.Clamp01((2.5f-age)*2));
-   var rect=cam.pixelRect;
-   rect.y=Screen.height-rect.yMax;
+
    GUI.DrawTextureWithTexCoords(rect,mask,flip?.Value==true?new Rect(0,1,1,-1):new Rect(0,0,1,1));
   }catch(Exception e){Fail(e);}finally{GUI.matrix=matrix;GUI.color=tint;GUI.depth=depth;}
  }

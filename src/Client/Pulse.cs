@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using EFT;
+using EFT.Communications;
+using Comfort.Common;
+namespace Echo;
+internal static class Pulse {
+ internal static BepInEx.Configuration.ConfigEntry<bool> flip;
+ sealed class Part {
+  public Renderer renderer;
+  public int count;
+ }
+ static readonly List<Part> active=new();
+ sealed class Target {
+  public Player player;
+  public List<Part> parts=new();
+ }
+ static readonly List<Target> targets=new();
+ static Material edge,center;
+ static RenderTexture mask;
+ static CommandBuffer cmd;
+ static float started,ready; static int frame;
+ static bool visible;
+ static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
+ static Camera WorldCamera(){
+  var manager=EFT.CameraControl.CameraManager.Instance;
+  var camera=manager?.Camera;
+  return camera&&camera.isActiveAndEnabled?camera:Camera.main;
+ }
+ static Rect OutputRect(Rect viewport,int width,int height){
+  return new Rect(viewport.x*width,(1f-viewport.yMax)*height,viewport.width*width,viewport.height*height);
+ }
+ static void Stop(){
+  visible=false;targets.Clear();active.Clear();
+  if(cmd!=null){cmd.Release();cmd=null;}
+  if(mask){mask.Release();UnityEngine.Object.Destroy(mask);mask=null;}
+  if(edge)UnityEngine.Object.Destroy(edge);
+  if(center)UnityEngine.Object.Destroy(center);
+  edge=center=null;
+ }
+ internal static void Reset(){ready=0;Stop();}
+ static Material Ink(Shader s,Color color){
+  var m=new Material(s);m.SetInt("_SrcBlend",(int)BlendMode.One);m.SetInt("_DstBlend",0);
+  m.SetInt("_Cull",0);m.SetInt("_ZWrite",0);m.SetInt("_ZTest",(int)CompareFunction.Always);
+  m.SetColor("_Color",color);return m;
+ }
+ static bool Alive(Player p)=>p&&p.gameObject.activeInHierarchy&&p.HealthController?.IsAlive==true;
+ internal static void Tick(float now){
+  try{
+   if(!visible&&now<ready)return;
+   var world=Singleton<GameWorld>.Instance;var me=world?world.MainPlayer:null;
+   if(!Alive(me)){if(visible)Stop();return;}
+   if(visible){if(now-started>=2.5f)Stop();return;}
+   bool first=ready==0;
+   ready=now+30;
+   if(first){
+    Tell("UAV 已上线 · 每 30 秒自动扫描周围 100 米","UAV online · Scanning 100 m every 30 seconds");
+    return;
+   }
+   var list=world.AllAlivePlayersList;
+   for(int i=0;i<list.Count;i++){
+    var p=list[i];
+    if(!p||!p.IsAI||(p.Position-me.Position).sqrMagnitude>10000||!Alive(p))continue;
+    if(p.Profile?.Info?.Settings?.Role is not (WildSpawnType.infectedAssault or WildSpawnType.infectedScreamer or WildSpawnType.infectedCivil or WildSpawnType.infectedPmc or WildSpawnType.infectedLaborant))continue;
+    var t=new Target{player=p};
+    // Cache all LODs, including ones disabled at scan time.
+    foreach(var mesh in p.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+     if(!mesh||!mesh.sharedMesh)continue;
+     t.parts.Add(new Part{renderer=mesh,count=mesh.sharedMesh.subMeshCount});
+    }
+    foreach(var item in p.GetComponentsInChildren<MeshRenderer>(true)){
+     if(!item)continue;
+     var filter=item.GetComponent<MeshFilter>();
+     if(!filter||!filter.sharedMesh)continue;
+     string label=(item.name+" "+filter.sharedMesh.name).ToLowerInvariant();
+     if(label.Contains("head")||label.Contains("body")||label.Contains("zombie")||label.Contains("infected")||label.Contains("boots")||label.Contains("glove"))
+      t.parts.Add(new Part{renderer=item,count=filter.sharedMesh.subMeshCount});
+    }
+    if(t.parts.Count>0)targets.Add(t);
+   }
+   int n=targets.Count;
+   if(n>0){
+    var shader=Shader.Find("Hidden/Internal-Colored");
+    if(!shader||!shader.isSupported||!WorldCamera())throw new InvalidOperationException("camera or color shader unavailable");
+    edge=Ink(shader,Color.white);center=Ink(shader,Color.clear);
+    cmd=new CommandBuffer();
+    mask=new RenderTexture(Math.Max(1,Screen.width/2),Math.Max(1,Screen.height/2),0,RenderTextureFormat.ARGB32);
+    if(!mask.Create())throw new InvalidOperationException("mask allocation");
+    started=now;visible=true;frame=-1;
+   }
+   Tell($"UAV 扫描 · 100 米内发现 {n} 名感染者",$"UAV scan · {n} infected within 100 m");
+  }catch(Exception e){Fail(e);}
+ }
+ static void Fail(Exception e){
+  Stop();Debug.LogWarning("[Resonance] UAV "+e.Message);
+  try{Tell("UAV 扫描不可用","UAV scan unavailable");}catch{}
+ }
+ internal static void Draw(){
+  if(!visible||Event.current.type!=EventType.Repaint)return;
+  var tint=GUI.color;int depth=GUI.depth;var matrix=GUI.matrix;
+  try{
+   var cam=WorldCamera();if(!cam)return;
+   var rect=OutputRect(cam.rect,Screen.width,Screen.height);
+   if(rect.width<=0||rect.height<=0)return;
+   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
+   float age=Time.unscaledTime-started;
+   if(age>=2.5f)return;
+   if(frame!=Time.frameCount){
+    frame=Time.frameCount;
+    cmd.Clear();cmd.SetRenderTarget(new RenderTargetIdentifier(mask));
+    cmd.ClearRenderTarget(false,true,Color.clear);
+    // Supply camera-space projection once. The command buffer handles the render target.
+    cmd.SetViewport(new Rect(0,0,mask.width,mask.height));
+    var proj=cam.projectionMatrix;
+    var view=cam.worldToCameraMatrix;
+    for(int i=targets.Count-1;i>=0;i--)if(!Alive(targets[i].player))targets.RemoveAt(i);
+    active.Clear();
+    foreach(var target in targets)foreach(var part in target.parts){
+     var renderer=part.renderer;
+     if(renderer&&renderer.enabled&&renderer.gameObject.activeInHierarchy)active.Add(part);
+    }
+    // Eight neighbouring pixels form the outside edge. Clear the shared interior last.
+    for(int pass=0;pass<9;pass++){
+     var shift=Matrix4x4.identity;
+     int cell=pass==8?4:pass<4?pass:pass+1;
+     shift.m03=(cell%3-1)*2f/mask.width;
+     shift.m13=(cell/3-1)*2f/mask.height;
+     cmd.SetViewProjectionMatrices(view,shift*proj);
+     foreach(var part in active)
+      for(int sub=0;sub<part.count;sub++)cmd.DrawRenderer(part.renderer,pass==8?center:edge,sub,0);
+    }
+    Graphics.ExecuteCommandBuffer(cmd);
+   }
+   GUI.matrix=Matrix4x4.identity;GUI.depth=-850;GUI.color=new Color(1f,.46f,.13f,Mathf.Clamp01((2.5f-age)*2));
+
+   GUI.DrawTextureWithTexCoords(rect,mask,flip?.Value==true?new Rect(0,1,1,-1):new Rect(0,0,1,1));
+  }catch(Exception e){Fail(e);}finally{GUI.matrix=matrix;GUI.color=tint;GUI.depth=depth;}
+ }
+}
+

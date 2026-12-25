@@ -50,7 +50,7 @@ static class EventTests{
   sync.Stop();if(sync.StartRequest(30,false))throw new Exception("late request");
   Console.WriteLine("Slow network, retry cap and timeout passed");
   var parser=new JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]);
-  var data="D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/";
+  var data=System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/";
   var config=parser.DeserializeFromFile<SeasonalEventConfig>(data+"configs/seasonalevents.json");
   var loc=parser.DeserializeFromFile<LocationBase>(data+"database/locations/bigmap/base.json");
   foreach(var role281 in new[]{"infectedassault","infectedscreamer","infectedpmc","infectedcivil","infectedlaborant","infectedtagilla","assault","pmcusec"}){
@@ -164,7 +164,7 @@ static class EventTests{
   odds.DoubleXpPercent=0;odds.InfectionPercent=100;
   var hostMap=Start(host,"G");
   if(hostMap.LocationLoot.Events.Halloween2024.InfectionPercentage!=22||events.Sync(host,host,"ZZZZZZ",false)!=1||events.Sync("early",host,"ZZZZZZ",false)!=1||events.Lookup("early","F")!=1)throw new Exception("guest before host");
-  odds.CoopPercent=0;odds.InfectionPercent=0;Start(host,"H");if(events.Lookup(host,"H")!=0)throw new Exception("normal");
+  odds.HeavyInfectionPercent=0;odds.CoopPercent=0;odds.InfectionPercent=0;Start(host,"H");if(events.Lookup(host,"H")!=0)throw new Exception("normal");
   events.Sync("first",host,"A1B2C3",true);events.Sync(host,host,"A1B2C3",true);
   odds.InfectionPercent=100;var first=Start("first","I");
   odds.InfectionPercent=0;odds.DoubleXpPercent=100;

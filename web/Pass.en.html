@@ -1,0 +1,193 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Resonance of Tarkov · Blockade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e6ebdb;background:#0c1215;font:15px Consolas,"Microsoft YaHei",monospace;--a:#ffc056;--b:#76e1cb;--l:#344449}main{max-width:1320px;margin:auto;padding:3vw}header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:21px;font-weight:bold;letter-spacing:2px}b,.gold{color:var(--a)}i{color:var(--b);font-style:normal}small,footer{color:#a0b2b3;font-size:13px}button{font:inherit;color:inherit;cursor:pointer;background:#1b272c;border:1px solid #46555a;padding:11px 17px;border-radius:0}button:hover,button:focus-visible{outline:2px solid white;outline-offset:-3px}button:disabled{opacity:.5;cursor:default}.on{background:var(--a);color:#121719;font-weight:bold}nav{justify-content:start;gap:3px;margin:24px 0 0}.hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #45565c;padding:26px;background:#192a30;margin-bottom:24px}.hero svg{position:absolute;right:0;bottom:0;height:100%;z-index:-1}.hero:after,.cell:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#b0dfed0b 1px,transparent 1px),linear-gradient(90deg,#b0dfed0b 1px,transparent 1px);background-size:16px 16px}h1{font-size:36px;margin:9px 0 17px;letter-spacing:4px}.bar{height:12px;background:repeating-linear-gradient(90deg,transparent 0 12px,#172329 12px 15px),linear-gradient(90deg,var(--b) var(--p),#43545a var(--p));margin-top:9px}.strip{display:grid;grid-template-columns:95px repeat(6,1fr);gap:6px;min-width:750px}.wrap{overflow:auto;padding:15px 2px}.tag,.lv,.cell{text-align:center;padding:8px;background:#19252a}.tag{display:grid;place-content:center;font-weight:bold;line-height:2}.lv{font-weight:bold;color:#9ba9a9}.cell{position:relative;min-height:145px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px}.cell svg,dialog svg{width:95px;height:72px;display:block;margin:auto}.elite{background:#30281f;border-color:#705637}.now{box-shadow:inset 0 0 0 2px var(--b);color:var(--b)}.special{border:2px solid var(--a);background:#3a3020}.panel{background:#152126;border:1px solid var(--l);padding:18px;margin:10px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-top:16px}footer{margin-top:24px;border-top:1px solid var(--l);padding-top:16px}dialog{background:#152126;color:white;border:2px solid var(--a);width:min(700px,95vw);padding:24px}dialog::backdrop{background:#04090bd9}#msg{color:var(--b);min-height:24px;margin-top:15px}@media(max-width:850px){.hero svg{opacity:.28}nav button{padding:9px}h1{font-size:28px}}
+</style>
+<style>
+#scene,#mesh{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#scene{image-rendering:pixelated}#mesh{background:linear-gradient(90deg,#091117ad,#09111745),linear-gradient(#08121b15,#071017bb)}#mesh.grid:after{content:'';display:block;height:100%;background-image:linear-gradient(#b6e9ee14 1px,transparent 1px),linear-gradient(90deg,#b6e9ee14 1px,transparent 1px);background-size:32px 32px}main{position:relative}.hero{background:linear-gradient(90deg,#0e1b22e8,transparent)}.hero svg,.hero:after{display:none}.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0;font-size:13px}.controls button{padding:7px 12px}.controls input{width:85px;accent-color:#ffc056}.controls label{display:flex;gap:5px;align-items:center}header,.hero{text-shadow:0 2px 4px #000}.cell{background-color:#19252af2}.elite{background-color:#30281ff2}
+</style><canvas id=scene></canvas><div id=mesh class=grid></div><main><header><span><b>▰▰▰</b> Resonance of Tarkov / PASS</span><button onclick="location.href='/'+location.hash">中 / EN</button><span id=wallet></span></header><div class=controls><button id=pick>Import screenshot</button><input hidden type=file id=photo accept="image/png,image/jpeg,image/webp"><button id=original>Original</button><button id=pixels>Pixels</button><button id=grid>Pixels + Grid</button><label>Pixels <input type=range min=2 max=20 value=6 id=size><span id=px></span></label><label>Dim <input type=range min=0 max=85 value=36 id=shade></label><button id=restore>Reset background</button></div><nav id=tabs></nav>
+<div class=hero><svg viewBox="0 0 240 80" shape-rendering="crispEdges"><defs><linearGradient id=g><stop stop-color="#192a30"/><stop offset="1" stop-color="#ad7451"/></linearGradient></defs><path fill="url(#g)" d="M0 0H240V80H0Z"/><path fill="#ffbf61" d="M179 9h16v3h5v5h3v16h-3v5h-5v3h-16v-3h-5v-5h-3V17h3v-5h5z"/><path fill="#4b5050" d="M50 80V55h14v-7h9v-5h11v5h16v-8h12v-4h16v7h13V31h13v9h7v5h22V30h5v14h20V34h13v6h19v40z"/><path fill="#101a20" d="M0 80h240V47h-16v6h-28v6h-42V35h5V23h-3v-3h-10V7h-1v13h-10v3h-4v12h5v29h-20v-7H96v10H70v5H0z"/><path fill="#ffaa4b" d="M135 26h5v4h-5zm7 0h5v4h-5zm7 0h5v4h-5zm51 31h6v2h-6zm10 0h6v2h-6z"/></svg>
+<i id=hero>Syncing</i><h1>Blockade</h1><div style="max-width:410px"><div class=row><strong id=lvl>LV. —</strong><small id=xp>—</small></div><div id=bar class=bar style="--p:0%"></div></div></div>
+<div class=row><small id=last></small><button onclick="request()">Refresh</button></div><div id=msg aria-live=polite></div><section id=view></section><footer>Resonance of Tarkov　/　S01　·　Refresh after raid</footer></main><dialog id=pop></dialog>
+<script>const sprites=[
+'...kkkkkk.../..kggggggk../.kGGGGGGGGk./.kgggwwgggk./.kggwwwwggk./.kggwwwwggk./.kgggwwgggk./.kggggggggk./..kkkkkkkk..',
+'...kkkkkk.../..kyyyyyyk../.kyYyyyyyyk./kyyykkkkYyyk/kyyyyykyyyyk/kyyyykyyyyyk/kyyyykyyyyyk/.kyyykyyyyk./..kyyyyyyk../...kkkkkk...',
+'..kk..kk..../.kGGkkGGk.../.kgGGGGgk.../kggggggggk../kgkkkkkkgk../kgGGggGGgk../kgGGggGGgk../kggggggggk../.kkkkkkkk...',
+'..k..k..k.../.kykkykkyk../.kykkykkyk../.kYkkYkkYk../.kykkykkyk../.kykkykkyk../.kkkkkkkkk../.kykkykkyk../.kkkkkkkkk..',
+'...kkkkkk.../..kggGGggk../.kGgggggggk./.kggggggggk./.kgggggggggk/.kgkkkkkkkkk/.kgggk....../..kgk......./...k........',
+'.....kkkk......./....kwwwwk....../....kkkkkk....../.kkkggggggkkkkkk/kgggggggggggkkkk/kggkkgkkggk...../kkk.kgk.kggk..../....kkk..kkk....',
+'..kkkkkkkk../.kyYyyyYyyk./kyyyyyyyyyyk/kwwkwwwwkwwk/kkkkkyykkkkk/kggkkyykkggk/kggkggggkggk/kGGkggggkGGk/kkkkkkkkkkkk'];
+function art(n){let s=sprites[n].split('/'),c={k:'#080f14',w:'#f1f1d2',G:'#b7c68e',g:'#71845f',Y:'#fff1ae',y:'#e39c35'};return '<svg shape-rendering="crispEdges" viewBox="0 0 16 12">'+s.map((r,y)=>[...r].map((a,x)=>c[a]?'<rect x="'+(x+(16-r.length)/2)+'" y="'+(y+1)+'" width="1" height="1" fill="'+c[a]+'"/>':'').join('')).join('')+'</svg>'}
+const token=location.hash.slice(1), $=id=>document.getElementById(id)
+let data,s,tab=0,start=1,picks=[],pending=false
+const labels=['Pass','Perks','Rank','Tasks','TarCoin Store','Leaderboard']
+const market={"names":["RUB","IFAK","Ammo case","Med case","Weapon case","Junk box","5.56 M855A1 · 50×1","7.62×39 BP · 20×5","7.62×51 M61 · 20×5",".300 CBJ · 50×1","9×39 SP-6 · 20×5","12.7 PS12B · 10×10","7.62R 7BT1 · 20×5","5.56 M855A1 · 100×1","","","Locked supplies（Rare）","Locked supplies（Epic）","Locked weapons（Rare）","Locked gear（Rare）","Locked valuables（Rare）","Locked gear（Pass 0 Season）","","Finance files ×5","PMC File ×5","Project files ×5","Tech drawings ×5","Test files ×5","Staff records ×5","Medical files ×5","Tech files ×5","5.56 M856A1 · 100×1","5.56 M995 · 50×1","5.56 M995 · 100×1","5.45 BS · 30×2","5.45 7N40 · 30×2","7.62×39 PP · 20×5","7.62×39 MAI AP · 20×5","7.62×51 M80 · 20×5","7.62×51 M62 · 20×5","9×19 AP 6.3 · 50×1","9×19 PBP · 50×1",".45 ACP AP · 50×1","4.6 FMJ SX · 40×1","4.6 AP SX · 40×1","5.7 SS190 · 50×1","12/70 AP-20 · 25×1","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","IRBIS 30AL","Chevron Y","Chevron R","Phase5 Y","SF Justice","FALKE LE","FC1 Base","DI FC1"],"boxes":["Rare supplies","Sealed weapon case","Rare valuables","Epic supplies","Sealed weapon case","Epic valuables"],"ranks":["Rookie I","Survivor II","Hardened III","Relentless IV","Reborn V","Initiate VI","Conductor VII"],"pages":[[31,6,13,32,33,34,35,9],[36,7,37,38,39,8,12,10],[40,41,42,43,44,45,46,11]],"groups":["5.56 / 5.45 / .300","7.62 / 9×39","PDW / Special"],"unlimited":"Unlimited · rounds × packs"},names=market.names,ranks=market.ranks
+const rank=p=>ranks[Math.min(6,Math.floor(p/500))]
+const initialSeason={"cost":[2,3,2,2,-2,-3,-2,-2,-3,2,5,-3,-5,10,2,1,3,10,-5,-2,-1,-2,-2,1,-12,-5,-1,1,-5,-2,-5,-12,4,6],"conf":[[4],[5],[6],[7,12],[0],[1],[2],[3,12],[11,23],[],[11,12],[10,8],[10,3,7],[31,25],[23],[],[],[],[],[],[],[31],[],[8,14],[],[31,13],[27],[26],[],[],[31],[21,30,13,25],[],[]],"perks":["Bleed +25%","Fracture +25% / fall +20%","Thirst +20%","Hunger +20%","Bleed −25%","Fracture −25% / fall −20%","Thirst −20%","Hunger −20%","Sprint +5%","Med use +25%","Stamina −10 / regen −20%","Stamina drain −20%","Stamina +10 / hunger −20%","Slower skills and level cap","No charisma XP / price hike","Fresh wounds persist","Random allergies","Restrict flea trading","Reduced bush noise and drag","Juice pain relief","Weekly protection mail","Bolt-action training","Half food and drink use","Slower / Therapist discount","Kappa mail","Skill XP +30%","Lucky","Unlucky","Key durability protection","Canned fish healing","Strength and endurance preset","Fixed skill levels","Extra starting points","Secure container limits"],"rank":["Recruit relief","Poster + Survivor","Veteran relief + Target","Warrior relief + Wall","Knife + Rebirth","Ascension relief + Dog tag","Ascension relief VII + Outfit + shorts"]}
+let season={...initialSeason},costs=season.cost,perks=season.perks
+const controls=(text,code,off=false)=>'<button '+(off?'disabled':'')+' onclick="'+code+'">'+text+'</button>'
+const safe=t=>String(t??'PMC').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function dialog(title,html){
+ $('pop').innerHTML='<div class=row><strong>'+title+'</strong>'+controls('Close',"$('pop').close()")+'</div><div class=cards>'+html+'</div>'
+ $('pop').showModal()
+}
+async function request(Action='view',args={}){
+ if(pending)return
+ pending=true
+ $('pop').close()
+ $('msg').textContent='Syncing…'
+ try{
+  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Echo':token},body:JSON.stringify({Action,Revision:s?.Revision??0,...args}),signal:AbortSignal.timeout(20000)})
+  if(!res.ok)throw Error('HTTP '+res.status)
+  let x=await res.json()
+  if(typeof x==='string')x=JSON.parse(x)
+  const tr=function translate(s){
+ return s.replace(/(\d+)\s*万卢布/g,'$10,000 RUB').replace(/[\u4e00-\u9fff]+/g,w=>en[w]??w).replaceAll('，',', ').replaceAll('。','. ').replaceAll('？','?')
+};const en={"卢布":"RUB","弹药箱":"Ammo case","医疗箱":"Med case","武器箱":"Weapon case","垃圾箱":"Junk box","发":"rd","盒":"pack","上锁的物资箱":"Locked supplies","稀有":"Rare","特等":"Epic","上锁的武器箱":"Locked weapons","上锁的装备箱":"Locked gear","上锁的贵重物品箱":"Locked valuables","通行证":"Pass","赛季":"Season","财务文件":"Finance files","个人档案":"File","项目文件":"Project files","蓝图与技术文档":"Tech drawings","测试文档":"Test files","员工文档":"Staff records","医疗文件":"Medical files","技术文档":"Tech files","万卢布":" × 10,000 RUB","汽车急救包":"Car kit","牛肉罐头":"Canned beef","火花口粮":"Iskra","普通箱":"Common","前握把":"grip","拾荒背包":"Scav pack","吗啡":"Morphine","瓶装水":"Water","能量饮料":"Energy drink","肾上腺素":"Adrenaline","士力架":"Slickers","全息":"Holo","铝夹板":"Alu splint","灰熊":"Grizzly","苹果汁":"Apple juice","净化水":"Aquamari","已密封的武器箱":"Sealed weapon case","秋刀鱼":"Saury","塔可乐":"TarCola","布洛芬":"Ibuprofen","牛肉干":"Jerky","扎古斯汀":"Zagustin","巧克力":"Chocolate","凡士林":"Vaseline","牛奶":"Milk","香肠":"Sausage","稀有箱":"Rare","米屈肼":"Meldonin","军用果汁":"Army juice","糖":"Sugar","朝圣者":"Pilgrim","史诗箱":"Epic","封锁线":"Blockade","战斗通行证":"Battle Pass","同步中":"Syncing","点击刷新":"Refresh","未开始":"Upcoming","已结束":"Ended","天":" days","等级进度":"Level","赛季剩余":"Time left","青铜":"Bronze","白银":"Silver","黄金":"Gold","铂金":"Platinum","钻石":"Diamond","精英":"Elite","自选":"Choice","商店":"Store","段位":"Rank","任务":"Tasks","词条":"Perks","刷新":"Refresh","返回":"Back","网页面板":"Web panel","等级奖励":"Rewards","普通":"Free","里程碑自选":"Choose one","已领":"Taken","可领":"Ready","定位当前":"My level","普通奖励":"Free reward","精英奖励":"Elite reward","奖励详情":"Reward details","在仓库开箱获得随机武器":"Open in stash for a weapon","另获":"Plus","任选一项":"Choose one","直接存入账户钱包":"Credited to your wallet","赛季物资箱":"Season crate","含武器":"Weapons","弹药等":"ammo and more","取件后在仓库开启":"Open in your stash","通过系统邮件领取":"Claim by mail","保留":"Expires in ","通行证等级":"Pass level","轨道已开放":"Track active","需要激活精英轨道":"Elite required","已选":"Selected","发装":" rd pack","已领取":"Claimed","达到":"Reach Lv. ","级后领取":" to claim","精英轨道未激活":"Elite locked","请先选择一项":"Choose a reward","领取奖励":"Claim reward","确认开通":"Confirm","开通精英":"Get Elite","免费":"Free","精英轨道已激活":"Elite active","精英合约":"Elite contracts","完成后免费开通":"Unlock Elite for free","裁判弹药":"Ref ammo","上锁箱":"Locked","补给":"Supply","官方文件":"Pass docs","毫米":"mm","上锁的":"Locked ","兑换详情":"Exchange","级解锁":" to unlock","邮件取件后":"Collect mail","前往官方通行证上交文件":"Submit in the official pass","通过系统邮件发放":"Sent by mail","需在藏身处使用对应配方解锁":"Unlock with a hideout craft","请在七天内领取":"Collect within 7 days","本赛季剩余":"Season stock","本周剩余":"Weekly stock","兑换后余额":"Balance after","还差":"Short by ","已兑换":"Redeemed","余额不足":"Low balance","确认扣除":"Spend ","兑换商品":"Redeem","出血概率":"Bleed chance","骨折":"Fracture","坠落伤害":"Fall damage","水分消耗":"Hydration drain","能量消耗":"Energy drain","冲刺速度":"Sprint speed","医疗包消耗":"Medkit use","四肢耐力":"Limb stamina","恢复速度":"Recovery","四肢耐力消耗":"Limb stamina use","耐力":"Stamina","击杀敌人":"Kills","成功撤离":"Extract","战局经验":"Raid XP","击杀首领":"Boss kills","完成战局":"Finish raids","击杀至少":"Kill ","人并撤离":" and extract","单局":"One raid","经验并撤离":" XP and extract","级":" Lv.","撤离":"Extract","次":" times","击杀":"Kills","人":" enemies","名首领":" bosses","张地图":" maps","完成":"Complete ","项日常":" dailies","每日任务":"Daily tasks","北京时间":"Beijing time","每周任务":"Weekly tasks","每":"Every ","个赛季日刷新":" season days","已结算":"Paid","完成五项即可免费开通":"Finish five for free Elite","待办":"Pending","减益":"Debuffs","获得点数":"Gain points","增益":"Buffs","消耗点数":"Spend points","与已选词条互斥":"Conflicting perk","已选择":"Selected","点击移除":"Remove","点击选择":"Select","配点结算":"Loadout","剩余点数":"Points left","减益经验加成":"Bonus XP","每选":"Each ","点减益":" debuff pt","基础通行证经验":"Base pass XP","上限":"Cap","选择增益不抵扣":"Buffs do not reduce XP","阵亡也计入":"Deaths count","保存后重启客户端加载角色词条":"Restart after saving to apply perks","保存费用":"Save cost","还原已保存":"Restore","清空选择":"Clear","已保存":"Saved","点数不足":"Need points","确认保存":"Confirm save","保存配点":"Save perks","个人段位":"My rank","单局最多":"Raid cap","首领":"Boss","阵亡击杀分减半":"Half kill RP on death","赛季排行榜":"Leaderboard","首局":"First ","结算后上榜":" raid to join","请升级服务端至":"Update server to ","战局结算":"Raid results","赛季未开放":"Season closed","请先退出战局":"Leave raid first","进度已变化":"Progress changed","请刷新":"Refresh","奖励不可领取":"Reward unavailable","请选择奖励":"Choose a reward","已开通":"Already active","本赛季已兑换":"Season limit reached","商品已下架":"Unavailable","通行证满级后解锁官方文件":"Pass docs unlock at level 100","本周已兑换":"Weekly limit reached","已有其他赛季词条":"Other seasonal perks detected","请使用独立测试档":"Use a test profile","配点无效":"Invalid perks","配点相同":"No changes","未知操作":"Unknown action","不足":" insufficient","请重新登录游戏加载词条":"Relog to apply perks","已发至系统邮件":"Sent by mail","等待首局":"Awaiting first ","结算":" results","基础":"Base","总计":"Total","战果":"Outcome","实际":"Net","单局上限":"Raid cap","按住左键旋转":"Drag to rotate","滚轮缩放":"Scroll to zoom","赛季配点":"Perks","排位段位":"Rank","任务中心":"Tasks","排行榜":"Leaderboard","关闭":"Close","版本不匹配":"Version mismatch","同步完成":"Synced","同步未确认":"Sync failed","请在角色主菜单刷新并核对余额":"Refresh in main menu and check balance","三选一":"Pick one","选定即领取":"Click to claim","奖励轨道":"Rewards","未解锁":"Locked","领取":"Claim","物资箱含武器":"Crates contain weapons","已激活":"Active","免费激活":"Activate free","支付":"Pay ","激活":"Activate","确认开通精英轨道":"Activate Elite","任选五项":"Complete any five","张图":" maps","个日常":" dailies","剩余":"Left","点":" pts","保存":"Save","仅在主菜单保存":"Save in main menu only","保存后重启游戏":"Restart after saving","确认":"Confirm","实验功能":"Experimental","先选减益获得点数":"Select debuffs to earn points","风险加成由服务器计算":"Server calculates risk XP","角色属性效果需进战局验证":"Check effects in raid","单局击杀至少":"Kills in one raid","每日":"Daily","每周":"Weekly","取件后在官方通行证上交":"Collect mail and submit in the official pass","常规收纳箱每季每种一次":"Cases once per season each","其他商品每周每种一次":"Others once per week each","系统邮件领取":"Collect by mail","确认兑换":"Redeem ","首局结算后上榜":"Finish a raid to join","最高段位":"Peak rank","普通击杀":"Normal kill","阵亡按当前段位扣分":"Death penalty varies by rank","首升":"First","阵亡":"Death","巅峰":"Prestige","导入游戏截图":"Import screenshot","原图":"Original","像素":"Pixels","网格":"Grid","压暗":"Dim","默认背景":"Reset background","刷新进度":"Refresh","战局后请刷新":"Refresh after raid","无法读取图片":"Cannot read image","请选择":"Choose ","或":"or","战局结算完成":"Raid settled","100 级解锁":"Unlocks at Lv. 100","通行证 100 级解锁。邮件取件后，前往官方通行证上交文件。":"Unlocks at pass level 100. Collect by mail, then submit in the official pass.","中":"中","感染区":"Infection zone","双倍经验":"Double XP","普通战局":"Standard raid","本局无特殊事件":"No special event this raid","事件同步失败":"Event sync failed","暂未收到服务器结果":"No server result received","击杀感染者并撤离":"Kill infected and extract","最多获得":"up to ","战局通行证经验":"Raid pass XP","任务奖励不翻倍":"task rewards unchanged","感染者":"Infected"};for(const k of ['msg','error'])if(x[k])x[k]=tr(x[k]);if(x.s){for(const k of ['Last','Summary'])if(x.s[k])x.s[k]=tr(x.s[k]);for(const v of x.rewards||[])v.Label=tr(v.Label)}if(x.error){$('msg').textContent=x.error;return}
+  if(!x.s)throw Error('Version mismatch')
+  data=x;s=x.s;
+  season={...initialSeason};costs=season.cost;perks=season.perks
+  if(x.modifiers){
+   costs=x.modifiers.map(r=>r.cost)
+   perks=x.modifiers.map(r=>location.pathname==='/en'?r.en:r.zh)
+   season.conf=x.modifiers.map(r=>r.conf)
+  }
+  picks=s.Perks.slice()
+  if(!window.loaded){start=1+6*Math.floor(Math.max(0,s.Level-1)/6);window.loaded=true}
+  render()
+  $('msg').textContent=x.msg||'Synced'
+ }catch(e){$('msg').textContent='Sync failed, Refresh in main menu and check balance. '+e.message}
+ finally{pending=false}
+}
+function reward(l,t){
+ const v=data.rewards[2*(l-1)+t]
+ return [v.Kind===4?'Pick one + '+v.TC+' TC':v.Label+(!t&&v.TC?' + '+v.TC+' TC':''),({1:0,2:3,3:1,4:6,7:6,9:3})[v.Kind]??5]
+}
+function claim(l,t){
+ if(l%20)return request('claim',{Level:l,Track:t})
+ dialog((t&&l>=80?'Bonus Black Division crate · ':'')+'LV.'+l+' · Click to claim',market.boxes.slice(t*3,t*3+3).map((a,j)=>controls(a,"request('claim',{Level:"+l+",Track:"+t+",Choice:"+j+"})")).join(''))
+}
+function track(){
+ let h='<div class=row>'+controls('◀', 'start-=6;render()',start<=1)+'Rewards　'+start+' – '+Math.min(100,start+5)+controls('▶','start+=6;render()',start>=97)+'</div><div class=wrap><div class=strip><div></div>'
+ let levels=Array.from({length:Math.min(6,101-start)},(_,i)=>start+i)
+ h+=levels.map(l=>'<div class=lv>LV.'+l+'</div>').join('')
+ for(let t of [0,1]){
+  h+='<div class="tag '+(t?'gold':'')+'">'+(t?'Elite':'Free')+'</div>'
+  for(let l of levels){
+   let [title,icon]=reward(l,t),done=s.Receipts.includes('c'+t+'-'+l),lock=l>s.Level||t&&!s.Elite
+   h+='<button class="cell '+(t?'elite ':'')+(l%20===0?'special':'')+'" '+(done||lock?'disabled':'')+' onclick="claim('+l+','+t+')">'+art(icon)+title+'<i>'+(done?'Claimed':lock?'Locked':'Claim')+'</i></button>'
+  }
+  h+='<div style="display:contents">'+('<div></div>'.repeat(6-levels.length))+'</div>'
+ }
+ let free=s.Contracts.filter(Boolean).length>=5
+ return h+'</div></div><div class=panel>Twitch 2026 Crates contain weapons、ammo and more, Open in your stash. </div><div class=panel>Elite contracts　'+(s.Elite?'Active':controls(free?'Activate free':'Pay  500 TC Activate',"if(confirm('Activate Elite?'))request('elite')"))+'<p>Complete any five　'+['Reach Lv. 10 Lv.','Extract10 times','Kills60 times','Kills2 bosses','Extract4 maps','Complete 15 dailies'].map((t,i)=>(s.Contracts[i]?'◆ ':'◇ ')+t).join('　')+'</p></div>'
+}
+function toggle(i){picks=picks.includes(i)?picks.filter(j=>j!==i):[...picks,i];render()}
+let book=[]
+async function loadBook(){
+ try{
+  let r=await fetch(location.pathname==='/en'?'/perks/en':'/perks',{method:'POST',headers:{'X-Echo':token}})
+  if(!r.ok)return
+  book=await r.json()
+  if(tab===1&&s)render()
+ }catch{}
+}
+function entry(i){
+ const row=data?.modifiers?.[i]
+ if(!row)return book[i]
+ const base=i<34&&i!==32?book[i]:null
+ const [name,desc]=perks[i].split('·')
+ const badge=(location.pathname==='/en'?['Unavailable','Native, unverified','Server','Partial, unverified','Client, unverified']:['未开放','原生待验证','服务端','部分待验证','客户端待验证'])[row.status]
+ return {name:base?.name||name,icon:base?.icon,detail:'S2 · '+badge+' / '+(desc||perks[i])}
+}
+function perkInfo(i){
+ const a=entry(i),title=a?.name||perks[i]
+ const other=season.conf[i].map(j=>entry(j)?.name||perks[j]).join(' / ')
+ const heading=location.pathname==='/en'?'Conflicts':'互斥'
+ dialog(safe(title)+' · '+(costs[i]>0?'+':'')+costs[i],'<div style="grid-column:1/-1;white-space:pre-line">'+safe(a?.detail||perks[i])+'<p>'+heading+' · '+safe(other||'—')+'</p></div>')
+}
+function perkRow(t,i){
+ const a=entry(i),pic=a?.icon?'<img style="width:40px;height:40px" alt="i" src="data:image/png;base64,'+a.icon+'">':'ⓘ'
+ return '<div style="display:flex"><button style="width:60px;text-align:center" onclick="perkInfo('+i+')">'+pic+'</button>'+controls((picks.includes(i)?'◆ ':'◇ ')+safe(a?.name||t)+' · '+(costs[i]>0?'+':'')+costs[i]+'<br><small>'+safe(data?.modifiers?a.detail:t)+'</small>','toggle('+i+')',data?.modifiers?.[i]?.status===0||picks.some(j=>season.conf[i].includes(j)||season.conf[j].includes(i)))+'</div>'
+}
+function setup(){
+ const p=picks.reduce((v,i)=>v+costs[i],0)
+ let cost=s.Receipts.includes('picked')?s.ResetCost:0
+ return '<div class=panel>Left '+p+'  pts　Bonus XP '+Math.min(8,picks.reduce((a,i)=>a+Math.max(0,costs[i]),0))*5+'%　'+controls('Save · '+cost+' TC',"if(confirm('Save in main menu only, Restart after saving. Confirm?'))request('perks',{Picks:picks})",p<0)+[20,24].map(i=>(s.Perks||[]).includes(i)?controls(i===20?'25,000 RUB':'Kappa',"request('stipend',{Choice:"+i+"})",s.Receipts.includes(i===20?'stipend-'+s.Week:'kappa')):'').join('')+'<p>Experimental · Select debuffs to earn points. Server calculates risk XP, Check effects in raid. </p><div class=cols>'+[0,1].map(k=>'<div><h3>'+(k?'Buffs':'Debuffs')+'</h3>'+perks.map((t,i)=>i===43||i===46||Number(costs[i]<0)!==k?'':perkRow(t,i)).join('')+'</div>').join('')+'</div></div>'
+}
+function tasks(){
+ return '<div class=panel>Blockade / Prapor · 20 PMC tasks</div>'+['Kills','Extract','Raid XP','Kills','Extract','Raid XP','Boss kills','Finish raids','Kills in one raid3 and extract','One raid3000 XP and extract'].map((t,i)=>{
+ const a=[...s.Daily,...s.Weekly][i]
+ return (i===0?'<h3>Daily</h3>':i===3?'<h3>Weekly</h3>':'')+'<div class=panel>'+t+'　'+a+'/'+data.goals[i]+'　<i>+'+data.bonus[i]+' XP '+(a===data.goals[i]?'Paid':'')+'</i><div class=bar style="--p:'+a/data.goals[i]*100+'%"></div></div>'
+ }).join('')
+}
+function shop(){
+ const buy=j=>{
+  const ammo=market.pages.flat().includes(j),n=names[j]
+  const sold=!ammo&&(j>=23&&j<=30&&s.Level<100|| (j>=2&&j<=5?s.Receipts.some(r=>r.startsWith('b')&&r.endsWith('-'+j)):s.Receipts.includes('b'+s.Week+'-'+j)))
+  return controls(n+' · '+data.prices[j]+' TC',"if(confirm('Redeem  "+n+" / "+data.prices[j]+" TC ?'))request('buy',{Choice:"+j+"})",sold||data.balance<data.prices[j])
+ }
+ return market.pages.map((page,i)=>'<h3>'+market.groups[i]+' · '+market.unlimited+'</h3><div class=cards>'+page.map(buy).join('')+'</div>').join('')+'<h3>'+(location.pathname==='/en'?'Ref parts · FC1 requires base':'裁判配件 · FC1 需搭配基座')+'</h3><div class=cards>'+names.slice(132).map((n,i)=>buy(132+i)).join('')+'</div><h3>Official documents unlock at pass level 100. Collect by mail and submit in the official pass. Cases once per season each, Others once per week each · Collect by mail</h3><div class=cards>'+names.map((n,j)=>j>=132||!j||!n||market.pages.flat().includes(j)?'':buy(j)).join('')+'</div>'
+}
+function board(){
+ return data.board.sort((a,b)=>b.Rp-a.Rp).map((a,i)=>'<div class="row panel"><b>#'+(i+1)+' '+safe(a.Name)+'</b><span>'+rank(a.Rp)+'　'+a.Rp+' RP</span><span>LV.'+a.Level+'　Extract '+a.Wins+'　Boss '+a.Boss+'</span></div>').join('')||'Finish a raid to join'
+}
+function rating(){
+ return '<div class=panel><h2 class=crest>'+rank(s.Rp)+'　'+s.Rp+' RP</h2><p>Extract '+s.Wins+'　Kills '+s.Kills+'　Boss '+s.Boss+'　Peak rank '+ranks[s.Peak]+'</p>Extract +20, Normal kill +2, Boss +10, Half kill RP on death, Raid cap 60 RP. Death penalty varies by rank. </div>'+ranks.map((t,i)=>'<div class="panel row">'+t+'　'+i*500+' RP <i>First ◈ '+[0,30,50,80,120,200,200][i]+'</i>Death −'+[0,5,12,20,30,40,40][i]+controls(season.rank[i]+' · '+(s.Receipts.includes('rank-'+i)?'Claimed':'Claim'),"request('rank',{Choice:"+i+"})",s.Receipts.includes('rank-'+i)||s.Peak<i||(!i&&!data.played))+'</div>').join('')
+}
+function render(){
+ $('wallet').textContent='◈ '+data.balance+' TarCoin'
+ $('tabs').innerHTML=labels.map((t,i)=>controls(t,'tab='+i+';render()').replace('<button ','<button class="'+(i===tab?'on':'')+'" ')).join('')
+ $('hero').textContent='S01　/　Left '+Math.max(0,60-data.day)+'  days　/　'+rank(s.Rp)+'　'+s.Rp+' RP'
+ $('lvl').textContent='LV.'+s.Level
+ let need=s.Level===100?2000:1000,has=s.Xp%need
+ $('xp').textContent=(need===2000?'Prestige ':'')+has+' / '+need+' XP'
+
+ $('bar').style.setProperty('--p',has/need*100+'%')
+ $('last').textContent=s.Last+'　'+(s.Summary||'')
+ $('view').innerHTML=[track,setup,rating,tasks,shop,board][tab]()
+}
+loadBook()
+request()
+</script><script>
+const el=id=>document.getElementById(id), canvas=el('scene'),ctx=canvas.getContext('2d')
+let mode='grid',source
+function drawScene(){
+ if(!source)return
+ let block=mode==='original'?1:Number(el('size').value)
+ canvas.width=Math.ceil(innerWidth/block)
+ canvas.height=Math.ceil(innerHeight/block)
+ let scale=Math.max(canvas.width/source.width,canvas.height/source.height)
+ let w=source.width*scale,h=source.height*scale
+ ctx.drawImage(source,(canvas.width-w)*(source.width===2400 && source.height===800?0.78:0.5),(canvas.height-h)/2,w,h)
+ canvas.style.filter='brightness('+(100-el('shade').value)+'%)'
+ el('mesh').classList.toggle('grid',mode==='grid')
+ el('px').textContent=block+' px'
+ for(const id of ['original','pixels','grid'])el(id).classList.toggle('on',id===mode)
+}
+let revision=0
+function loadArt(file){
+ let token=++revision, img=new Image(),url=URL.createObjectURL(file)
+ img.onload=()=>{URL.revokeObjectURL(url);if(token===revision){source=img;drawScene()}}
+ img.onerror=()=>{URL.revokeObjectURL(url);alert('Cannot read image, Choose  PNG or JPG. ')}
+ img.src=url
+}
+function resetArt(){
+ const svg=document.querySelector('.hero svg').cloneNode(true)
+ svg.setAttribute('width',2400);svg.setAttribute('height',800)
+ svg.setAttribute('preserveAspectRatio','none')
+ mode='grid';el('size').value=6;el('shade').value=36
+ loadArt(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}))
+}
+el('restore').onclick=resetArt
+el('pick').onclick=()=>el('photo').click()
+el('photo').onchange=e=>{if(e.target.files.length)loadArt(e.target.files[0]);e.target.value=''}
+for(const id of ['original','pixels','grid'])el(id).onclick=()=>{mode=id;drawScene()}
+el('shade').oninput=drawScene
+el('size').oninput=()=>{if(mode==='original')mode='pixels';drawScene()}
+window.addEventListener('resize',drawScene)
+resetArt()
+</script>
+<style>
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:15px}.perk{display:flex;justify-content:space-between;align-items:center;width:100%;margin:6px 0;text-align:left;gap:8px}.risk{color:#ff9981}.perk[aria-pressed=true]{box-shadow:inset 4px 0 currentColor;background:#29383b}.perk small{display:block;margin-top:5px}.crest{font:bold 25px monospace;color:#ffc056;letter-spacing:3px}.panel p{line-height:1.7} @media(max-width:710px){.cols{grid-template-columns:1fr}}
+</style>
+<style>.cards svg{height:68px;display:block;margin:auto}.cols button{width:100%;text-align:left;margin:3px}.panel{line-height:1.8}</style></html>

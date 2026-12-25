@@ -42,7 +42,7 @@ static class Mock{
   string uid=id.ToString();
   JsonElement Query(string action)=>JsonSerializer.Deserialize<JsonElement>(Engine.RouteRequest(id,new Input{Action=action,Host=uid,Room="ABC123"}).GetAwaiter().GetResult());
   Query("lobby");
-  sessions.Start(uid,uid,new(){Location="sandbox",PlayerSide="Pmc"},new(){ServerId="sandbox.pmc",LocationLoot=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>("D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/database/locations/sandbox/base.json")},true);
+  sessions.Start(uid,uid,new(){Location="sandbox",PlayerSide="Pmc"},new(){ServerId="sandbox.pmc",LocationLoot=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/database/locations/sandbox/base.json")},true);
   var response=Query("event");
   if(response.GetProperty("kind").GetInt32()!=2||!response.GetProperty("s").TryGetProperty("Perks",out _))throw new Exception("event response");
   Console.WriteLine("Ground Zero lobby -> raid -> event with profile passed");
@@ -66,7 +66,7 @@ static class Mock{
  var snapshot=profile.ExtensionData["echoSeason01"];rules.Season=2;
  var view=JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="view"}));
  if(view.GetProperty("modifiers").GetArrayLength()!=56||profile.CharacterData.PmcData.SeasonalPerks.Count!=0)throw new Exception("S2 migration");
- System.IO.File.WriteAllText("work/sample13.json",view.GetProperty("modifiers").GetRawText());
+ System.IO.File.WriteAllText("artifacts/sample13.json",view.GetProperty("modifiers").GetRawText());
  if(!Call(new(){Action="perks",Picks=[43],Revision=5}).Contains("error"))throw new Exception("disabled");
  Call(new(){Action="perks",Picks=[35,36],Revision=5});
  if(profile.CharacterData.PmcData.SeasonalPerks.Single().ToString()!=S2.Id(36))throw new Exception("S2 selection");
@@ -166,7 +166,7 @@ static class Mock{
  if(Engine.Earned(testPmc).Any())throw new Exception("level");
  testPmc.Info.Level=30;
  if(Engine.Earned(testPmc).Single()!="6a4e010dd8e65128452573bb")throw new Exception("offer gate");
- var activeSeason=parser.DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Seasons.SeasonActiveResponse>("D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/database/season/active.json");
+ var activeSeason=parser.DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Seasons.SeasonActiveResponse>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/database/season/active.json");
  var rows=activeSeason.Season.SeasonalRewards;
  if(rows.Count!=5||rows.Sum(x=>x.Rewards.Single().Items.Count)!=17||rows.Any(x=>!x.Rewards.Single().Items.Any(i=>i.Id.ToString()==x.Rewards.Single().Target.ToString())))throw new Exception("KORD offer roots");
  h.Patch(AccessTools.Method(typeof(SPTarkov.Server.Core.Helpers.Traders.BattlePassAssortHelper),"AppendClaimedOffers"),postfix:new HarmonyMethod(typeof(Engine),"Offers"));
@@ -248,9 +248,9 @@ static class Mock{
  var peer=new MongoId();
  profiles[peer]=new SptProfile{CharacterData=new(){PmcData=new(){Info=new(){Nickname="B"},TarCoinBalance=0}}};
  var roomFile=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".json");
- var cooperation=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=100},new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>("D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/configs/seasonalevents.json"),roomFile);
+ var cooperation=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=100},new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/configs/seasonalevents.json"),roomFile);
  AccessTools.Field(typeof(Engine),"rolls").SetValue(engine,cooperation);
- var testMap=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>("D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/database/locations/bigmap/base.json");
+ var testMap=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/database/locations/bigmap/base.json");
  foreach(var who in new[]{id,peer}){
   profiles[who].ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(new State{PerkMode=2});
   cooperation.Sync(who.ToString(),id.ToString(),"ABCDEF",true);
@@ -372,6 +372,27 @@ static class Mock{
  }
  Console.WriteLine("Economy 019: stash, medals, team delta, risk, cap, death, daily map, weekly reset passed");
 
+ {
+  var state29=new State{PerkMode=rules.Season,Rp=13000,Peak=6,Xp=100000};
+  int today29=earlyDay();state29.Roll(today29);
+  profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(state29);
+  p19.TarCoinBalance=0;
+  int before29=messages;
+  var list29=JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="view"})).GetProperty("bazaar");
+  var buy29=new Input{Action="bazaar",Track=today29,Level=0,Choice=list29[0].GetInt32(),Revision=0};
+  if(!Call(buy29).Contains("error")||messages!=before29)throw new Exception("market insufficient");
+  p19.TarCoinBalance=500;
+  int left29=500-list29[2].GetInt32();
+  if(Call(buy29).Contains("\"error\"")||wallet.GetBalance(id)!=left29||messages!=before29+1)throw new Exception("market delivery");
+  buy29.Revision=1;
+  if(!Call(buy29).Contains("error")||messages!=before29+1||wallet.GetBalance(id)!=left29)throw new Exception("market duplicate");
+  var gift29=new Input{Action="honor",Choice=1,Revision=1};
+  if(Call(gift29).Contains("\"error\"")||wallet.GetBalance(id)!=left29+100||messages!=before29+2)throw new Exception("honor mail");
+  gift29.Revision=2;
+  if(!Call(gift29).Contains("error")||messages!=before29+2||wallet.GetBalance(id)!=left29+100)throw new Exception("honor duplicate");
+  if(!Call(new(){Action="title",Choice=19,Revision=2}).Contains("error")||Call(new(){Action="title",Choice=18,Revision=2}).Contains("\"error\""))throw new Exception("honor title");
+  Console.WriteLine("Market and honor wallet, mail, duplicates and titles passed");
+ }
  foreach(bool upgraded in new[]{false,true}){
   var pass25=new State{Xp=100000,Elite=upgraded,PerkMode=rules.Season};pass25.Roll(earlyDay());
   pass25.Receipts.Add("c0-1");
@@ -476,7 +497,7 @@ static class Mock{
  }
  {
   var room27=roomFile+".heavy.json";
-  var heavy27=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,HeavyInfectionPercent=100},new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>("D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/configs/seasonalevents.json"),room27);
+  var heavy27=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,HeavyInfectionPercent=100},new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/configs/seasonalevents.json"),room27);
   AccessTools.Field(typeof(Engine),"rolls").SetValue(engine,heavy27);
   foreach(var who in new[]{id,peer}){
    profiles[who].ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(new State{PerkMode=2});
@@ -497,7 +518,7 @@ static class Mock{
   Console.WriteLine("Heavy Fika room restart, both crates, death, late payout and duplicates passed");
  }
  {
-  var cfg28=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>("D:/Client.1.3.5.1.48982/SPT_Runtime/SPT_Data/configs/seasonalevents.json");
+  var cfg28=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/configs/seasonalevents.json");
   var odds28=new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,HeavyInfectionPercent=0};
   var op28=new RaidEvents(odds28,cfg28);
   AccessTools.Field(typeof(Engine),"rolls").SetValue(engine,op28);

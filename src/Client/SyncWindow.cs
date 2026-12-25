@@ -1,0 +1,32 @@
+namespace Echo;
+internal sealed class SyncWindow {
+ public int Sent{get;private set;}
+ public bool Active{get;private set;}
+ float deadline,retry;
+ public void Begin(float now){Sent=0;Active=true;deadline=now+25;retry=now+1;}
+ public void Stop()=>Active=false;
+ public bool Expired(float now)=>Active&&now>=deadline;
+ public bool StartRequest(float now,bool pending){
+  if(!Active||pending||now<retry||Expired(now)||Sent>=5)return false;
+  Sent++;retry=now+(Sent<3?2:4);return true;
+ }
+}
+
+internal static class HordePolicy{
+ public static bool InRing(float meters)=>meters>=52&&meters<=94;
+ public static float ZoneScore(float minPlayer,float nearest,float mean,int nearby,bool repeated){
+  if(minPlayer<25||nearest>140||mean>205)return float.MaxValue;
+  return (nearest>100?300:0)+System.Math.Abs(nearest-55)+System.Math.Max(0,mean-65)+System.Math.Min(nearby,6)*5+(repeated?40:0);
+ }
+ public static int Slice(int budget,int alive,int humans)=>humans<=0?0:System.Math.Max(0,System.Math.Min(System.Math.Min(3,budget),(humans>1?16:10)-alive));
+ public static int Delay(bool heavy,bool team,bool complete,System.Random rng)=>
+  heavy?(complete?rng.Next(60,91):team?rng.Next(30,46):rng.Next(35,56)):(complete?150:team?rng.Next(45,76):rng.Next(60,91));
+ public static int Amount(int humans,int alive,bool started,bool complete,int random,bool heavy=false){
+  if(humans<1)return 0;
+  bool team=humans>1;
+  int room=(heavy?(team?16:10):(team?14:8))-alive;
+  int batch=complete?(heavy?(team?5:3):2):!started?(heavy?(team?10:6):(team?8:5))-alive:team?(heavy?6:5)+random%4:(heavy?4:3)+random%3;
+  return System.Math.Max(0,System.Math.Min(room,batch));
+ }
+}
+

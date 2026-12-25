@@ -1,0 +1,15 @@
+/artifacts/
+.vs/
+.idea/
+bin/
+obj/
+*.user
+*.dll
+*.exe
+*.pdb
+*.log
+*.zip
+.env
+.env.*
+Thumbs.db
+.DS_Store

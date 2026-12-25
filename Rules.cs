@@ -15,6 +15,45 @@ public class State {
  public RaidReport Report{get;set;}
  public int Revision{get;set;} public int Xp{get;set;}
  public int Rp{get;set;}
+ public int HonorStars{get;set;}
+ public int HonorClaimed{get;set;}
+ public int BazaarRoll{get;set;}
+ public HashSet<int> BazaarSold{get;set;}=new();
+ public void UpdateHonor()=>HonorStars=Math.Max(HonorStars,Math.Max(0,Rp-3000)/2000);
+ public bool ClaimStar(int star){
+  if(star!=HonorClaimed+1||star>HonorStars)return false;
+  HonorClaimed=star;return true;
+ }
+ public int[] Bazaar(string account,int[] prices){
+  // Stable per account across server restarts. Each triple is item, discount, final TC.
+  int seed=17;
+  foreach(char c in account)seed=unchecked(seed*31+c);
+  var rng=new Random(unchecked((seed*397+Day)*397+BazaarRoll));
+  var pool=new List<int>{140,141,142,143,144,145,146,147,148,149,151,152,16,18,19,20};
+  if(Peak>=2)pool.AddRange(new[]{153,154,155});
+  if(Peak>=3)pool.AddRange(Enumerable.Range(132,8));
+  if(Peak>=4)pool.AddRange(new[]{156,158,159});
+  if(Peak>=5&&Level>=60)pool.Add(161);
+  if(Peak>=6)pool.AddRange(new[]{17,21,157,160});
+  int[] rows=new int[18];
+  for(int i=0;i<18;i+=3){
+   int k=rng.Next(pool.Count),id=pool[k];pool.RemoveAt(k);
+   int off=rng.Next(2,9)*5;
+   rows[i]=id;rows[i+1]=off;rows[i+2]=Math.Max(1,(Market.Price(id,prices)*(100-off)+50)/100);
+  }
+  return rows;
+ }
+ public bool TradeDaily(string account,int[] prices,int day,int roll,int id,out int cost){
+  cost=0;
+  if(Peak<1||day!=Day||roll!=BazaarRoll)return false;
+  if(id==-1){
+   if(roll==int.MaxValue)return false;
+   cost=roll==0?0:15;BazaarRoll++;return true;
+  }
+  var rows=Bazaar(account,prices);
+  for(int i=0;i<18;i+=3)if(rows[i]==id&&BazaarSold.Add(id)){cost=rows[i+2];return true;}
+  return false;
+ }
  public int Peak{get;set;}
  public int PmcKills{get;set;}
  public int Scavs{get;set;}
@@ -75,7 +114,8 @@ public class State {
  public int ResetCost=>Resets==0?0:Resets==1?30:Resets==2?60:100;
  public static bool Valid(int[] ids,int extra=0)=>ids!=null&&ids.All(i=>i>=0&&i<Cost.Length)&&ids.Distinct().Count()==ids.Length&&!ids.Any(i=>ids.Any(j=>Season.Conflict(i,j)))&&ids.Sum(i=>Cost[i])+extra>=0;
  public void Roll(int day){
-  if(day!=Day){Day=day;Daily=new int[3];PrestigeToday=0;}
+  UpdateHonor();
+  if(day!=Day){BazaarRoll=0;BazaarSold.Clear();Day=day;Daily=new int[3];PrestigeToday=0;}
   if(day/7!=Week){Week=day/7;Weekly=new int[7];Delivered=new int[8];Resets=0;}
  }
  public int Apply(Raid raid){
@@ -109,7 +149,7 @@ public class State {
   int combat=win?Math.Min(40,raw):raid.Result is "KILLED" or "DEAD"?Math.Min(20,raw/2):0;
   int outcome=win?20:raid.Result switch{"RUNNER"=>-5,"MISSINGINACTION"=>-30,"LEFT"=>-40,_=>-new[]{0,5,12,20,30,40,40}[rank]};
   int points=Math.Min(60,combat+outcome);
-  int old=Rp;Rp=Math.Max(0,Rp+points);
+  int old=Rp;Rp=Math.Max(0,Rp+points);UpdateHonor();
   int eventCoins=0;
   int coins=eventCoins;
   while(Peak<Math.Min(6,Rp/500))coins+=new[]{30,50,80,120,200,200}[Peak++];

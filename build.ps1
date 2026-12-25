@@ -1,32 +1,77 @@
-$root='D:\Client.1.3.5.1.48982'
-$runtime="$root\SPT_Runtime"
-$compiler='work/cc/tasks/netcore/bincore/csc.dll'
+[CmdletBinding()]
+param(
+ [string]$GameRoot=$env:ROT_GAME,
+ [string]$CompilerPath=$env:ROT_CSC,
+ [switch]$Test,
+ [switch]$Package
+)
+$ErrorActionPreference='Stop'
+$oldRuntime=$env:ROT_RUNTIME
+Push-Location $PSScriptRoot
+try {
+ if(!$GameRoot){throw 'Specify -GameRoot or ROT_GAME.'}
+ $root=(Resolve-Path -LiteralPath $GameRoot).Path
+ $runtime=Join-Path $root SPT_Runtime
+ $env:ROT_RUNTIME=$runtime
+ if(!$CompilerPath){
+  $sdk=dotnet --list-sdks | Where-Object {$_ -match '^10\.'} | Select-Object -Last 1
+  if(!$sdk){throw 'Install .NET SDK 10 or specify -CompilerPath pointing to csc.dll.'}
+  $CompilerPath=Join-Path ($sdk.Split('[')[1].TrimEnd(']')) ($sdk.Split(' ')[0]+'/Roslyn/bincore/csc.dll')
+ }
+ $compiler=(Resolve-Path -LiteralPath $CompilerPath).Path
+ $fx=dotnet --list-runtimes | Where-Object {$_ -match '^Microsoft.NETCore.App 10\.'} | Select-Object -Last 1
+ if(!$fx){throw 'Install .NET 10 Runtime.'}
+ $core=Join-Path ($fx.Split('[')[1].TrimEnd(']')) ($fx.Split(' ')[1]+'/System.Private.CoreLib.dll')
+ New-Item -ItemType Directory -Force artifacts | Out-Null
 function BuildEcho($project,$refs,$files){
- $params=@('/nologo','/target:library',"/out:work/Echo$project.dll",'/langversion:preview','/optimize+','/nostdlib')
+ $params=@('/nologo','/target:library',"/out:artifacts/Echo$project.dll",'/langversion:preview','/optimize+','/nostdlib')
  $params+=@($refs | ForEach-Object {'/r:"'+$_.FullName+'"'})
  $params+=$files
- $params | Set-Content work/$project.rsp
- dotnet $compiler "@work/$project.rsp"
+ $params | Set-Content artifacts/$project.rsp
+ dotnet $compiler "@artifacts/$project.rsp"
  if($LASTEXITCODE){throw 'compile failed'}
 }
-$serverRefs=Get-ChildItem 'C:\Program Files\dotnet\shared\Microsoft.NETCore.App\10.0.12\*.dll' | Where-Object {$_.Name -match '^(System|netstandard|mscorlib|Microsoft.CSharp)' -and $_.Name -notmatch 'Native'}
+$serverRefs=Get-ChildItem "$(Split-Path $core)/*.dll" | Where-Object {$_.Name -match '^(System|netstandard|mscorlib|Microsoft.CSharp)' -and $_.Name -notmatch 'Native'}
 $serverRefs+=Get-Item "$runtime\SPTarkov*.dll","$runtime\SemanticVersioning.dll","$runtime\0Harmony.dll"
-BuildEcho Server $serverRefs @('work/RaidEvents.cs','work/Economy.cs','work/Coop.cs','work/S2.cs','work/Server.cs','work/Chain.cs','work/Market.cs','work/Season.cs','/resource:work/Chain.json,Chain.json','/resource:work/ChainLabels.json,ChainLabels.json','work/Catalog.cs','work/Rules.cs')
-if(Test-Path work/Client.cs){
+BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs','src/Server/Coop.cs','src/Server/S2.cs','src/Server/Server.cs','src/Server/Chain.cs','src/Shared/Market.cs','src/Shared/Season.cs','/resource:assets/data/Chain.json,Chain.json','/resource:assets/data/ChainLabels.json,ChainLabels.json','src/Shared/Catalog.cs','src/Server/Rules.cs')
+& {
  $clientRefs=Get-ChildItem "$root\dotnet\*.dll" | Where-Object {$_.Name -match '^(System|netstandard|mscorlib)' -and $_.Name -notmatch 'Native'}
  $clientRefs+=Get-Item "$root\BepInEx\core\BepInEx*.dll","$root\BepInEx\plugins\sptushonka\SPTushonka.Common.dll","$root\BepInEx\core\Il2CppInterop.Runtime.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.CoreModule.dll","$root\BepInEx\interop\UnityEngine.IMGUIModule.dll","$root\BepInEx\interop\Il2Cppmscorlib.dll","$root\BepInEx\interop\Assembly-CSharp.dll","$root\BepInEx\interop\UnityEngine.UI.dll","$root\BepInEx\interop\Sirenix.Serialization.dll","$root\BepInEx\interop\UnityEngine.TextRenderingModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.ImageConversionModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Comfort.dll","$root\BepInEx\interop\CoreServices.dll","$root\BepInEx\interop\Il2CppSystem.dll"
  $clientRefs+=Get-Item "$root\BepInEx\core\0Harmony.dll","$root\BepInEx\interop\UnityEngine.InputLegacyModule.dll","$root\BepInEx\interop\UnityEngine.UIModule.dll"
- $assets=0..35 | ForEach-Object {"/resource:work/echo$_.png,echo$_.png"}
+ $assets=0..35 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
  $clientRefs+=Get-Item "$root\BepInEx\interop\PlayerEnums.dll","$root\BepInEx\interop\UnityEngine.AIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Unity.TextMeshPro.dll","$root\BepInEx\interop\Diz.Binding.dll"
- BuildEcho Client $clientRefs ($assets+@('work/RaidPerks.cs','work/SyncWindow.cs','work/NativeRank.cs','work/Pulse.cs','work/InfectionRig.cs','work/EventHud.cs','work/Client.cs','work/Menu.cs','work/Modal.cs','work/Banner.cs','work/Catalog.cs','work/Market.cs','work/Season.cs','work/Language.cs','work/PerkBook.cs','work/Report.cs','work/Dashboard.cs','work/Inspect.cs','work/UI.cs'))
+ BuildEcho Client $clientRefs ($assets+@('src/Client/RaidPerks.cs','src/Client/SyncWindow.cs','src/Client/NativeRank.cs','src/Client/Pulse.cs','src/Client/InfectionRig.cs','src/Client/EventHud.cs','src/Client/Client.cs','src/Client/Menu.cs','src/Client/Modal.cs','src/Client/Banner.cs','src/Shared/Catalog.cs','src/Shared/Market.cs','src/Shared/Season.cs','src/Client/Language.cs','src/Client/PerkBook.cs','src/Client/Report.cs','src/Client/Dashboard.cs','src/Client/Inspect.cs','src/Client/UI.cs'))
 }
 
 
 
 
 
+
+
+ if($Test){
+  & ./tests/test.ps1
+  & ./tests/rigtest281.ps1
+ }
+ if($Package){
+  $version='0.29.0'
+  $zip="artifacts/Resonance-of-Tarkov-$version.zip"
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $archive=[IO.Compression.ZipFile]::Open((Join-Path $PSScriptRoot "$zip.tmp"),'Create')
+  try{
+   foreach($file in 'artifacts/EchoClient.dll','web/Pass.en.html','web/Pass.html','artifacts/EchoServer.dll'){
+    $prefix=if($file -like '*Server.dll'){'SPT_Runtime/user/mods/'}else{'BepInEx/plugins/'}
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Resolve-Path $file).Path,$prefix+'SPTEcho.Seasons/'+(Split-Path $file -Leaf))|Out-Null
+   }
+  }finally{$archive.Dispose()}
+  Move-Item -LiteralPath "$zip.tmp" -Destination $zip -Force
+ }
+}finally{
+ $env:ROT_RUNTIME=$oldRuntime
+ Pop-Location
+}
 

@@ -26,7 +26,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.28.8",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.29.0",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -325,6 +325,12 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     if(activity.IsInRaid(id))return Error("请先退出战局"); if(req.Revision!=s.Revision)return Error("进度已变化，请刷新");
     int l=req.Level,t=req.Track,j=req.Choice;
     switch(req.Action){
+     case "bazaar":
+      if(!s.TradeDaily(id.ToString(),prices,t,l,j,out cost))return Error("黑市已更新、已售出或未解锁 / Refresh market or check rank");
+      item=j;msg="黑市已刷新 / Market refreshed";break;
+     case "honor":
+      if(!s.ClaimStar(j))return Error("星级奖励不可领取 / Star unavailable");
+      credit=100;item=Market.Boxes[0];break;
      case "medal":
       if(j<0||j>=Economy.Medals.Length||s.Honors[j]<State.Threshold[j]||!s.Receipts.Add("medal-"+j))return Error("未解锁或已领取 / Locked or claimed");
       credit=Economy.Medals[j];msg="成就奖励 / Achievement +"+credit+" TC";break;
@@ -342,6 +348,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       msg=j==1?"下一场有效战局已预约 / Operation queued":"已恢复随机模式 / Random mode";
       break;
      case "title":
+      if(j==18&&s.HonorStars>=5||j==19&&s.HonorStars>=10){s.Title=j;msg="荣誉称号已佩戴 / Honor equipped";break;}
       if(j< -1||j>=State.Threshold.Length||j>=0&&s.Honors[j]<State.Threshold[j])return Error("称号未解锁 / Locked");
       s.Title=j;msg="称号已更新 / Title updated";break;
      case "chapter":{
@@ -538,7 +545,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     board.Add(new {Name=pair.Value.CharacterData?.PmcData?.Info?.Nickname,Rp=entry.Rp,entry.Title,entry.Level,entry.Wins,entry.Boss});
    }
    var contributions=Totals(records);
-   return JsonSerializer.Serialize(new {version=17,operation=rolls?.AllowSelection==true,store21=true,weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays((s.Week+1)*7),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
+   return JsonSerializer.Serialize(new {version=17,bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays((s.Week+1)*7),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
   }finally{gate.Release();}
  }
  async Task Settle(MongoId user,State current,bool finishing){
