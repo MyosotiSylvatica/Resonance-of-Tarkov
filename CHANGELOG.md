@@ -2,8 +2,8 @@
 
 ## 0.28.8 (client / 客户端)
 
-- Updated UAV projection and silhouette rendering across LOD transitions. If outlines appear inverted, toggle Interface → Flip UAV vertically. Server remains at 0.28.7.
-- 调整 UAV 投影和模型细节切换时的轮廓绘制。若仍然上下颠倒，可切换 Interface → Flip UAV vertically。服务端沿用 0.28.7。
+- Updated UAV projection and silhouette rendering across LOD transitions. If outlines appear inverted, toggle Interface → Flip UAV vertically. Forge build uses sptecho.seasons and 0.28.8 on both sides.
+- 调整 UAV 投影和模型细节切换时的轮廓绘制。若仍然上下颠倒，可切换 Interface → Flip UAV vertically。Forge 包双端统一为 sptecho.seasons 和 0.28.8。
 
 ## 0.28.7
 
