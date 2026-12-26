@@ -88,6 +88,28 @@ static class Mock{
  if(profile.CharacterData.PmcData.SeasonalPerks?.Count!=2)throw new Exception("perks");
  var rules=(PerkRules)AccessTools.Field(typeof(Engine),"rules").GetValue(engine);
  var snapshot=profile.ExtensionData["echoSeason01"];rules.Season=2;
+ {
+  var peer314=new MongoId();
+  var other314=new SptProfile{CharacterData=new(){PmcData=new(){Info=new(){Nickname="B"}}},ExtensionData=new()};
+  profiles[peer314]=other314;
+  loaded.SetValue(null,engine);
+  var money314=new MongoId("5449016a4bdc2d6f028b456f");
+  var merch314=new MongoId("54cb57776803fa99248b456e");
+  var source314=new SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderAssort{BarterScheme=new(){[money314]=[[new(){Template=money314,Count=100}]]}};
+  double? Quote314(MongoId actor){
+   object[] args=[actor,merch314,source314];
+   AccessTools.Method(typeof(Engine),"QuoteTrader").Invoke(null,args);
+   return ((SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderAssort)args[2]).BarterScheme[money314][0][0].Count;
+  }
+  try{
+   profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(new State{PerkMode=2,Perks=[14]});
+   other314.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(new State{PerkMode=2,Perks=[23]});
+   if(Quote314(id)!=150||Quote314(peer314)!=95||Quote314(id)!=150)throw new Exception("player price isolation");
+   profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(new State{PerkMode=2});
+   if(Quote314(id)!=100||Quote314(peer314)!=95)throw new Exception("price restore");
+   Console.WriteLine("Two PMC price hook and removal passed");
+  }finally{profile.ExtensionData["echoSeason01"]=snapshot;loaded.SetValue(null,original);profiles.TryRemove(peer314,out _);}
+ }
  var view=JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="view"}));
  if(view.GetProperty("modifiers").GetArrayLength()!=57||profile.CharacterData.PmcData.SeasonalPerks.Count!=0)throw new Exception("S2 migration");
  System.IO.File.WriteAllText("artifacts/sample13.json",view.GetProperty("modifiers").GetRawText());
@@ -96,6 +118,12 @@ static class Mock{
  Call(new(){Action="perks",Picks=[35,36],Revision=5});
  if(profile.CharacterData.PmcData.Skills.Common.Single().Progress!=4000)throw new Exception("S2 crafting preset");
  if(profile.CharacterData.PmcData.SeasonalPerks.Single().ToString()!=S2.Id(36))throw new Exception("S2 selection");
+ var list314=profile.CharacterData.PmcData.SeasonalPerks;
+ var foreign314=new MongoId();
+ list314.Clear();list314.Add(foreign314);list314.Add(new MongoId(S2.Id(5)));
+ Call(new(){Action="view"});list314.Add(new MongoId(S2.Id(36)));Call(new(){Action="view"});
+ if(list314.Count!=2||!list314.Contains(foreign314)||!list314.Contains(new MongoId(S2.Id(36))))throw new Exception("native perk reconciliation");
+ list314.Remove(foreign314);Console.WriteLine("Missing, duplicate, stale and unrelated perk IDs passed");
  rules.Season=1;Call(new(){Action="view"});
  if(profile.CharacterData.PmcData.Skills.Common.Single().Progress!=55)throw new Exception("S1 crafting restore");
  if(profile.CharacterData.PmcData.SeasonalPerks.Count!=2)throw new Exception("S1 restoration");

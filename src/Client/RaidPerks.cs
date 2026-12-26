@@ -6,6 +6,7 @@ using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
 using EFT.UI;
+using EFT.UI.Health;
 using EFT.UI.Matchmaker;
 using HarmonyLib;
 using UnityEngine;
@@ -111,11 +112,64 @@ internal static class RaidPerks {
   if(state.TryGetProperty("PerkMode",out var mode))
    selected=mode.GetInt32()==2?state.GetProperty("Perks").EnumerateArray().Select(p=>p.GetInt32()).ToArray():Array.Empty<int>();
  }
+ sealed record MenuLoadout(string Profile,int Bonus);
+ static volatile MenuLoadout stash;
+ static MenuLoadout lastPlan;
+ static HealthParametersPanel statsPanel;
+ static InventoryScreen inventoryScreen;
+ static IntPtr shownWeight;
+ static float lastDisplay;
+ static bool uiWarning;
+ internal static void SyncMenu(JsonElement root,JsonElement state){
+  if(initialized)return;
+  Sync(state);
+  if(!root.TryGetProperty("pmcId",out var id)||!root.TryGetProperty("day",out var day)){stash=null;return;}
+  bool live=day.GetInt32() is >=0 and <60;
+  int choice=live&&state.GetProperty("Level").GetInt32()>=5?state.GetProperty("Specialization").GetInt32():0;
+  bool logistics=live&&state.TryGetProperty("Global",out var events)&&events.EnumerateArray().Any(e=>e.GetInt32()==4);
+  stash=new MenuLoadout(id.GetString(),RoleEffects.CarryBonus(choice,live&&Has(52),logistics));
+ }
+ static void InventoryOpened(InventoryScreen __instance){inventoryScreen=__instance;}
+ static void InventoryClosed(InventoryScreen __instance){
+  if(inventoryScreen==__instance){inventoryScreen=null;statsPanel=null;shownWeight=IntPtr.Zero;}
+ }
+ static void ShowStats(HealthParametersPanel __instance){
+  statsPanel=__instance;
+  shownWeight=__instance._weight?.Pointer??IntPtr.Zero;
+  lastDisplay=0;
+ }
+ static void DisplayWeight(HealthParameterPanel __instance,ref ValueStruct __0){
+  if(shownWeight==IntPtr.Zero||__instance.Pointer!=shownWeight||!statsPanel)return;
+  try{
+   var profile=inventoryScreen?inventoryScreen._profile:null;
+   if(profile==null||profile.Side==EPlayerSide.Savage||profile.Inventory==null||profile.Inventory.Pointer!=statsPanel._inventory?.Pointer)return;
+   int bonus;float physical=0;
+   if(initialized){
+    if(!local||!local.IsYourPlayer||local.ProfileId!=profile.Id||local.HealthController?.IsAlive!=true)return;
+    bonus=RoleEffects.CarryBonus(role,Has(52),capacity>0);
+    // Never display a hypothetical raid bonus before the physics write has succeeded.
+    if(body==null||applied==null||body.Pointer!=local.Physical?.Pointer)return;
+    physical=body.BaseOverweightLimits.y;
+    if(physical<=0||physical!=applied[0].y)return;
+   }else{
+    var plan=stash;
+    var world=Singleton<GameWorld>.Instance;
+    if(plan==null||string.IsNullOrEmpty(plan.Profile)||plan.Profile!=profile.Id||world&&world.MainPlayer)return;
+    bonus=plan.Bonus;
+   }
+   float raw=__0.Maximum;
+   __0.Maximum=RoleEffects.DisplayLimit(raw,bonus,physical);
+   if(bonus>0&&lastDisplay!=__0.Maximum){
+    lastDisplay=__0.Maximum;
+    UnityEngine.Debug.Log($"[Resonance] {(initialized?"Raid":"Stash")} weight UI raw={raw} bonus={bonus} max={lastDisplay}");
+   }
+  }catch(Exception e){if(!uiWarning)UnityEngine.Debug.LogWarning("[Resonance] weight UI: "+e.Message);uiWarning=true;}
+ }
  public static void Web(string text){
   try{
    var root=JsonSerializer.Deserialize<JsonElement>(text);
    if(root.ValueKind==JsonValueKind.String)root=JsonSerializer.Deserialize<JsonElement>(root.GetString());
-   if(root.TryGetProperty("s",out var s))Sync(s);
+   if(root.TryGetProperty("s",out var s))SyncMenu(root,s);
   }catch(Exception){}
  }
  static int reloadFrame=-1;
@@ -144,6 +198,11 @@ internal static class RaidPerks {
   Patch(typeof(MatchMakerSideSelectionScreen),"get_ScavAvailable",nameof(Scav),true);
   Patch(typeof(MatchMakerSideSelectionScreen),"SetSelectedSide",nameof(Side));
   Patch(typeof(ActiveHealthController),"DoBleed",nameof(Bleed),false,new[]{typeof(bool),typeof(EBodyPart)});
+  foreach(var show in typeof(InventoryScreen).GetMethods(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly).Where(m=>m.Name=="Show"))
+   Patch(typeof(InventoryScreen),"Show",nameof(InventoryOpened),false,show.GetParameters().Select(p=>p.ParameterType).ToArray());
+  Patch(typeof(InventoryScreen),"Close",nameof(InventoryClosed));
+  Patch(typeof(HealthParametersPanel),"Show",nameof(ShowStats));
+  Patch(typeof(HealthParameterPanel),"SetParameterValue",nameof(DisplayWeight));
   Patch(typeof(PhysicalBase),"UpdateWeightLimits",nameof(Weight),true);
   Patch(typeof(PhysicalBase),"OnWeightUpdated",nameof(Weight));
   Patch(typeof(ActiveHealthController),"ApplyDamage",nameof(Incoming),false,new[]{typeof(EBodyPart),typeof(float),typeof(EFT.Ballistics.DamageInfo)});
@@ -170,7 +229,7 @@ internal static class RaidPerks {
  }
  static void Weight(PhysicalBase __instance){
   if(writing||!Mine(__instance)||role!=1&&capacity==0&&!Has(52)||Matches(__instance))return;
-  int start=RoleEffects.WeightDelta(role,Has(52),false),max=RoleEffects.WeightDelta(role,Has(52),true)+capacity;
+  int start=RoleEffects.WeightDelta(role,Has(52),false),max=RoleEffects.CarryBonus(role,Has(52),capacity>0);
   var p=__instance;
   var values=ReadLimits(p);
   baseline??=new Vector2[4];
@@ -184,7 +243,11 @@ internal static class RaidPerks {
    if(i==0){Sample(1024,"weight threshold",v.x,values[i].x);Sample(256,"weight limit",v.y,values[i].y);}
   }
   writing=true;
-  try{WriteLimits(p,values);applied=values;}finally{writing=false;}
+  try{
+   bool changed=applied==null||!Same(applied[0],values[0]);
+   WriteLimits(p,values);applied=values;
+   if(changed)UnityEngine.Debug.Log($"[Resonance] Local PMC weight base={baseline[0].y} bonus={max} max={p.BaseOverweightLimits.y}");
+  }finally{writing=false;}
  }
  static void Clear(){
   heldWeapon=IntPtr.Zero;load.Release();unload.Release();
@@ -202,6 +265,12 @@ internal static class RaidPerks {
   local=null;baseline=applied=null;aim=-1;
  }
  public static void Tick(){
+  var plan=stash;
+  if(!initialized&&plan!=lastPlan){
+   lastPlan=plan;
+   try{if(statsPanel&&statsPanel.isActiveAndEnabled&&inventoryScreen&&inventoryScreen.isActiveAndEnabled)statsPanel.UpdateMainHealthAndStats();}
+   catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] weight refresh: "+ex.Message);}
+  }
   if(!initialized)return;
   if(role==0&&!iron&&!steady&&capacity==0&&ergo==0&&walkFactor==1f&&!Has(38)&&!Has(41)&&!Has(39)&&!Has(40)&&!Has(44)&&!Has(47)&&!Has(52)){if(body!=null||local)Clear();return;}
   float now=Time.unscaledTime;
@@ -218,7 +287,10 @@ internal static class RaidPerks {
     body=p.Physical;nextLimits=now+.5f;
     if(!Matches(body)){
      Weight(body);
-     if(applied!=null&&Matches(body))body.MarkWeightAsDirty();
+     if(applied!=null&&Matches(body)){
+      body.MarkWeightAsDirty();
+      if(statsPanel&&statsPanel.isActiveAndEnabled&&inventoryScreen&&inventoryScreen.isActiveAndEnabled)statsPanel.UpdateMainHealthAndStats();
+     }
     }
    }
    if(role==3||ergo>0)heldWeapon=p.HandsController?.Item?.Pointer??IntPtr.Zero;

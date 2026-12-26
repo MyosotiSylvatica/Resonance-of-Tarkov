@@ -823,7 +823,7 @@ internal sealed class Dashboard {
     Stat(0,L("最大负重","Maximum carry weight"),"+20 kg",c);
     Stat(1,L("全部位直接伤害","Direct damage taken"),"−15%",c);
     Stat(2,L("移动速度","Movement speed"),"−8%",0xfa876f);
-    note=L("仅提高战局最大负重，超重起点不变。与重量级合计最高 +35 kg。","In raid only. Overweight starts as usual. Max +35 kg with Heavyweight.");
+    note=L("仓库和战局上限同步，超重起点不变。与重量级合计最高 +35 kg。","Stash and raid cap only. Normal threshold. Max +35 kg with Heavyweight.");
    }else if(i==1){
     Stat(0,L("压弹与卸弹速度","Magazine packing / unpacking"),"+15%",c);
     Stat(1,L("水平与垂直后座","Horizontal and vertical recoil"),"−15%",c);
@@ -866,6 +866,8 @@ internal sealed class Dashboard {
   bool second=data.TryGetProperty("modifiers",out var mods)&&mods.ValueKind==JsonValueKind.Array;
   var rows=second?mods.EnumerateArray().ToArray():Array.Empty<JsonElement>();
   var costs=second?rows.Select(r=>r.GetProperty("cost").GetInt32()).ToArray():Season.Costs;
+  int WeightOf(int i)=>second&&rows[i].TryGetProperty("risk",out var value)?value.GetInt32():Math.Max(0,costs[i]);
+  string riskName=Language.Russian?"Риск":L("风险","Risk");
   var perks=second?rows.Select(r=>Language.Local(r.GetProperty(Language.English?"en":"zh").GetString())).ToArray():Language.English?Season.En:Season.Zh;
   bool Custom(int i)=>second&&(i==32||i>=34);
   string Name(int i)=>Custom(i)?perks[i].Split('·')[0]:PerkBook.Get(i,Language.English)?.Name??perks[i];
@@ -903,6 +905,7 @@ internal sealed class Dashboard {
     UI.Fill(x+24,y+7,50,50,0x0d191b);
     Icon(i,x+26,y+9,46);
     string brief=i switch{
+     14 when second=>Language.Russian?"Харизма заморожена · цены +50%":L("魅力冻结 · 商人购买价 +50%","No Charisma XP · Buy prices +50%"),
      20=>Language.Russian?"Еженедельно: ₽, $, € и 10 TC":L("每周领取三种货币和 10 TC","Weekly RUB, USD, EUR and 10 TC"),
      33=>Language.Russian?"Только разрешённые предметы":L("安全箱仅可放指定物品","Restricted secure container"),
      _=>Summary(i)
@@ -921,19 +924,21 @@ internal sealed class Dashboard {
   UI.Label(984,211,386,28,pinned<0?L("悬停查看 · 点图标固定 · 点文字配点","Hover for details · icon pins · text selects"):L("已固定 · 再点图标取消固定","Pinned · click icon to release"),14,Dim);
   Icon(focus,984,242,48);
   UI.Label(1050,236,320,32,Name(focus),20,Text);
-  UI.Label(1050,266,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts"),15,costs[focus]>0?Gold:Sea);
+  UI.Label(1050,266,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts")+(costs[focus]>0?"    /    "+riskName+" "+WeightOf(focus):""),15,costs[focus]>0?Gold:Sea,0,true);
   int extraHeight=Language.Russian?30:0;
   string details=focus switch{
    26=>Language.Russian?"Шанс добычи с заражённых ×1,15. Выход или гибель: 15% на 5 TC и отдельно 3% на ящик по почте.":L("感染者随机掉率 ×1.15。成功撤离或阵亡时独立抽取：15% 获得 5 TC，3% 邮寄随机补给箱。","Infected drop chance ×1.15. Survive or die: 15% for 5 TC and a separate 3% for a mailed supply crate."),
    27=>Language.Russian?"Шанс добычи с заражённых ×0,85. Шанс 15% потерять до 5 TC из оплаты рейда. Гарантированные награды и шанс ящика Black Division не меняются.":L("感染者随机掉率 ×0.85。15% 概率本局薪资减少最多 5 TC。保底奖励与黑色军团箱概率不变。","Infected drop chance ×0.85. 15% chance to lose up to 5 TC from raid pay. Guaranteed rewards and Black Division odds stay the same."),
    _=>info?.Detail??Summary(focus)
   };
-  UI.Label(985,291,384,72+extraHeight,details,15,Text);
+  UI.Label(985,291,384,72+extraHeight,details,15,Text,0,false,true);
   var conflicts=Enumerable.Range(0,costs.Length).Where(j=>Conflict(focus,j)).Select(j=>Name(j)).ToArray();
   UI.Label(985,364+extraHeight,384,58,conflicts.Length==0?L("无互斥词条","No conflicts"):L("互斥 · ","Conflicts · ")+string.Join(" / ",conflicts),14,Gold);
   UI.Fill(986,429+extraHeight,382,1,Edge);
-  UI.Label(990,434+extraHeight,380,34,L("剩余点数  ","Points left  ")+points+"     /     XP +"+(Boost26*3+Season.RiskXp(Picks.Sum(i=>Math.Max(0,costs[i]))))+"%",18,points<0?Gold:Sea);
-  UI.Label(990,470+extraHeight,370,34,"保存费用    "+price+" TC",18,Gold);
+  int risk=Picks.Sum(i=>WeightOf(i));
+  UI.Label(990,434+extraHeight,380,34,L("剩余点数  ","Points left  ")+points+"    /    "+riskName+" "+risk,17,points<0?Gold:Sea,0,true);
+  UI.Label(990,469+extraHeight,228,32,"XP +"+(Boost26*3+Season.RiskXp(risk))+"%   "+(Language.Russian?"Оплата":L("薪资","Pay"))+" +"+Season.WageRate(risk)+"%",15,Sea,0,true);
+  UI.Label(1220,469+extraHeight,150,32,"保存费用    "+price+" TC",15,Gold,2,true);
   if(!busy&&UI.Small(990,538,172,"还原已保存")){Picks=current;confirm=-1;return;}
   if(!busy&&UI.Small(1175,538,184,"清空选择")){Picks=[];confirm=-1;return;}
   foreach(int idx in new[]{20,24}){

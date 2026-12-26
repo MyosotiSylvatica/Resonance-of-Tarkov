@@ -179,7 +179,7 @@ public class State {
   (OtherPicks,Perks)=(Perks,OtherPicks);
   PerkMode=mode;
  }
- public int Risk=>Perks.Sum(i=>Math.Max(0,PerkMode==2?S2.Cost[i]:Cost[i]));
+ public int Risk=>Perks.Sum(i=>PerkMode==2?S2.RiskWeights[i]:Math.Max(0,Cost[i]));
  public string Summary{get;set;}="";
  public static int[] Cost=Season.Costs;
  public static int[] Goals=[10,2,3000,100,12,30000,3,20,6,5];

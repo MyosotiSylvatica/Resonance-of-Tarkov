@@ -7,6 +7,9 @@ internal static class RoleEffects {
  }
  internal static int WeightDelta(int role,bool heavy,bool upper)=>
   System.Math.Min(35,(role==1&&upper?20:0)+(heavy?(upper?30:5):0));
+ internal static int CarryBonus(int role,bool heavy,bool logistics)=>WeightDelta(role,heavy,true)+(logistics?10:0);
+ internal static float DisplayLimit(float raw,int bonus,float physical)=>
+  raw<=0||bonus<=0?raw:physical>0?physical:raw+bonus;
  internal static float Limit(float current,float previous,float delta)=>
   current<=0||current==previous?current:current+delta;
  internal static float Drill(float original)=>(1f+original)*1.15f-1f;

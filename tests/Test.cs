@@ -19,6 +19,15 @@ class Test{
   Check(RoleEffects.Movement(2,false,true,true,true)==1.08f&&RoleEffects.Movement(2,true,true,true,false)==1f,"Assault runner cap");
   Check(RoleEffects.Movement(2,true,true,false,false)==1.08f&&RoleEffects.Movement(3,true,false,false,false)==1f,"S1 sprint and scout");
   Check(RoleEffects.Movement(0,true,false,true,true)==.95f&&RoleEffects.Movement(1,true,false,true,true)==.92f*.95f,"Heavyweight sprint");
+  foreach(var (r,h,g,delta) in new[]{(1,false,false,20),(1,true,false,35),(0,true,false,30),(1,true,true,45),(1,false,true,30),(2,false,false,0)}){
+   int boost=RoleEffects.CarryBonus(r,h,g);
+   float physical=78;
+   for(int rep=0;rep<50;rep++){
+    physical=RoleEffects.Limit(rep%3==0?78:physical,rep==0?float.NaN:physical,boost);
+    if(physical!=78+delta||RoleEffects.DisplayLimit(78,boost,0)!=physical||RoleEffects.DisplayLimit(physical,boost,physical)!=physical)throw new Exception("carry stacking");
+   }
+  }
+  Check(RoleEffects.DisplayLimit(78,0,98)==78&&RoleEffects.DisplayLimit(0,20,0)==0,"stash, raid, role removal and refresh");
   Check(RoleEffects.WeightDelta(1,false,false)==0&&RoleEffects.WeightDelta(1,false,true)==20,"Breacher thresholds");
   Check(RoleEffects.WeightDelta(1,true,false)==5&&RoleEffects.WeightDelta(1,true,true)==35,"Heavyweight stack");
   foreach(int r in new[]{0,2,3})Check(RoleEffects.WeightDelta(r,false,true)==0&&RoleEffects.WeightDelta(r,true,false)==5&&RoleEffects.WeightDelta(r,true,true)==30,"Other roles");
@@ -134,10 +143,42 @@ class Test{
  state.Perks=[];Apply();Check(state.SkillBackup.Count==0,"no XP restored");
  sniper.Progress=3900;state.PerkMode=1;state.Perks=[21];Apply();Check(sniper.Progress==3900,"preserve higher sniper");
  state.Perks=[];Apply();
+ state.PerkMode=2;state.Perks=[14];Apply();
+ double charm314=charisma.Progress;charisma.Progress+=21;Apply();
+ Check(charisma.Progress==charm314&&state.SkillBackup["Charisma"].Frozen,"merged Charisma freeze");
+ state.Perks=[];Apply();charisma.Progress+=2;Apply();
+ Check(charisma.Progress==charm314+2&&!state.SkillBackup.ContainsKey("Charisma"),"merged Charisma resume");
  state.Perks=[30,31];Check(!SkillPresets.Plan(state,all,true,out _),"preset conflict");
  state.Perks=[30];Check(!SkillPresets.Plan(state,new[]{str},true,out _)&&str.Progress==140.75,"preset partial data");
  }
  S2.Install(db);
+ {
+  var trader=new State{PerkMode=2,Perks=[14]};
+  var med=new State{PerkMode=2,Perks=[23]};
+  var neutral=new State{PerkMode=2};
+  const string doc="54cb57776803fa99248b456e";
+  Check(S2.BuyRate(trader,doc)==1.5m&&S2.BuyRate(med,doc)==.95m&&S2.BuyRate(neutral,doc)==1m&&S2.BuyRate(trader,"custom")==1m,"per-profile trader rate");
+  foreach(var idx in new[]{14,23})Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(idx)).Effects.All(v=>v.EffectId!="trader_prices_by_trader_multiplicator"),"no native double price "+idx);
+  var offer=new SPTarkov.Server.Core.Models.Common.MongoId();
+  var prices=new SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderAssort{BarterScheme=new(){[offer]=[
+    [new(){Template=new("5449016a4bdc2d6f028b456f"),Count=1000}],
+    [new(){Template=new("5696686a4bdc2da3298b456a"),Count=11}],
+    [new(){Template=new("569668774bdc2da2298b4568"),Count=2}],
+    [new(){Template=new("5673de654bdc2d180f8b456d"),Count=2}],
+    [new(){Template=new("5449016a4bdc2d6f028b456f"),Count=100},new(){Template=new("5673de654bdc2d180f8b456d"),Count=1}]]}};
+  for(int rep=0;rep<10;rep++){
+   var quote=S2.Quote(prices,S2.BuyRate(trader,doc)).BarterScheme[offer];
+   if(quote[0][0].Count!=1500||quote[1][0].Count!=17||quote[2][0].Count!=3||quote[3][0].Count!=2||quote[4][0].Count!=100||S2.Quote(prices,S2.BuyRate(med,doc)).BarterScheme[offer][0][0].Count!=950||prices.BarterScheme[offer][0][0].Count!=1000)throw new Exception("shared quote");
+  }
+  Console.WriteLine("Trade quotes, currencies, isolation and barter passed");
+ }
+ var expected314=new System.Collections.Generic.Dictionary<int,double>{[0]=1.70,[1]=1.50,[2]=1.25,[3]=1.2,[4]=0,[5]=.5,[6]=.5,[7]=.55,[8]=1.15,[9]=1.33,[10]=.8,[11]=.75,[13]=0,[22]=.5,[23]=.98,[25]=1.3,[28]=.25};
+ foreach(var (idx,mult) in expected314)
+  Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(idx)).Effects.First().Multiplicator==mult,"effect multiplier "+idx);
+ foreach(var (idx,lvl) in new[]{(21,51),(30,20),(36,40),(37,40),(38,40)})
+  Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(idx)).Effects.First().IntValue==lvl,"skill floor "+idx);
+ var fish314=db.Personal.Single(v=>v.Id.ToString()==S2.Id(29)).Effects.First();
+ Check(fish314.ItemFilter.Include.Count()==4&&fish314.SubEffects.HealthRegeneration.Amount==2&&fish314.SubEffects.HealthRegeneration.DurationSeconds==600&&fish314.SubEffects.HydrationRecovery.Amount==15,"fish effects");
  var keys312=db.Personal.Single(v=>v.Id.ToString()==S2.Id(28)).Effects.First();
  Check(keys312.Multiplicator==.25&&keys312.KeyTypes.SequenceEqual(new[]{"mechanical","electronic"}),"key types");
  Check(Calendar31.Craft(3600,[14])==2340&&Calendar31.Craft(3600,[15])==900&&Calendar31.Craft(10,[15])==5&&Calendar31.Craft(0,[15])==0&&Calendar31.Craft(3600,[16])==3600,"craft duration");
@@ -164,6 +205,35 @@ class Test{
   if(S2.Id(i)!=null)Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(i)).Effects.Any(v=>v.EffectId!="stub"),"native "+i);
   Check(live31.Where(j=>j!=i).All(j=>S2.Valid([i,j],40)==!S2.Conflict(i,j)&&S2.Conflict(i,j)==S2.Conflict(j,i)),"pairs "+i);
  }
+ // Freeze the 0.31.4 schedule so any regression in either column fails the build.
+ int[] old315=[2,2,1,1,-6,-2,-2,-2,-4,1,5,-5,-6,6,6,2,2,5,-4,-1,-1,-3,-1,1,-12,-4,-2,1,-3,-2,-5,-9,1,5,-1,2,-2,-2,-1,2,2,2,2,2,3,3,4,3,-1,-2,-2,-2,-2,-4,-4,-4,2];
+ var raises315=new System.Collections.Generic.Dictionary<int,int>{[0]=3,[1]=3,[2]=2,[3]=2,[9]=2,[13]=8,[14]=7,[41]=3,[42]=4,[44]=5,[47]=4};
+ var payload315=JsonSerializer.SerializeToElement(S2.Rows);
+ Check(S2.Cost.Length==old315.Length&&S2.RiskWeights.Length==old315.Length,"schedule length");
+ foreach(int i in live31){
+  int price=raises315.TryGetValue(i,out int raised)?raised:old315[i];
+  int risk=Math.Max(0,old315[i]);
+  if(S2.Cost[i]!=price||price<old315[i]||S2.RiskWeights[i]!=risk||payload315[i].GetProperty("risk").GetInt32()!=risk||payload315[i].GetProperty("cost").GetInt32()!=price)throw new Exception("perk schedule "+i);
+  if(S2.Id(i)!=null&&db.Personal.Single(v=>v.Id.ToString()==S2.Id(i)).Points!=price)throw new Exception("native points "+i);
+ }
+ Check(S2.Valid([44,30])&&!S2.Valid([44,4])&&S2.Valid([13,4,5]),"new allocation budget");
+ var four315=new State{PerkMode=2,Perks=[0,1,2,3]};
+ Check(four315.Perks.Sum(i=>S2.Cost[i])==10&&four315.Risk==6&&Season.RiskXp(four315.Risk)==24&&Economy.Rate(four315.Risk)==30,"four debuffs 10 points, risk 6");
+ Check(S2.Valid([0,28])&&S2.Valid([1,28])&&S2.Valid([2,7])&&S2.Valid([3,6])&&!S2.Valid([2,6])&&!S2.Valid([3,7]),"new combinations and exclusions");
+ var host315=new State{PerkMode=2,Perks=[44,28],Receipts=["picked","merged31"],Resets=2};
+ var peer315=new State{PerkMode=2,Perks=[41,5],Receipts=["picked","merged31"],Resets=1,FreeRespec=true};
+ foreach(var prior in new[]{host315,peer315}){
+  var loaded315=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(prior));
+  var chosen=loaded315.Perks;
+  int oldRisk=chosen.Sum(i=>Math.Max(0,old315[i]));
+  Check(S2.Valid(chosen)&&chosen.SequenceEqual(prior.Perks)&&loaded315.ResetCost==prior.ResetCost&&loaded315.FreeRespec==prior.FreeRespec&&loaded315.Receipts.SetEquals(prior.Receipts)&&loaded315.Risk==oldRisk,"saved build preserved "+oldRisk);
+  loaded315.Apply(new Raid("test315",10000,0,0,"SURVIVED","bigmap"));
+  Check(loaded315.Report.Percent==oldRisk*4&&loaded315.Report.Bonus==oldRisk*40,"unchanged XP "+oldRisk);
+  Check(loaded315.Advance(1,[0,9,19]).Perks.SequenceEqual(chosen),"carry forward "+oldRisk);
+ }
+ var h315=new SquadResult("squad315",2,0,"SURVIVED",0,0,0,1200,false,0,100){PayDay=2,PmcKills=5,Rate=Economy.Rate(host315.Risk)};
+ var p315=h315 with{PmcKills=0,Rate=Economy.Rate(peer315.Risk)};
+ Check(Economy.Salary(host315,h315,[h315,p315],false)==12&&Economy.Salary(peer315,p315,[h315,p315],false)==11&&Economy.Salary(host315,h315,[h315,p315],false)==0,"independent Fika risk and idempotent wages");
  var old31=new State{Perks=[32,0,26],Receipts=["picked","kappa"],Resets=2};
  old31.MergePerks();Check(old31.Perks.SequenceEqual(new[]{56,0,26})&&old31.ResetCost==0&&old31.Receipts.Contains("kappa"),"old S1");
  var other31=new State{PerkMode=2,Perks=[32,36,31]};other31.MergePerks();

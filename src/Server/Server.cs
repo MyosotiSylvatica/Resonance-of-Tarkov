@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.31.3",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.31.5",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -88,6 +88,14 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
  PerkRules rules=new();
  static bool Reject(ref SPTarkov.Server.Core.Models.Eft.ItemEvent.ItemEventRouterResponse response,string text){
   response=new(){Warnings=[new(){ErrorMessage=text}],ProfileChanges=new()};return false;
+ }
+ static void QuoteTrader(MongoId __0,MongoId __1,ref TraderAssort __result){
+  if(__result?.BarterScheme==null||active?.rules?.Season!=2||Day is <0 or >=60)return;
+  try{
+   var state=active.Read(__0);
+   var rate=S2.BuyRate(state,__1.ToString());
+   __result=S2.Quote(__result,rate);
+  }catch(Exception ex){Console.WriteLine("[Resonance] Trader price unchanged: "+ex.Message);}
  }
  static bool Repair(MongoId __0,ref SPTarkov.Server.Core.Models.Eft.ItemEvent.ItemEventRouterResponse __result){
   if(active.rules.Season!=2)return true;
@@ -215,6 +223,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
   active=this;
   var h=new Harmony("sptecho.seasons");
   h.Patch(AccessTools.Method(typeof(SPTarkov.Server.Core.Helpers.Profile.PrestigeHelper),"ProcessPendingPrestige"),postfix:new HarmonyMethod(typeof(Engine),nameof(Inherit))); 
+  h.Patch(AccessTools.Method(typeof(TraderAssortHelper),"GetAssort",[typeof(MongoId),typeof(MongoId),typeof(bool)]),postfix:new HarmonyMethod(typeof(Engine),nameof(QuoteTrader)));
   if(append!=null)h.Patch(AccessTools.Method(typeof(BattlePassAssortHelper),"AppendClaimedOffers"),postfix:new HarmonyMethod(typeof(Engine),nameof(Offers)));
   h.Patch(AccessTools.Method(typeof(Production31),"RegisterProduction",[typeof(PmcData),typeof(HideoutSingleProductionStartRequestData),typeof(MongoId)]),prefix:new HarmonyMethod(typeof(Engine),nameof(BeforeCraft)),postfix:new HarmonyMethod(typeof(Engine),nameof(AfterCraft)));
   h.Patch(AccessTools.Method(typeof(Hideout31),"GetScavCaseTime"),postfix:new HarmonyMethod(typeof(Engine),nameof(ScavTime)));
@@ -541,7 +550,11 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       !SkillPresets.Plan(s,pmc.Skills?.Common,live,out applySkills))
     return Error("技能数据不完整，未扣费 / Incomplete skills, no charge");
    bool fixSource=req.Action=="view"&&!activity.IsInRaid(id)&&full.CustomisationUnlocks?.Any(u=>u.Source=="Resonance") == true;
-   if(fixSource||rollover||applySkills!=null||modified||switching||adjust||grant||extras.Count>0||distribute||catchUp){
+   // Reconcile only our synthetic IDs outside raids. Leave other mods' and stock perks alone.
+   var wanted=live?S2.Native(s.PerkMode,s.Perks):Array.Empty<string>();
+   bool repairList=s.PerkMode==2&&req.Action=="view"&&!activity.IsInRaid(id)&&
+    !(pmc.SeasonalPerks?.Select(x=>x.ToString()).Where(S2.Managed).Order()??Enumerable.Empty<string>()).SequenceEqual(wanted.Order());
+   if(repairList||fixSource||rollover||applySkills!=null||modified||switching||adjust||grant||extras.Count>0||distribute||catchUp){
     if(fixSource)foreach(var u in full.CustomisationUnlocks.Where(u=>u.Source=="Resonance"))u.Source="League";
     if(distribute){
      foreach(var pair in s.RebirthGifts){
@@ -562,10 +575,10 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     }
     bool initialPreset=applySkills!=null&&s.SkillBackup.Count==0;
     applySkills?.Invoke();
-    if(rollover||req.Action=="perks"||switching||initialPreset||!live&&applySkills!=null){
+    if(repairList||rollover||req.Action=="perks"||switching||initialPreset||!live&&applySkills!=null){
      pmc.SeasonalPerks??=new();
-     pmc.SeasonalPerks.RemoveAll(p=>owned.Contains(p.ToString()));
-     if(live)pmc.SeasonalPerks.AddRange(S2.Native(s.PerkMode,s.Perks).Select(x=>new MongoId(x)));
+     pmc.SeasonalPerks.RemoveAll(p=>owned.Contains(p.ToString())||S2.Managed(p.ToString()));
+     if(live)pmc.SeasonalPerks.AddRange(wanted.Select(x=>new MongoId(x)));
      msg=merge&&s.ArchivedPerks.Length>0?"S1 + S2 已合并，请核对配点后重新登录 / Review merged perks and relog":merge?"":"已保存，请重新登录游戏加载词条";
     }
     if(req.Action=="rank"||req.Action=="stipend"&&req.Choice==24){
@@ -655,7 +668,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     board.Add(new {Name=pair.Value.CharacterData?.PmcData?.Info?.Nickname,Rp=entry.Rp,entry.Title,entry.Level,entry.Wins,entry.Boss});
    }
    var contributions=Totals(records);
-   return JsonSerializer.Serialize(new {version=17,seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
+   return JsonSerializer.Serialize(new {version=17,pmcId=pmc.Id.ToString(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
   }finally{gate.Release();}
  }
  async Task Settle(MongoId user,State current,bool finishing){

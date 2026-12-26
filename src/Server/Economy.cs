@@ -65,7 +65,7 @@ public static class Economy{
   if(s.Delivered[i]==a.Need)pay=Payment(s,a.Pay);
   return true;
  }
- public static int Rate(int risk)=>Math.Min(5,(risk+1)/2)*10;
+ public static int Rate(int risk)=>Season.WageRate(risk);
  public static int Salary(State s,SquadResult mine,SquadResult[] group,bool all){
   if(mine.PayDay<0||!mine.Eligible)return 0;
   int raw=(mine.Winner?3:0)+(mine.Seconds>=1200?2:0)+Math.Min(5,group.Sum(x=>x.PmcKills))+

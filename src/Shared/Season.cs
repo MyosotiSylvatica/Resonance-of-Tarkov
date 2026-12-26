@@ -1,5 +1,6 @@
 namespace Echo;
 public static class Season {
+ public static int WageRate(int risk)=>System.Math.Min(5,(risk+1)/2)*10;
  public static int RiskXp(int n)=>n<=10?n*4:n<=12?40+(n-10)*5/2:n<=15?45+(n-12)*5/3:System.Math.Min(55,50+n-15);
  public static readonly string[] Ids=["69c3cd003ffdba4e68086bd7","69c3cddcfb79911cf20022d6","69c3d2acfe3c5632e4045fe8","69c3d35feaf97663fb0bb367","69c4116a383fc5c9ad03f3d1","69c41632d7a7b2ca660e0c59","69c411d8883efd5e3b09ccab","69c412519b5263783d0fe520","69c41111cd28c936320a7520","69c3d036042c81ad9209eeae","69c3ce913ffdba4e68086bdb","69c3e8d8af28f094100fe130","69c40c0f5e9ce5a8970f6be9","69c3d21749d7d7c520026425","69c3d43030f896ebef0ed357","69c3d4e949d7d7c52002642a","69c3d6a9af28f094100fe128","69c3da8fc0e4deb02605f3c9","69c405a9d7a7b2ca660e0c56","69c406731d8aec4a2b0551bd","69c40cb782362c4aff041510","69c40e131f8903ce7a06984c","69c40f9f9b5263783d0fe51d","69ce62886e199f4bbe0ab19b","69ce64fe6e199f4bbe0ab1a1","6a578102e7737aa469066518","6a5789f713792e2c7c0d2a5b","6a578ac032cea863f505beed","69c405332f253132020be099","69c40ae21d8aec4a2b0551c2","69c410831f8903ce7a06984f","69ce64064e0a1c7ca20781d3","6a578b8c5372fb646802e5fa","69c3da13eaf97663fb0bb36d"];
  public static readonly int[] Costs=[2,3,2,2,-2,-3,-2,-2,-3,2,5,-3,-5,10,2,1,3,10,-5,-2,-1,-2,-2,1,-12,-5,-1,1,-5,-2,-5,-12,4,6];

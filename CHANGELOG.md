@@ -1,5 +1,23 @@
 # Changelog / 更新日志
 
+## 0.31.5 — Perk points, carry limits and trader prices
+
+- Eleven drawbacks now grant more points. Hemophilia and Osteoporosis each grant 3 points, while thirst and chronic fatigue each grant 2. Existing builds keep their selections and receive the extra points automatically.
+- Risk rewards are calculated separately. The extra points do not increase XP or TC payouts. Reset costs are unchanged. The in-game and web panels show points and risk separately in Chinese, English and Russian.
+- Breacher adds 20 kg to maximum carry weight in both the stash and raids. The combined bonus with Heavyweight caps at 35 kg before seasonal bonuses. Reopening the inventory no longer stacks the bonus.
+- Fixed per-profile cash prices at the eight standard traders for the frozen Charisma penalty (+50%) and the Therapist discount (-5%). Barters and sale prices are unchanged.
+- Fixed missing, stale or duplicate perk IDs outside raids.
+
+**Updating from 0.31.3** — Includes the 0.31.4 fixes. Back up profiles, update the SPT 5.0.x server and every Fika client, then restart both. Offline regression tests passed. These changes have not yet been tested in a live Fika raid.
+
+### 中文更新说明
+
+- 11 个减益提高配点，血友病和骨质疏松各给 3 点，渴死鬼和慢性疲劳综合征各给 2 点。旧配装保留，自动补足差额。
+- 配点与风险奖励分开计算。新增配点不额外增加经验和 TC，重置费用不变。游戏和网页面板同步显示。
+- 破障手在仓库与战局均增加 20 公斤负重上限，防止重复叠加。与 Heavyweight 合计上限为 35 公斤，赛季加成另算。
+- 修复八位常规商人的现金购买加价和医疗商折扣，按角色独立计算。修复局外词条 ID 缺失、残留或重复。
+- 包含 0.31.4 修复。请备份存档，同步更新服务端及所有客户端并重启。已通过离线回归测试，尚未实机联测。
+
 ## 0.31.3 — Four seasons, global events and perk updates
 
 **SPT 5.0.x · Fika compatible**
