@@ -184,6 +184,12 @@ static class Mock{
  table.GetType().GetProperty("Quests").SetValue(table,new System.Collections.Generic.Dictionary<MongoId,SPTarkov.Server.Core.Models.Eft.Common.Tables.Quest>());
  var loc=new SPTarkov.Server.Core.Models.Spt.Tables.LocaleTable{Global=new(),Menu=new(),Languages=new()};
  foreach(var lang in new[]{"en","ch","ru","fr"})loc.Global.Add(lang,new(()=>new(),true));
+ foreach(var lang in new[]{"ch","en","ru","fr"}){
+  loc.Global[lang].AddTransformer(d=>{
+   d[Season.Ids[25]+" name"]=lang switch{"ch"=>"天才","ru"=>"Вундеркинд","fr"=>"Prodige",_=>"Prodigy"};
+   return d;
+  });
+ }
  Chain.InstallSkillLabels(loc);
  var parser=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]);
  if(Chain.Install(table,loc,parser)!=20||Chain.Install(table,loc,parser)!=0)throw new Exception("quest injection");
@@ -196,7 +202,18 @@ static class Mock{
    if(!formatted.EndsWith(value+"\n• A\n• B"))throw new Exception("skill tooltip format");
   }
  }
- Console.WriteLine("Skill tooltip multiline layout passed");
+ foreach(var lang in new[]{"ch","en","ru","fr"}){
+  var d=loc.Global[lang].Value;
+  for(int i=0;i<S2.Cost.Length;i++){
+   var clone=S2.Id(i);
+   if(clone==null)continue;
+   if(string.IsNullOrWhiteSpace(d[clone+" Name"])||d[clone+" Name"]!=d[clone+" name"])throw new Exception("missing perk name "+i);
+  }
+  string display=d["7ec402000000000000000025 Name"];
+  if(display!=d[Season.Ids[25]+" name"]||d[S2.Id(38)+" Name"]==d[S2.Id(21)+" Name"])throw new Exception("perk name alias "+lang);
+  if(lang=="ch"&&string.Format(d["Perks/SkillTooltip/XpUpMultiplier{0}{1}"],"• "+display+"\n• "+d[S2.Id(36)+" Name"],"30%")!="技能升级速度加快 30%\n• 天才\n• 快速制作")throw new Exception("combined tooltip");
+ }
+ Console.WriteLine("Skill tooltip cloned names and multiline layout passed");
  string prev=null;
  foreach(var pair in table.Quests){
   var quest=JsonDocument.Parse(parser.Serialize(pair.Value)).RootElement;
@@ -646,7 +663,7 @@ static class Mock{
    return kind;
   }
   var offers34=Read28(id).Offer(id.ToString());
-  var choose34=new Input{Action="card",Choice=offers34[1],Revision=Read28(id).Revision};
+  var choose34=new Input{Action="card",Choice=offers34[1],Track=1,Revision=Read28(id).Revision};
   if(engine.Handle(id,choose34).GetAwaiter().GetResult().Contains("error"))throw new Exception("card draft");
   Run28(id,"skip34","bigmap","Savage");Run28(id,"tutorial34","sandbox_start");
   if(Read28(id).NextCard!=offers34[1]||Read28(peer).NextCard!=0)throw new Exception("scav or peer card");

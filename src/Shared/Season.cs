@@ -1,5 +1,14 @@
 namespace Echo;
 public static class Season {
+ // Stable save IDs, ordered by rarity within each category.
+ public static readonly int[][] Deck=[[1,2,3,4,12,13,14,15,16,17],[5,6,7,18,8,19,20,21,22,23],[9,10,11,24,25,26,27,28,29,30]];
+ public static int Quality(int id){
+  foreach(var row in Deck){
+   int n=System.Array.IndexOf(row,id);
+   if(n>=0)return n<4?0:n<7?1:n-5;
+  }
+  return -1;
+ }
  public static int ProvisionPerk(string tpl)=>tpl switch{
   "57513f07245977207e26a311" or "57513f9324597720a7128161" or "57513fcc24597720a31c09a6" or "544fb62a4bdc2dfb738b4568"=>19,
   "57347d5f245977448b40fa81" or "57347d9c245977448b40fa85" or "5673de654bdc2d180f8b456d" or "5bc9c29cd4351e003562b8a3"=>29,

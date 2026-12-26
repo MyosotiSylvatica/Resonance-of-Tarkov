@@ -11,6 +11,8 @@ public record SquadResult(string Group,int Size,int Kind,string Outcome,int Kill
  public bool BondXp{get;set;}
  public bool BondTask{get;set;}
  public HashSet<string> Partners{get;set;}=new();
+ public bool ForfeitWage{get;set;}
+ public bool ForfeitRp{get;set;}
  public int PayDay{get;set;}=-1;
  public int Rate{get;set;}
  public int PmcKills{get;set;}
@@ -66,7 +68,7 @@ public static class Coop{
    mine.HeavyPaid+=tc;
   }
   if(!mine.Assisted&&mine.Eligible&&eligible.Any(x=>!ReferenceEquals(x,mine)&&x.Kills+x.Infected>0)){
-   rp=Math.Min(mine.Dead?1:3,Math.Max(0,60-mine.AppliedRp));
+   rp=mine.ForfeitRp?0:Math.Min(mine.Dead?1:3,Math.Max(0,60-mine.AppliedRp));
    mine.Assisted=true;
   }
   // At most one payout per tier, even if squadmates return separately.

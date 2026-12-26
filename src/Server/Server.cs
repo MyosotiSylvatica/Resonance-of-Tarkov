@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.34.1",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.35.1",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -287,7 +287,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     var state=active.Read(__0);
     if(state.PerkMode==2)rate+=S2.SoloRate(state.Perks);
    }
-   if(skillState.Global.Contains(0))rate+=.20;
+   if(skillState.Global.Contains(0)||skillState.CardRaid==__1.ServerId&&skillState.ActiveCard==18)rate+=.20;
    if(skillState.Global.Contains(2))rate+=.50;
    bool athletics=skillState.Global.Contains(1),study=skillState.Global.Contains(18);
    var leases=skillState.SkillBackup;
@@ -305,16 +305,16 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    int kills=Math.Max(0,(stats.Victims?.Count(v=>v.ProfileId==null||!people.Contains(v.ProfileId.ToString()))??0)-infected);
    int boss=stats.Victims?.Count(v=>v.Role?.StartsWith("boss",StringComparison.OrdinalIgnoreCase)==true)??0;
    int Ai(params string[] roles)=>stats.Victims?.Count(v=>(v.ProfileId==null||!people.Contains(v.ProfileId.ToString()))&&roles.Contains(v.Role,StringComparer.OrdinalIgnoreCase))??0;
-   int chain=0,best=0;double far=0,head=0;
+   int heads=0,chain=0,best=0;double far=0,head=0;
    if(stats.Victims!=null)foreach(var victim in stats.Victims){
     if(victim.ProfileId!=null&&people.Contains(victim.ProfileId.ToString())){chain=0;continue;}
     double meters=Convert.ToDouble(victim.Distance);
     far=Math.Max(far,meters);
     if(string.Equals(victim.BodyPart.ToString(),"Head",StringComparison.OrdinalIgnoreCase)){
-     best=Math.Max(best,++chain);head=Math.Max(head,meters);
+     heads++;best=Math.Max(best,++chain);head=Math.Max(head,meters);
     }else chain=0;
    }
-   __state=new(__1.ServerId,xp,kills,boss,result.Result.ToString().ToUpperInvariant(),parts[0],active.rolls.Lookup(__0.ToString(),__1.ServerId),infected,(int)Math.Clamp(result.PlayTime??0,0,14400),Ai("pmcUSEC","pmcBEAR"),Ai("assault","marksman","cursedAssault","assaultGroup"),true,far,best,head);
+   __state=new(__1.ServerId,xp,kills,boss,result.Result.ToString().ToUpperInvariant(),parts[0],active.rolls.Lookup(__0.ToString(),__1.ServerId),infected,(int)Math.Clamp(result.PlayTime??0,0,14400),Ai("pmcUSEC","pmcBEAR"),Ai("assault","marksman","cursedAssault","assaultGroup"),true,far,best,head,heads);
   }catch(Exception e){Console.Error.WriteLine("[Echo] "+e.Message);}
  }
  static void After(MongoId __0,Raid __state,ref Task __result){
@@ -361,7 +361,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    if(saves?.GetProfile(id)==null)return JsonSerializer.Serialize(new{kind=-1,reason=kind<0?rolls.PendingReason(id.ToString()):"profile-pending"});
    var picked=Read(id);
    bool activeSeason=Day>=0&&Day<60;
-   var selection=new{Global=activeSeason?picked.RaidGlobals():Array.Empty<int>(),picked.SeasonIndex,PerkMode=rules.Season==2&&activeSeason?picked.PerkMode:1,Perks=activeSeason?picked.Perks:Array.Empty<int>(),Specialization=activeSeason&&picked.Level>=5?picked.Specialization:0};
+   var selection=new{Card=activeSeason?picked.ActiveCard:0,Global=activeSeason?picked.RaidGlobals():Array.Empty<int>(),picked.SeasonIndex,PerkMode=rules.Season==2&&activeSeason?picked.PerkMode:1,Perks=activeSeason?picked.Perks:Array.Empty<int>(),Specialization=activeSeason&&picked.Level>=5?picked.Specialization:0};
    if(loadout)return JsonSerializer.Serialize(new{s=selection});
    if(kind<0)return JsonSerializer.Serialize(new{kind,reason=rolls.PendingReason(id.ToString()),s=selection});
    rolls.Count(id.ToString(),req.Humans);
@@ -405,6 +405,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     if(s.PreviousRaids.Contains(raid.Id)||s.Raids.Contains(raid.Id))return "{}";
     var activeGroup=rolls?.Token(id.ToString());
     if(!string.IsNullOrEmpty(activeGroup)&&s.TeamLog.Any(x=>x.Group==activeGroup))return "{}";
+    s.RecordOffer(id.ToString());
     credit=s.Apply(raid);
     var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     var entry=rolls?.Snapshot(id.ToString(),raid,s.Report.Delta,now);
@@ -412,7 +413,10 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     entry??=new SquadResult(Guid.NewGuid().ToString("N"),1,raid.Event,raid.Result,raid.Kills,raid.Boss,raid.Infected,raid.Seconds,false,s.Report.Delta,now);
     entry.Comeback=s.PerkMode==2&&s.Perks.Contains(56);
     entry.BadLuck=s.Perks.Contains(27)&&Random.Shared.Next(100)<15;
-    entry.BasePassXp=s.Report.Baseline;entry.PayDay=day;entry.PmcKills=raid.Pmc;entry.ScavKills=raid.Scav;entry.Rate=Economy.Rate(s.Risk);
+    entry.BasePassXp=s.Report.Baseline;entry.PayDay=day;
+    entry.ForfeitWage=s.Report.Card==23&&entry.Dead;
+    entry.ForfeitRp=s.Report.Card==30&&s.Report.CardGift==0;
+    entry.PmcKills=raid.Pmc;entry.ScavKills=raid.Scav;entry.Rate=Economy.Rate(s.Risk);
     s.LatestGroup=entry.Group;
     int bounty=Economy.Bounty(s,raid);
     int wage=Economy.Salary(s,entry,[entry],false);
@@ -429,6 +433,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       if(!s.TradeDaily(id.ToString(),prices,t,l,j,out cost))return Error("黑市已更新、已售出或未解锁 / Refresh market or check rank");
       item=j;msg="黑市已刷新 / Market refreshed";break;
      case "card":
+      if(Season.Quality(j)==4&&req.Track!=1)return Error("请确认诅咒风险 / Confirm curse");
       if(!s.PickCard(id.ToString(),j))return Error("卡牌已变化 / Refresh cards");
       msg=j==0?"已取消 / Cancelled":"已选定 · 下一局 PMC / Next PMC raid";break;
      case "loadout":
@@ -615,6 +620,10 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
      msg="已发至系统邮件";
     }
     if(raid!=null){
+     if(s.Report.CardGift is 184 or 188 or 189){
+      var gift=Market.Shipment(s.Report.CardGift).Select(code=>new Item{Id=new MongoId(),Template=new MongoId(Market.TemplateFor(code)),Upd=new Upd{StackObjectsCount=1}}).ToList();
+      mail.SendSystemMessageToPlayer(id,"Resonance / 战局卡牌 · Raid card · Карта рейда",gift,604800);
+     }
      if(raid.Result=="SURVIVED"&&s.Perks.Contains(28)&&Random.Shared.Next(100)<5){
       var key=new Item{Id=new MongoId(),Template=new MongoId(S2.Keys[Random.Shared.Next(S2.Keys.Length)]),Upd=new Upd{StackObjectsCount=1}};
       mail.SendSystemMessageToPlayer(id,"Resonance / 开锁大师 · Locksmith · Взломщик",[key],604800);

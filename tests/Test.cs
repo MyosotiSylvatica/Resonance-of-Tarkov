@@ -15,13 +15,55 @@ class Test{
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(){
+  foreach(var size in new[]{(2560,1440,1707,960),(1920,1080,1280,720),(3440,1440,2293,960),(3840,2160,1920,1080),(2560,1440,2560,1440)}){
+   var (w,h,rw,rh)=size;
+   var rect=ScanViewport.Output(0,0,(float)rw/w,(float)rh/h,w,h,true);
+   foreach(float u in new[]{0f,.1f,.5f,.9f,1f})foreach(float v in new[]{0f,.5f,1f})
+    if(Math.Abs(rect.x+u*rect.width-u*w)>.01||Math.Abs(rect.y+(1-v)*rect.height-(1-v)*h)>.01)throw new Exception("UAV projected position");
+  }
+  Check(ScanViewport.Output(0,0,.5f,1,2560,1440,true)==(0,0,1280,1440)&&
+   ScanViewport.Output(.25f,.25f,.5f,.5f,2560,1440,true)==(640,360,1280,720)&&
+   ScanViewport.Output(0,0,.5f,.5f,2560,1440,false)==(0,720,1280,720)&&
+   ScanViewport.Output(0,0,0,0,2560,1440,true)==default,"UAV scaled gameplay, native, ultrawide and secondary viewports");
   var fox34=new State{Global=[3,5,19]};
+  var seen35=new System.Collections.Generic.HashSet<int>();
+  var sim35=new State();
+  for(int n=0;n<2500;n++){
+   var h=sim35.Offer("solo");
+   if(h.Count(x=>Season.Quality(x)==4)>1||!h.SequenceEqual(sim35.Offer("solo"))||h.Where((x,k)=>!Season.Deck[k].Contains(x)).Any())throw new Exception("deck");
+   seen35.UnionWith(h);
+   sim35.RecordOffer("solo");sim35.Raids.Add(n.ToString());
+   if(sim35.DryGold>=20||sim35.DryEpic>=5||sim35.Repeats.Any(x=>x>3))throw new Exception("pity");
+  }
+  Check(seen35.Count==30,"30 cards stable offers, pity and curse limit");
+  var early35=new SquadResult("g",2,0,"DEAD",5,1,0,1500,false,0,1){PayDay=1,ForfeitWage=true};
+  var late35=new SquadResult("g",2,0,"SURVIVED",6,1,0,1500,false,0,2){PayDay=1,ForfeitRp=true};
+  early35=JsonSerializer.Deserialize<SquadResult>(JsonSerializer.Serialize(early35));
+  late35=JsonSerializer.Deserialize<SquadResult>(JsonSerializer.Serialize(late35));
+  var paid35=Coop.Evaluate(new State(),early35,[early35,late35],3);
+  var blocked35=Coop.Evaluate(new State(),late35,[early35,late35],3);
+  Check(paid35.Wage==0&&paid35.Rp>0&&blocked35.Wage>0&&blocked35.Rp==0,"late Fika wages and RP isolated");
+  Check(RoleEffects.Limit(78,float.NaN,-15)==63&&RoleEffects.Limit(63,63,-15)==63&&RoleEffects.DisplayLimit(78,-15,63)==63,"Fool signed capacity");
   var offer34=fox34.Offer("host");
-  Check(offer34[0]==3&&offer34[1] is >=6 and <=8&&offer34[2] is >=9 and <=11&&!fox34.PickCard("host",99),"fox34 buckets and invalid pick");
-  Check(fox34.PickCard("host",3)&&fox34.PickCard("host",0)&&fox34.Offer("host").SequenceEqual(offer34)&&fox34.PickCard("host",3)&&fox34.BindCard("abc")&&!fox34.BindCard("abc"),"fox34 stable offers and repeat start");
+  Check(offer34[0] is not (1 or 2 or 4)&&Season.Deck[1].Contains(offer34[1])&&Season.Deck[2].Contains(offer34[2])&&!fox34.PickCard("host",99),"fox34 buckets and invalid pick");
+  Check(fox34.PickCard("host",offer34[0])&&fox34.PickCard("host",0)&&fox34.Offer("host").SequenceEqual(offer34)&&fox34.PickCard("host",offer34[0]),"draft");fox34.NextCard=3;Check(fox34.BindCard("abc")&&!fox34.BindCard("abc"),"fox34 stable offers and repeat start");
   fox34=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(fox34));
   Check(fox34.RaidGlobals().Length==4&&fox34.Global.Length==3&&fox34.RaidGlobals().Count(x=>x==20)==1,"fox34 raid only tactical");
   var action34=new Raid("abc",1000,20,1,"SURVIVED","factory4_day",0,100,1900,3,0,true,301,3,301);
+  foreach(int c in new[]{23,30,28,29,21,22,13}){
+   var test=new State{NextCard=c};test.BindCard("abc");test.Apply(action34);
+   Check(test.Report.CardGift==(c switch{13=>184,23 or 28 or 21=>188,_=>189})&&test.Apply(action34)==0,"mail card "+c);
+  }
+  foreach(var line35 in new (int card,int n,int seconds,int heads,int tc,int xp)[]{
+   (19,14,300,0,24,0),(24,0,480,0,15,0),(25,5,360,5,30,500),(26,1,500,0,35,500),(27,3,600,0,30,800),(27,3,601,0,0,0),(23,1,300,0,60,150),(30,12,600,0,100,3000)}){
+   var u35=new State{NextCard=line35.card};u35.BindCard("abc");
+   u35.Apply(action34 with{LiveStats=false,Heads=line35.heads,Kills=line35.n,Boss=0,Infected=0,Seconds=line35.seconds});
+   Check(u35.Report.FieldTc==line35.tc&&u35.Report.FieldXp==line35.xp,"threshold "+line35.card);
+  }
+  var debt35=new State{NextCard=23,Xp=700};debt35.BindCard("abc");debt35.Apply(action34 with{Result="DEAD"});
+  Check(debt35.Report.Baseline==0&&debt35.Xp>=700&&debt35.Report.CardGift==0,"debt no asset deduction");
+  var fool35=new State{NextCard=30};fool35.BindCard("abc");fool35.Apply(action34 with{Kills=11,Infected=0});
+  Check(fool35.Rp==0&&fool35.Report.CardGift==0,"fool missed threshold");
   fox34.Apply(action34);
   Check(fox34.Report.Card==3&&fox34.ActiveCard==0&&fox34.Report.FieldTc==6&&fox34.Report.FieldXp==300&&fox34.Secrets==3&&fox34.Medals.Sum()==7&&fox34.Apply(action34)==0&&fox34.Medals.Sum()==7,"fox34 capped medals secrets replay");
   Check(fox34.CanWear34(21)&&!fox34.CanWear34(23)&&fox34.Advance(1,[]).Secrets==3,"fox34 unlock persistence");

@@ -8,13 +8,32 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Utils;
 namespace Echo;
 public static class Chain{
+ // Fallback for missing locale entries, indexed by Season.Ids.
+ static readonly string[] EnglishNames="Hemophilia|Osteoporosis|Polydipsia|Chronic Fatigue Syndrome|Thrombophilia|Sturdy Bones|Hypodipsia|Polyphagia|Sprinter|Well That Hurt!|Exhaustion|Marathon Runner|Youth|Incompetent|Personality Vacuum|Dr. Jekyll|Allergic|No Flea Market|Bushborne|Juice Time|Street Tax|The Tarkov Shooter|Diet|Third Leg|Kappa Protocol|Prodigy|Lucky|Unlucky|Safecracker|Sailor's Nostalgia|Hercules|Average|Underdog|Broken Secure Container".Split('|');
  // EFT supplies a multiline bullet list in {0} and an already formatted value in {1}.
  public static void InstallSkillLabels(LocaleTable locales){
   foreach(var pair in locales.Global){
    int lang=pair.Key switch{"ch"=>0,"en"=>1,"ru"=>2,_=>-1};
-   if(lang<0)continue;
+
    pair.Value.AddTransformer(dict=>{
     if(dict==null)return dict;
+    // SPT stores original names under " name". The skill UI also requests " Name".
+    for(int i=0;i<S2.Cost.Length;i++){
+     string id=S2.Id(i);
+     if(id==null)continue;
+     string name;
+     if(i<Season.Ids.Length){
+      string source=Season.Ids[i];
+      if(!dict.TryGetValue(source+" name",out name)||string.IsNullOrWhiteSpace(name))
+       dict.TryGetValue(source+" Name",out name);
+      if(string.IsNullOrWhiteSpace(name))name=EnglishNames[i];
+     }else{
+      name=lang==2?i switch{36=>"Быстрый крафт",37=>"Клептоман",38=>"Устранение задержек",_=>null}:null;
+      name??=(lang==0?S2.Zh:S2.En)[i].Split('·')[0];
+     }
+     dict[id+" name"]=dict[id+" Name"]=name;
+    }
+    if(lang<0)return dict;
     void Label(string key,string zh,string en,string ru){
      dict["Perks/SkillTooltip/"+key+"{0}{1}"]=(lang==0?zh:lang==1?en:ru)+"\n{0}";
     }

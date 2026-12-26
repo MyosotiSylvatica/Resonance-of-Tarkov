@@ -16,43 +16,74 @@ internal sealed class Dashboard {
  bool Got(string key)=>s.GetProperty("Receipts").EnumerateArray().Any(x=>x.GetString()==key);
  bool gear,details;int qty=1,lootPage;
  bool calendarOpen;
- public void Reset(){foxPage=-1;summitOpen=false;summitChoice=save33=-1;calendarOpen=false;qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
+ public void Reset(){warningCard=0;foxPage=-1;summitOpen=false;summitChoice=save33=-1;calendarOpen=false;qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
  void Locate(){int n=Math.Max(0,level-1);page=n/5;slot=n%5;lane=0;Reset();}
  string Amount(int n,int t){
   var v=Route.At(n,t);
   return v.Kind==4?"自选 + "+v.TC+" TC":v.Label+(t==0&&v.TC>0?" + "+v.TC+" TC":"");
  }
   int foxPage=-1,bondPage;
- float dealAt;
+ int warningCard;
+ bool cursePlayed;
+ static readonly int[] cardColors=[0xbdcbc9,0x68b8ef,0xc18afb,Gold,0xff7368];
+ float dealAt,highlightAt; int shownCard; string shownOffer;
  static string[] Words34(string zh,string en,string ru)=>Tx(zh,en,ru).Split('|');
- internal static string[] CardNames=>Words34("无|轻装上阵|钢铁之躯|稳如磐石|快速反应|热身|归途|猎手|黄金时代|斩首悬赏|十面埋伏|坚守阵地","None|Light step|Ironclad|Steady aim|Quick draw|Warm-up|Homeward|Hunter|Golden hour|Bounty|Ambush|Hold out","Нет|Лёгкий шаг|Броня|Упор|Реакция|Разминка|Домой|Охота|Золотой час|Награда|Засада|Оборона");
+ internal static string[] CardNames=>Words34("无|轻装上阵|钢铁之躯|稳如磐石|快速反应|热身|归途|猎手|黄金时代|斩首悬赏|十面埋伏|坚守阵地","None|Light step|Ironclad|Steady aim|Quick draw|Warm-up|Homeward|Hunter|Golden hour|Bounty|Ambush|Hold out","Нет|Лёгкий шаг|Броня|Упор|Реакция|Разминка|Домой|Охота|Золотой час|Награда|Засада|Оборона").Concat(Words34("荒野行者|战地医师|军火专家|战争机器|皇帝|恶魔契约|勤学者|赏金猎人|荣誉勋章|幸运女神|命运之轮|贪婪之债|无声行动|神枪手|幽灵狙击手|绝命速递|修罗场|死神|愚者的赌局","Trailblazer|Field medic|Armorer|War machine|The Emperor|Devil's pact|Scholar|Bounty hunter|Medal of honor|Lady Luck|Wheel of Fortune|Debt of greed|Silent run|Sharpshooter|Ghost sniper|Express run|Bloodbath|Death|Fool's wager","Следопыт|Полевой врач|Оружейник|Военная машина|Император|Договор с дьяволом|Ученик|Охотник за головами|Медаль чести|Госпожа удача|Колесо фортуны|Долг алчности|Тихий ход|Меткий стрелок|Призрак|Экспресс|Бойня|Смерть|Пари шута")).ToArray();
  internal static string[] RibbonNames=>Words34("百步穿杨|一击毙命|清场专家|尸潮收割者|斩首行动|猎兵|无声撤离|坚守者","Marksman|Triple tap|Sweeper|Reaper|Kingslayer|Hunter|Silent exit|Endurance","Стрелок|Три в ряд|Зачистка|Жнец|Лидер|Егерь|Тихий выход|Стойкость");
  internal static string Secret34(int i)=>Language.Russian?("Снайпер|Биоугроза|Заводской|Не считается|Беглец|Братство").Split('|')[i]:(Language.English?en:cn)[21+i];
  void Fox34(JsonElement cards){
   string[] tabs34=Words34("战局卡牌|勋章墙|隐藏称号|小队羁绊","Raid cards|Ribbons|Secret titles|Squad bonds","Карты|Нашивки|Секреты|Связи");
-  for(int i=0;i<4;i++)if(UI.Small(44+i*176,164,170,tabs34[i],foxPage==i)){foxPage=i;bondPage=0;dealAt=UnityEngine.Time.unscaledTime;}
-  if(UI.Small(1246,164,148,Tx("关闭","Close","Закрыть"))){foxPage=-1;return;}
+  for(int i=0;i<4;i++)if(UI.Small(44+i*176,164,170,tabs34[i],foxPage==i)){warningCard=0;foxPage=i;bondPage=0;}
+  if(UI.Small(1246,164,148,Tx("关闭","Close","Закрыть"))){warningCard=0;foxPage=-1;return;}
   void Label34(int x,int y,int w,string label,int color,int size=17)=>UI.Label(x,y,w,38,label,size,color,0,true);
   if(foxPage==0){
    int selected=s.GetProperty("NextCard").GetInt32();
-   Label34(768,164,464,Tx("下一局 PMC · 免费三选一，可跳过","Next PMC raid · pick one free or skip","Следующий рейд ЧВК · выбор по желанию"),Dim,15);
+   Label34(748,164,332,Tx("下一局 PMC · 免费三选一，可跳过","Next PMC raid · pick one free or skip","Следующий рейд ЧВК · выбор по желанию"),Dim,15);
    string[] type=Words34("战术|收益|挑战","Tactics|Bonus|Challenge","Тактика|Бонус|Испытание");
-   string[] desc=Words34("—|移速 +5%，冲刺加成上限 15%|受到的直接伤害 −10%|后座强度 −10%|枪械人机功效 +15|基础通行证经验 +20%|成功撤离 +8 TC|击杀 5 名 AI（含感染者）+10 TC|基础通行证经验 +50%|击杀首领并成功撤离 +20 TC|击杀 10 名 AI（含感染者）并成功撤离 +25 TC|战局满 15 分钟并成功撤离 +1,000 通行证 XP","—|Movement +5%, sprint bonus capped at 15%|Direct damage taken −10%|Recoil −10%|Ergonomics +15|Base pass XP +20%|Survive for 8 TC|5 AI kills including infected for 10 TC|Base pass XP +50%|Kill a boss and survive for 20 TC|10 AI kills including infected and survive for 25 TC|Survive 15 min and extract for 1,000 pass XP","—|Скорость +5%, спринт до +15%|Прямой урон −10%|Отдача −10%|Эргономика +15|Базовый опыт пропуска +20%|Выжить за 8 TC|5 ИИ, включая заражённых, за 10 TC|Базовый опыт пропуска +50%|Убить босса и выжить за 20 TC|Убить 10 ИИ и выжить за 25 TC|Выжить 15 мин и выйти за 1 000 опыта пропуска");
+   string[] desc=Words34("—|移速 +5%，冲刺加成上限 15%|受到的直接伤害 −10%|后座强度 −10%|枪械人机功效 +15|基础通行证经验 +20%|成功撤离 +8 TC|击杀 5 名 AI（含感染者）+10 TC|基础通行证经验 +50%|击杀首领并成功撤离 +20 TC|击杀 10 名 AI（含感染者）并成功撤离 +25 TC|战局满 15 分钟并成功撤离 +1,000 通行证 XP","—|Movement +5%, sprint bonus capped at 15%|Direct damage taken −10%|Recoil −10%|Ergonomics +15|Base pass XP +20%|Survive for 8 TC|5 AI kills including infected for 10 TC|Base pass XP +50%|Kill a boss and survive for 20 TC|10 AI kills including infected and survive for 25 TC|Survive 15 min and extract for 1,000 pass XP","—|Скорость +5%, спринт до +15%|Прямой урон −10%|Отдача −10%|Эргономика +15|Базовый опыт пропуска +20%|Выжить за 8 TC|5 ИИ, включая заражённых, за 10 TC|Базовый опыт пропуска +50%|Убить босса и выжить за 20 TC|Убить 10 ИИ и выжить за 25 TC|Выжить 15 мин и выйти за 1 000 опыта пропуска").Concat(Words34("耐力消耗 −25%，恢复 +20%|成功撤离获标准作战医疗包|压卸弹速度 +35%，射击耐久损耗 −30%|负重 +15 kg，直接减伤 10%，耐力恢复 +25%|直接减伤 15%，后坐 −15%，人机 +20，移速 +8%|后坐 −25%，人机 +25，移速 +10%。受到直接伤害和耐力消耗均 +20%|战局技能经验 +20%|每击杀 1 名 AI 得 2 TC，最多 24 TC|正向 RP +30%，最多额外 15 RP|撤离得 25 TC 和 Twitch 稀有箱|基础经验 +100%，撤离得 40 TC 和 Twitch 史诗箱|撤离基础经验 +150%、60 TC、稀有箱。阵亡失去本局基础经验与战斗工资|零击杀满 8 分钟并撤离 +15 TC|爆头击杀 5 名 AI 并撤离 +30 TC、500 XP|150 米以上击杀并撤离 +35 TC、500 XP|击杀 3 名 AI，10 分钟内撤离 +30 TC、800 XP|击杀 20 名 AI 并撤离 +50 TC、稀有箱|击杀 25 名 AI 或 2 名首领并撤离，得 80 TC、2000 XP、史诗箱|负重 −15 kg，承伤 +15%。击杀 12 名 AI 并撤离得 100 TC、3000 XP、史诗箱，失败无正 RP","Stamina cost −25%, recovery +20%|Extract for a Combat medical kit|Pack/unpack +35%, firing wear −30%|+15 kg, direct damage −10%, stamina regen +25%|Damage taken −15%, recoil −15%, ergo +20, speed +8%|Recoil −25%, ergo +25, speed +10%. Direct damage taken and stamina cost +20%|Raid skill XP +20%|2 TC per AI kill, max 24 TC|Positive RP +30%, up to 15 extra RP|Extract for 25 TC and a rare Twitch crate|Base pass XP +100%. Extract for 40 TC + epic Twitch crate|Extract: +150% base XP, 60 TC, rare crate. Death: no base XP or combat wage|Extract after 8 min with zero kills: 15 TC|5 AI headshot kills and extract: 30 TC + 500 XP|Kill at 150 m or more and extract: 35 TC + 500 XP|3 AI kills, extract within 10 min: 30 TC + 800 XP|20 AI kills and extract: 50 TC + rare crate|25 AI or 2 bosses, extract: 80 TC + 2000 XP + epic crate|−15 kg, damage taken +15%. 12 AI kills + extract: 100 TC, 3000 XP, epic crate. Fail: no RP gain","Расход выносливости −25%, восстановление +20%|Выйдите за боевым меднабором|Зарядка и разрядка +35%, износ при стрельбе −30%|+15 кг, прямой урон −10%, восст. выносливости +25%|Урон −15%, отдача −15%, эрго +20, скорость +8%|Отдача −25%, эрго +25, скорость +10%. Входящий прямой урон и расход выносливости +20%|Опыт навыков в рейде +20%|2 TC за бота, до 24 TC|Прирост RP +30%, до 15 доп. RP|Выход — 25 TC и редкий ящик Twitch|Базовый опыт +100%. Выход — 40 TC и эпический ящик Twitch|Выход: +150% баз. опыта, 60 TC, редкий ящик. Смерть: без баз. опыта и зарплаты|Выход после 8 мин без убийств: 15 TC|5 убийств в голову и выход: 30 TC + 500 XP|Убийство от 150 м и выход: 35 TC + 500 XP|3 бота и выход за 10 мин: 30 TC + 800 XP|20 ботов и выход: 50 TC + редкий ящик|25 ботов или 2 босса и выход: 80 TC + 2000 XP + эпический ящик|−15 кг, входящий урон +15%. 12 ботов и выход: 100 TC, 3000 XP, эпич. ящик. Провал: нет прироста RP")).ToArray();
    var names=CardNames;
-   for(int i=0;i<3;i++){
-    int id=cards[i].GetInt32(),x=44+i*456,y=222+(int)(18*Math.Clamp(1-(UnityEngine.Time.unscaledTime-dealAt-i*.06f)*5,0,1)),c=i==0?Sea:i==1?Gold:0xe69474;
-    bool on=id==selected;
-    Board(x,y,436,454);
-    UI.FoxPortrait(i,x+1,y+1,434,215);
-    UI.Fill(x,y,436,on?5:2,c);
-    UI.Fill(x+1,y+175,434,41,Ink,.85f);
-    Label34(x+22,y+176,380,"0"+(i+1)+"    /    "+type[i],c,15);
-    Label34(x+22,y+230,388,names[id],Text,25);
-    UI.Label(x+22,y+272,390,81,desc[id],17,Dim,0,false,true);
-    if(on)UI.Fill(x,y+216,4,238,c);
-    ActionButton(x+22,y+379,392,on?Tx("已选定 · 取消","Selected · cancel","Выбрано · отменить"):Tx("选择此牌","Select","Выбрать"),true,()=>send("card",on?0:id,0,0),on?c:0x88a6a8);
+   float now=UnityEngine.Time.unscaledTime;
+   string offer=(data.TryGetProperty("pmcId",out var owner)?owner.GetString():"")+"|"+cards.GetRawText();
+   if(offer!=shownOffer){
+    cursePlayed=false;warningCard=0;shownOffer=offer;dealAt=selected==0?now:now-9;shownCard=selected;highlightAt=now-1;
    }
-   Label34(48,694,1336,Tx("出发前可改选 · 进入有效 PMC 战局后消耗 · 仅成功撤离或阵亡结算 · 刷新不会换牌","Change before deployment. Consumed on PMC entry. Rewards on survival or death only. Refresh keeps the offer.","Можно сменить до рейда ЧВК. Награды при выходе или гибели. Обновление не меняет карты."),Dim,15);
+   if(selected!=shownCard){shownCard=selected;highlightAt=now;}
+   float elapsed=now-dealAt;
+   bool running=elapsed<7.44f;
+   if(UI.Small(1090,164,146,running?Tx("跳过动画","Skip","Пропустить"):Tx("重播动画","Replay","Повторить"))){
+    warningCard=0;cursePlayed=running;dealAt=running?now-9:now;return;
+   }
+   var rarities=Words34("普通|稀有|史诗|传说|诅咒","Common|Rare|Epic|Legendary|Cursed","Обычная|Редкая|Эпическая|Легендарная|Проклятая");
+   if(warningCard!=0){
+    int risk=warningCard;
+    Board(300,272,840,348);
+    UI.Fill(300,272,840,4,0xeb534b);
+    UI.Label(320,304,800,48,rarities[4]+"   /   "+names[risk],26,0xff8174,1);
+    UI.Label(340,366,760,96,desc[risk],20,Text,1,false,true);
+    UI.Label(340,470,760,38,Tx("仅下一局 PMC 生效，出发前可取消","Next PMC raid only. Cancel before deployment.","Только следующий рейд ЧВК. Можно отменить до рейда."),16,Dim,1,true);
+    ActionButton(360,534,320,Tx("返回","Back","Назад"),true,()=>warningCard=0);
+    ActionButton(760,534,320,Tx("确认承担风险","Accept risk","Принять риск"),true,()=>{warningCard=0;send("card",risk,1,1);},0xef776c);
+    return;
+   }
+   UI.Shuffle(elapsed);
+   if(elapsed>=3.37f&&elapsed<5.64f)
+    Label34(664,675,180,Tx("抽取","Draw","Карты")+"   "+Math.Clamp(1+(int)Math.Floor((elapsed-3.76f)/.61f),0,3)+" / 3",Gold,16);
+   for(int i=2;i>=0;i--){
+    int id=cards[i].GetInt32(),x=321+i*399,q=Season.Quality(id);
+    if(q<0)continue;
+    int c=cardColors[q];
+    if(q==4&&!cursePlayed&&elapsed>=6.43f+.34f*i){
+     cursePlayed=true;if(running)SoundFx.Curse();
+    }
+    bool on=id==selected;
+    UI.Deal(elapsed,i,on,now-highlightAt,q);
+    if(elapsed<6.64f+.34f*i)continue;
+    UI.Label(x-190,570,380,23,type[i]+"   /   "+rarities[q],15,c,1);
+    UI.Label(x-190,594,380,30,names[id],22,Text,1,true);
+    UI.Label(x-194,623,388,40,desc[id],15,q==4?c:Dim,1,false,true);
+    if(!running)ActionButton(x-145,664,290,on?Tx("已选定 · 取消","Selected · cancel","Выбрано · отменить"):Tx("选择此牌","Select","Выбрать"),true,()=>{if(!on&&q==4)warningCard=id;else send("card",on?0:id,0,0);},on||q==4?c:0x88a6a8);
+   }
+   Label34(48,710,1336,Tx("出发前可改选 · 进入有效 PMC 战局后消耗 · 仅成功撤离或阵亡结算 · 刷新不会换牌","Change before deployment. Consumed on PMC entry. Rewards on survival or death only. Refresh keeps the offer.","Можно сменить до рейда ЧВК. Награды при выходе или гибели. Обновление не меняет карты."),Dim,15);
    return;
   }
   Board(44,218,1352,504);
@@ -185,7 +216,7 @@ internal sealed class Dashboard {
   UI.Label(1358,103,40,36,"TC",16,Gold);
   if(data.TryGetProperty("cards",out var offer34)){
    string deck=Tx("战局卡牌","Raid cards","Карты")+(s.GetProperty("NextCard").GetInt32()>0?"  ✓":"");
-   if(UI.Small(946,102,116,deck,foxPage>=0)){Inspect.Close();foxPage=foxPage<0?0:-1;calendarOpen=summitOpen=false;dealAt=UnityEngine.Time.unscaledTime;}
+   if(UI.Small(946,102,116,deck,foxPage>=0)){Inspect.Close();warningCard=0;foxPage=foxPage<0?0:-1;calendarOpen=summitOpen=false;}
   }
   if(data.TryGetProperty("seasonEvents",out var effects)&&effects.GetArrayLength()>0){
    string label=Language.Russian?"События":L("全服事件","Global events");

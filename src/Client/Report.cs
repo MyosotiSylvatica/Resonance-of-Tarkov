@@ -112,6 +112,7 @@ internal static class Report {
   if(seconds>=2.2f&&(V("Card")>0||V("MedalMask")!=0||V("NewSecrets")!=0)){
    var line=new System.Collections.Generic.List<string>();
    if(V("Card")>0)line.Add(Dashboard.CardNames[V("Card")]);
+   if(V("CardGift")>0)line.Add(Language.Russian?"Награда на почте":L("卡牌物资已邮寄","Card loot mailed"));
    var labels=Dashboard.RibbonNames;
    for(int i=0;i<8;i++)if((V("MedalMask")&(1<<i))!=0)line.Add(labels[i]);
    UI.Label(100,724,1240,30,string.Join("   /   ",line)+"    +"+V("FieldXp")+" XP    +"+V("FieldTc")+" TC",15,Gold,0,true);

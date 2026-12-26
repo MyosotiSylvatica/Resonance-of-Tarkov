@@ -41,7 +41,8 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.ImageConversionModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Comfort.dll","$root\BepInEx\interop\CoreServices.dll","$root\BepInEx\interop\Il2CppSystem.dll"
  $clientRefs+=Get-Item "$root\BepInEx\core\0Harmony.dll","$root\BepInEx\interop\UnityEngine.InputLegacyModule.dll","$root\BepInEx\interop\UnityEngine.UIModule.dll"
- $assets=0..46 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
+ $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.AudioModule.dll"
+ $assets=0..56 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
  $clientRefs+=Get-Item "$root\BepInEx\interop\PlayerEnums.dll","$root\BepInEx\interop\UnityEngine.AIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Unity.TextMeshPro.dll","$root\BepInEx\interop\Diz.Binding.dll"
  BuildEcho Client $clientRefs ($assets+@('src/Client/RaidPerks.cs','src/Client/SyncWindow.cs','src/Client/NativeRank.cs','src/Client/Pulse.cs','src/Client/InfectionRig.cs','src/Client/EventHud.cs','src/Client/Client.cs','src/Client/Menu.cs','src/Client/Modal.cs','src/Client/Banner.cs','src/Shared/Catalog.cs','src/Shared/Market.cs','src/Shared/Season.cs','src/Client/Language.cs','/resource:web/ru.json,rot.ru.json','src/Client/PerkBook.cs','src/Client/Report.cs','src/Client/Dashboard.cs','src/Client/Inspect.cs','src/Client/UI.cs'))
@@ -58,7 +59,11 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='0.34.1'
+  $version='0.35.1'
+  if(!(Get-Content src/Client/Client.cs -Raw).Contains('BepInPlugin("sptecho.seasons","Resonance of Tarkov","'+$version+'")') -or
+     !(Get-Content src/Server/Server.cs -Raw).Contains('Version{get;init;}=new("'+$version+'",false)')){
+   throw "Client/server version mismatch for $version"
+  }
   $zip="artifacts/Resonance-of-Tarkov-$version.zip"
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $archive=[IO.Compression.ZipFile]::Open((Join-Path $PSScriptRoot "$zip.tmp"),'Create')

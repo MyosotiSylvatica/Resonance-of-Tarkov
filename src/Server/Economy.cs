@@ -67,7 +67,7 @@ public static class Economy{
  }
  public static int Rate(int risk)=>Season.WageRate(risk);
  public static int Salary(State s,SquadResult mine,SquadResult[] group,bool all){
-  if(mine.PayDay<0||!mine.Eligible)return 0;
+  if(mine.ForfeitWage||mine.PayDay<0||!mine.Eligible)return 0;
   int raw=(mine.Winner?3:0)+(mine.Seconds>=1200?2:0)+Math.Min(5,group.Sum(x=>x.PmcKills))+
    Math.Min(3,group.Sum(x=>x.ScavKills)/5)+Math.Min(6,3*group.Sum(x=>x.Boss))+
    (all&&group.Length>1&&group.All(x=>x.Winner)?3:0);

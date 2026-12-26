@@ -1,5 +1,28 @@
 # Changelog / 更新日志
 
+## 0.35.1 — UAV alignment / 扫描轮廓定位
+
+- Map UAV and Recon outlines to the final display when the gameplay camera renders at a reduced resolution before upscaling. Keep offset viewports and the manual vertical flip option.
+- 修正主相机低分辨率渲染后放大时，感染区 UAV 和侦查手轮廓偏左下、越靠边误差越大的问题。保留偏移视口及手动翻转选项。
+
+## 0.35.0 — Black Fox Arcana / 黑狐命运牌组
+
+- 30 cards in three lanes, with a high-tier draw by raid five and a legendary by raid twenty. Curses require confirmation. No curse blocks healing or secure containers.
+- Devil's Pact trades protection and stamina for offense. Debt of Greed risks base pass XP and combat wages on death. Fool's Wager requires 12 AI kills and extraction for 100 TC, 3,000 XP and an epic Twitch crate. Failure forfeits positive RP.
+- Field Medic sends a Combat Kit on extraction. Card crates and kits arrive by mail. Install matching versions on all clients and the server.
+- 三类共 30 张牌，连续四局未出现史诗或传说时下局保底，连续十九局无传说时下局必出传说。诅咒牌需要二次确认，不限制治疗和安全箱。
+- 恶魔契约增加承伤和耐力消耗。贪婪之债阵亡损失本局基础经验和战斗工资。愚者的赌局需击杀 12 名 AI 并撤离，失败不获正向段位分。战地医师撤离邮寄标准作战包。
+
+## 0.34.3 — Skill tooltip names / 技能提示名称
+
+- Fixed raw perk IDs in skill bonus tooltips, including Prodigy. No changes to XP multipliers or saved builds.
+- 修复天才等词条在技能加成提示中显示内部编号的问题，不改变经验倍率和已有配点。
+
+## 0.34.2 — Black Fox shuffle / 黑狐洗牌
+
+- Added a skippable shuffle, three-card deal and reveal. Replay shows the same offer.
+- 新增黑狐卡背、交错洗牌、三张发牌和翻面动画。可跳过或重播，不改变牌组。
+
 ## 0.34.1 — Infection treatment / 感染治疗
 
 - Fixed Tap, Rack, Roll showing a repair prompt for a weapon with no malfunction.

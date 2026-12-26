@@ -2,8 +2,8 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 namespace Echo;
-public record Raid(string Id,int Xp,int Kills,int Boss,string Result,string Map,int Event=0,int Infected=0,int Seconds=0,int Pmc=0,int Scav=0,bool LiveStats=false,double Longest=0,int HeadChain=0,double HeadDistance=0);
-public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null,int LuckyTc=0,bool LuckyCrate=false,int Card=0,int MedalMask=0,int NewSecrets=0,int FieldXp=0,int FieldTc=0);
+public record Raid(string Id,int Xp,int Kills,int Boss,string Result,string Map,int Event=0,int Infected=0,int Seconds=0,int Pmc=0,int Scav=0,bool LiveStats=false,double Longest=0,int HeadChain=0,double HeadDistance=0,int Heads=0);
+public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null,int LuckyTc=0,bool LuckyCrate=false,int Card=0,int MedalMask=0,int NewSecrets=0,int FieldXp=0,int FieldTc=0,int CardGift=0);
 public record SeasonRecord(int Index,int Xp,int Rp,int Peak,int Raids,int Wins,int Kills,int[] Contribution);
 public static class Calendar31 {
  // 0 normal, 1 rare, 2 legendary. Stable IDs stored in calendar.
@@ -69,17 +69,49 @@ public class State {
  public int FactoryRuns{get;set;}
  public Dictionary<string,Bond34> Bonds{get;set;}=new();
  // Keep the offer stable across restarts, views, purchases and cancellations.
+ public int DryEpic{get;set;}
+ public int DryGold{get;set;}
+ public int[] RecentCards{get;set;}=[];
+ public int[] Repeats{get;set;}=[];
  public int[] Offer(string account){
   uint seed=2166136261;
   foreach(char c in account+"|"+SeasonIndex+"|"+Raids.Count)seed=unchecked((seed^c)*16777619);
   var random=new Random((int)seed);
-  var options=new[]{1,2,3,4}.Where(c=>!Global.Contains(CardEvent(c))).ToArray();
-  return [options.Length==0?5:options[random.Next(options.Length)],random.Next(6,9),random.Next(9,12)];
+  int forced=DryGold>=19?3:DryEpic>=4?2:0;
+  int slot=random.Next(3);
+  if(forced!=0&&Repeats.Length==3&&RecentCards.Length==3){
+   for(int n=0;n<3&&Repeats[slot]>=3&&Season.Quality(RecentCards[slot])==forced;n++)slot=(slot+1)%3;
+  }
+  int[] offer=new int[3];
+  bool cursed=false;
+  for(int i=0;i<3;i++){
+   int roll=random.Next(100);
+   int q=roll<50?0:roll<80?1:roll<92?2:roll<97?3:cursed?0:4;
+   if(i==slot&&forced>0&&q!=3)q=forced;
+   int[] pool=Season.Deck[i].Where(c=>!Global.Contains(CardEvent(c))&&!(c==18&&Global.Contains(0))&&!(RecentCards.Length==3&&Repeats.Length==3&&RecentCards[i]==c&&Repeats[i]>=3)).ToArray();
+   var options=pool.Where(c=>Season.Quality(c)==q).ToArray();
+   if(options.Length==0&&i==slot&&forced>0)options=pool.Where(c=>Season.Quality(c) is 2 or 3).ToArray();
+   if(options.Length==0)options=pool.Where(c=>Season.Quality(c)<=1).ToArray();
+   offer[i]=options[random.Next(options.Length)];
+   cursed|=Season.Quality(offer[i])==4;
+  }
+  // Keep a pre-upgrade selection visible even when its old draw no longer matches.
+  if(NextCard is >=1 and <=11&&!offer.Contains(NextCard))
+   offer[Array.FindIndex(Season.Deck,row=>row.Contains(NextCard))]=NextCard;
+  return offer;
  }
  static int CardEvent(int id)=>id switch{1=>3,2=>19,3=>20,4=>5,_=>-1};
  public int[] RaidGlobals(){
   int effect=CardEvent(ActiveCard);
   return effect<0||Global.Contains(effect)?Global:Global.Append(effect).ToArray();
+ }
+ public void RecordOffer(string account){
+  var hand=Offer(account);
+  DryGold=hand.Any(c=>Season.Quality(c)==3)?0:DryGold+1;
+  DryEpic=hand.Any(c=>Season.Quality(c) is 2 or 3)?0:DryEpic+1;
+  if(Repeats.Length!=3)Repeats=new int[3];
+  for(int i=0;i<3;i++)Repeats[i]=RecentCards.Length==3&&RecentCards[i]==hand[i]?Repeats[i]+1:1;
+  RecentCards=hand;
  }
  public bool PickCard(string account,int card){
   if(card==NextCard||card!=0&&!Offer(account).Contains(card))return false;
@@ -109,6 +141,12 @@ public class State {
   int kills=r.Kills+r.Infected;
   int tc=card switch{6 when win=>8,7 when kills>=5=>10,9 when win&&r.Boss>0=>20,10 when win&&kills>=10=>25,_=>0};
   int xp=card switch{5=>baseline/5,8=>baseline/2,11 when win&&r.Seconds>=900=>1000,_=>0};
+  if(win){
+   tc+=card switch{21=>25,22=>40,23=>60,24 when kills==0&&r.Seconds>=480=>15,25 when r.Heads>=5=>30,26 when r.Longest>=150=>35,27 when r.Seconds is >0 and <=600&&kills>=3=>30,28 when kills>=20=>50,29 when kills>=25||r.Boss>=2=>80,30 when kills>=12=>100,_=>0};
+   xp+=card switch{23=>baseline*3/2,25 or 26 when tc>0=>500,27 when tc>0=>800,29 when tc>0=>2000,30 when tc>0=>3000,_=>0};
+  }
+  if(card==19)tc=Math.Min(24,kills*2);
+  if(card==22)xp=baseline;
   if(!r.LiveStats)return(card,0,0,xp,tc);
   bool[] hits=[r.Longest>=150,r.HeadChain>=3,r.Kills>=20,r.Infected>=50,r.Boss>0,r.Pmc>=3,win&&kills==0&&r.Seconds>=300,win&&r.Seconds>=1800];
   int mask=0,count=0;
@@ -309,7 +347,9 @@ public class State {
   bool win=raid.Result=="SURVIVED";
   int kills=raid.Kills,boss=raid.Boss,xp=raid.Xp;
   int percent=Season.RiskXp(Risk)+Boost*3;
-  int baseline=xp/10;
+  int bound=CardRaid==raid.Id?ActiveCard:0;
+  bool debt=bound==23&&(raid.Result is "KILLED" or "DEAD");
+  int baseline=debt?0:xp/10;
   int bonus=baseline*percent/100;
   bool firstWin=win&&Daily[1]==0;
   int survival=win?100+(Daily[1]==0?300:0):0;
@@ -340,6 +380,9 @@ public class State {
   int outcome=win?20:raid.Result switch{"RUNNER"=>-5,"MISSINGINACTION"=>-30,"LEFT"=>-40,_=>-new[]{0,5,12,20,30,40,40}[rank]};
   int points=Math.Min(60,combat+outcome);
   if(points>0&&Global.Contains(6))points=Math.Min(60,points*120/100);
+  if(bound==20&&points>0)points+=Math.Min(15,points*3/10);
+  if(bound==30&&(!win||kills+raid.Infected<12))points=Math.Min(0,points);
+  int gift=win?bound switch{13=>184,21 or 23=>188,22=>189,28 when kills+raid.Infected>=20=>188,29 when kills+raid.Infected>=25||boss>=2=>189,30 when kills+raid.Infected>=12=>189,_=>0}:0;
   int old=Rp;Rp=Math.Max(0,Rp+points);UpdateHonor();
   int eventCoins=(Global.Contains(10)?Math.Clamp(boss,0,3)*10:0)+(win&&Global.Contains(11)?5:0)+(firstWin?(Global.Contains(9)?30:Global.Contains(12)?10:0):0);
   int coins=eventCoins+field.tc;
@@ -349,7 +392,7 @@ public class State {
   int extra=Math.Min(50-PrestigeToday,10*(Math.Max(0,Xp-100000)/2000-before));
   PrestigeToday+=extra;
   PendingReport=Guid.NewGuid().ToString("N");
-  Report=new(raid.Map,raid.Result,raid.Event,kills,boss,raid.Infected,xp,baseline,percent,bonus,survival,tasks,eventXp,earned,combat,outcome,Rp-old,Rp,eventCoins,extra,coins+extra,Xp,Card:field.card,MedalMask:field.medals,NewSecrets:field.secrets,FieldXp:field.xp,FieldTc:field.tc);
+  Report=new(raid.Map,raid.Result,raid.Event,kills,boss,raid.Infected,xp,baseline,percent,bonus,survival,tasks,eventXp,earned,combat,outcome,Rp-old,Rp,eventCoins,extra,coins+extra,Xp,Card:field.card,MedalMask:field.medals,NewSecrets:field.secrets,FieldXp:field.xp,FieldTc:field.tc,CardGift:gift);
   Summary=$"基础 {baseline}   减益与转生 +{percent}%（+{bonus}）   撤离 +{survival}   任务 +{tasks}   总计 +{earned} XP\n击杀 {kills}（首领 {boss}） +{combat} RP   战果 {outcome:+0;-0;0} RP   实际 {Rp-old:+0;-0;0} RP   单局上限 60";
   if(severe)Summary+=$"\n重度感染 +50%   +{eventXp} XP";
   if(raid.Event==2)Summary+=$"\n双倍经验 +{eventXp} XP";

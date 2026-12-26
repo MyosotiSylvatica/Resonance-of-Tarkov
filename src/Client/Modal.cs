@@ -56,6 +56,31 @@ internal static class SoundFx{
  static GUISounds sounds;
  static float retry,hoverTime;
  static int last=-1,seen=-1;
+ static AudioClip links;
+ public static void Curse(){
+  try{
+   if(!sounds)sounds=UnityEngine.Object.FindObjectOfType<GUISounds>();
+   if(!sounds)return;
+   if(!links){
+    // Short overlapping metal impacts, generated once for the reveal.
+    const int rate=24000;
+    var samples=new float[14000];
+    var random=new System.Random(35);
+    foreach(int start in new[]{0,790,1650,1920,2980,4840,7180}){
+     double f=780+random.Next(870);
+     for(int j=0;j<6200;j++){
+      double t=j/(double)rate;
+      samples[start+j]+=(float)((.14*Math.Sin(6.283*t*f)+.09*Math.Sin(14.81*t*f)+.05*Math.Sin(22.37*t*f))*Math.Exp(-24*t)+.32*(random.NextDouble()-.5)*Math.Exp(-190*t));
+     }
+    }
+    links=AudioClip.Create("Echo chain snap",samples.Length,1,rate,false);
+    if(!links.SetData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<float>)samples,0)){UnityEngine.Object.Destroy(links);links=null;throw new InvalidOperationException();}
+   }
+   var source=sounds.GetComponent<AudioSource>();
+   if(source&&source.isActiveAndEnabled)source.PlayOneShot(links,.48f);
+   else Play(EUISoundType.SeasonBPRankButtonClick);
+  }catch{Play(EUISoundType.SeasonBPRankButtonClick);}
+ }
  public static void Play(EUISoundType sound){
   try{
    if(!sounds){

@@ -31,8 +31,12 @@ internal static class Pulse {
   var camera=manager?.Camera;
   return camera&&camera.isActiveAndEnabled?camera:Camera.main;
  }
- static Rect OutputRect(Rect viewport,int width,int height){
-  return new Rect(viewport.x*width,(1f-viewport.yMax)*height,viewport.width*width,viewport.height*height);
+ static Rect OutputRect(Camera cam,int width,int height){
+  var v=cam.rect;
+  var main=EFT.CameraControl.CameraManager.Instance?.Camera;
+  bool gameplay=main&&main.Pointer==cam.Pointer||(!main||!main.isActiveAndEnabled)&&cam.name=="FPS Camera RS";
+  var r=ScanViewport.Output(v.x,v.y,v.width,v.height,width,height,gameplay);
+  return new Rect(r.x,r.y,r.width,r.height);
  }
  static void Stop(){
   visible=false;targets.Clear();active.Clear();
@@ -112,9 +116,9 @@ internal static class Pulse {
   var tint=GUI.color;int depth=GUI.depth;var matrix=GUI.matrix;
   try{
    var cam=WorldCamera();if(!cam)return;
-   var rect=OutputRect(cam.rect,Screen.width,Screen.height);
+   var rect=OutputRect(cam,Screen.width,Screen.height);
    if(rect.width<=0||rect.height<=0)return;
-   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
+   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} viewport={cam.rect} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
    float age=Time.unscaledTime-started;
    if(age>=duration)return;
    if(frame!=Time.frameCount){

@@ -3,7 +3,7 @@ using System.IO;
 using UnityEngine;
 namespace Echo;
 internal static class UI{
- static Texture2D[] art=new Texture2D[47];
+ static Texture2D[] art=new Texture2D[57];
  static readonly string[] RankFiles=["6a9ea2bb05dd081b7c075474.png","6a9ea2c174a7863a0a081fb2.png","6a9ea2c738c444da160c0e07.png","6a9ea2d496d27802c90d9354.png","6a9ea2e6cdb700b4cb05a16c.png","6a9ea2ef209c6302a605cbc8.png","6a9ea2f6fed3028c7702cfc0.png"];
  static readonly Texture2D[] Badges=new Texture2D[7];
  static readonly bool[] Tried=new bool[7];
@@ -174,6 +174,67 @@ internal static class UI{
  public static void Fill(int x,int y,int w,int h,int c,float a=1){
   if(Event.current.type!=EventType.Repaint||w<=0)return;
   var old=GUI.color;GUI.color=Tint(c,a);GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=old;
+ }
+ static void Foil(float x,float y,float size,float angle,float flip,int face,int depth,float shine=0){
+  var matrix=GUI.matrix;var tint=GUI.color;
+  try{
+   GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,angle*57.29578f),Vector3.one);
+   float side=Mathf.Cos(flip);
+   int w=Math.Max(2,(int)(258*size*Mathf.Abs(side))),h=(int)(387*size),l=-w/2,t=-h/2;
+   Fill(l+5,t+depth+8,w,h,0x000000,.36f);
+   if(depth>0){
+    Fill(l+1,t+depth,w,h,0x30271f);
+    Fill(l+1,t+h+1,w,1,0xa18456);
+   }
+   float lum=1-.4f*Mathf.Abs(Mathf.Sin(flip));
+   GUI.color=new Color(lum,lum,lum,1);
+   Image(side<0?48+face:47,l,t,w,h);
+   if(shine>0&&shine<1){
+    int mid=(int)((w+80)*shine)-40;
+    for(int k=-36;k<=36;k+=4){
+     int pos=mid+k;
+     if(pos>=0&&pos+4<=w)Fill(l+pos,t,4,h,0xffe1ad,.19f*(1-Math.Abs(k)/40f));
+    }
+   }
+  }finally{GUI.matrix=matrix;GUI.color=tint;}
+ }
+ static float Ease(float v){v=Mathf.Clamp01(v);return v*v*(3-2*v);}
+ public static void Shuffle(float time){
+  if(Event.current.type!=EventType.Repaint||time>=5.87f)return;
+  float u=Ease(time/.56f),split=Ease((time-.59f)/.55f),close=Ease((time-2.16f)/.43f);
+  float shift=Ease((time-2.71f)/.66f),leave=Ease((time-5.27f)/.6f);
+  float x=640-463*shift-425*leave,y=397+520*(1-u)-23*shift+100*leave;
+  for(int n=0;n<14;n++){
+   int side=n%2==0?-1:1;
+   float fly=Ease((time-1.21f-.053f*n)/.34f),bow=Mathf.Sin(Mathf.PI*fly);
+   float off=split*(187+n/2*4)-(119+n/2*4)*fly-68*close;
+   float snap=Mathf.Sin(Mathf.PI*close)*Mathf.Sin(2*Mathf.PI*close);
+   float xx=x+side*(off+9*snap)+(13-n)*.95f;
+   float yy=y+(13-n)*3.2f+side*10*(split-fly)-bow*19+8*snap;
+   float tilt=-.11f-.41f*(1-u)-.4f*leave+side*(.19f*(split-fly)+.07f*bow+.025f*(fly-close));
+   Foil(xx*1.125f,yy*1.125f,.96f-.23f*shift+.032f*bow,tilt,side*bow*.34f,0,4,n==13?(time-2.37f)/.77f:0);
+  }
+ }
+ public static void Deal(float time,int j,bool selected,float highlight,int quality){
+  if(Event.current.type!=EventType.Repaint)return;
+  float start=3.37f+.61f*(2-j);
+  if(time<start)return;
+  float p=Ease((time-start)/.74f),q=Ease((time-6.09f-.34f*j)/.67f),settle=Ease((time-5.49f)/.62f);
+  float arc=Mathf.Sin(Mathf.PI*p),turn=Mathf.Sin(Mathf.PI*q),lift=selected?Ease(highlight/.32f):0;
+  float x=177+(490+291*j-177)*p+settle*(-205+64*j);
+  float y=374-27*p-56*arc-8*turn-9*lift;
+  if(quality==4&&q>.5f){
+   float age=time-6.425f-.34f*j;
+   if(age<.25f)x+=3*Mathf.Sin(age*85)*(1-4*age);
+   if(q>=.99f){
+    float pulse=.45f+.18f*Mathf.Sin(time*3);
+    for(int d=1;d<=6;d++){
+     int w=(int)(111+6*lift)+d,h=(int)(166+9*lift)+d;
+     Fill((int)(x*1.125f)-w,(int)(y*1.125f)-h,w*2,h*2,0xbd2420,pulse/d);
+    }
+   }
+  }
+  Foil(x*1.125f,y*1.125f,.73f+.13f*settle+.11f*arc+.045f*lift,-.11f*(1-p)+arc*(.24f+j*.12f)+turn*.04f,q*Mathf.PI,j+(quality==4?3:quality==3?6:0),0,selected?highlight/.74f:0);
  }
  public static void Image(int i,int x,int y,int w,int h)=>DrawArt(i,x,y,w,h,-1);
  public static void FoxPortrait(int role,int x,int y,int w,int h)=>DrawArt(46,x,y,w,h,role);
