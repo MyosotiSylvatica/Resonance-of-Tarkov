@@ -11,6 +11,13 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
  MenuScreen menu;
  float next,refreshAt;
  bool shown;
+ bool shopWasOpen;
+ [HideFromIl2Cpp] static bool ShopOpen(){
+  var ui=ItemUiContext.Instance;
+  if(!ui)return false;
+  var window=ui.BrowserWindow;
+  return window&&window.isActiveAndEnabled&&window.BrowserType==EFT.UI.Browser.EBrowserType.Shop;
+ }
  EFT.UI.SessionEnd.SessionEndUI end;
  float pollUntil,nextPoll;
  bool onResults;
@@ -45,6 +52,17 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
  public void LateUpdate()=>RigPlugin.DrawArms();
  public void Update(){
   EventHud.Tick();RaidPerks.Tick();RigPlugin.Tick();
+  if((menu||shown||reporting||shopWasOpen||ModalInput.Blocked)&&ShopOpen()){
+   shopWasOpen=true;
+   if(shown)ClosePanel();
+   if(reporting){CloseReport();queued=!painted;}
+   if(ModalInput.Blocked)ModalInput.Restore(false);
+   return;
+  }
+  if(shopWasOpen){
+   if(Input.GetMouseButton(0)||Input.GetKey(KeyCode.Escape))return;
+   shopWasOpen=false;
+  }
   ModalInput.Tick();
   if(reporting&&Input.GetKeyDown(KeyCode.Space))reportStart=Time.unscaledTime-4;
   if(reporting&&(ModalInput.EscapeRequested||Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.F7))){CloseReport();return;}
@@ -126,10 +144,11 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
   status="SYNC ...";
  }
 
- public void OnDisable(){reporting=false;ModalInput.Restore();Inspect.Clear();shown=false;}
+ public void OnDisable(){shopWasOpen=false;reporting=false;ModalInput.Restore();Inspect.Clear();shown=false;}
  public void OnGUI(){
   Pulse.Draw();
   if(!NativeRank.Visible&&!reporting&&!onResults&&(!menu||!menu.isActiveAndEnabled||!menu._playButton||!menu._playButton.gameObject.activeInHierarchy))return;
+  if(shopWasOpen||ShopOpen())return;
   var matrix=GUI.matrix;int depth=GUI.depth;var tint=GUI.color;
   try{
    GUI.depth=-900;GUI.color=Color.white;

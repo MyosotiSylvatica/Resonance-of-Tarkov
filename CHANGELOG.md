@@ -1,5 +1,26 @@
 # Changelog / 更新日志
 
+## 0.30.2 — Specializations, skill perks and Tarcoin shop
+
+**SPT 5.0.x · Fika compatible**
+Back up your profiles. Install SPT_Runtime on the server and BepInEx on each client, including the host. Restart both.
+
+- The pass banner and panel now step aside when the native Tarcoin shop opens. Closing the shop restores the banner.
+- Moved Breacher and Assault movement modifiers and Assault recoil reduction to new game hooks. Added safeguards against repeated carry weight bonuses.
+- PMC specialization sync now works independently of raid event sync. Optional F12 diagnostics log local effect samples.
+- Added skill presets for Tarkov Shooter and Season 2 crafting, search and troubleshooting. Fixed progress rollback on refresh and added server-side Charisma freezing.
+
+Offline regression tests passed. The new hooks and shop behavior still need live solo and Fika verification.
+
+## 中文更新说明
+
+- 打开原生 Tarcoin 商店时收起通行证并释放输入，关闭商店后恢复入口。
+- 调整破障手和突击手移速、突击手后坐力的生效路径，防止负重重复叠加。
+- 职业独立同步，新增 F12 职业诊断。
+- 补齐塔科夫射手及 S2 制作、搜索、故障排除的技能预设，修复刷新后技能进度回退，补充魅力冻结。
+
+更新前请备份存档，服务端和所有玩家客户端均需更新并重启。离线回归通过，职业和商店改动尚待实机及 Fika 联测。
+
 ## 0.30.1 — Russian localization and skill preset fixes
 
 **SPT 5.0.x · Fika compatible.** Back up your profiles before updating. The ZIP contains both components. Install the SPT_Runtime folder on the server and the BepInEx folder on each client, including the host. Restart both.

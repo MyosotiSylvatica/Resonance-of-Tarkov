@@ -43,13 +43,13 @@ internal static class ModalInput{
   if(Input.GetMouseButton(0)||Input.GetMouseButton(1)||Input.GetMouseButton(2)||Input.GetKey(KeyCode.Escape))return;
   Restore();
  }
- public static void Restore(){
+ public static void Restore(bool restoreFocus=true){
   active=false;EscapeRequested=false;releaseFrame=-1;
   var previous=suspended;var focus=selected;
   suspended=null;selected=null;
   if(!previous)return;
   previous.enabled=true;
-  if(focus&&focus.activeInHierarchy&&EventSystem.current==previous)previous.SetSelectedGameObject(focus);
+  if(restoreFocus&&focus&&focus.activeInHierarchy&&EventSystem.current==previous)previous.SetSelectedGameObject(focus);
  }
 }
 internal static class SoundFx{

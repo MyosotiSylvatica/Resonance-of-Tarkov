@@ -308,6 +308,24 @@ internal static class EventHud {
  internal static bool UsesFika=>hooked||AppDomain.CurrentDomain.GetAssemblies().Any(x=>x.GetName().Name=="Fika.Core");
  static float refreshRoom;
  static Task<string> result;
+ static Task<string> loadout;
+ static readonly SyncWindow loadoutSync=new();
+ static void PollLoadout(float now){
+  if(!loadoutSync.Active)return;
+  if(!RaidPerks.Ready&&loadout?.IsCompleted==true){
+   var text=loadout.GetAwaiter().GetResult();loadout=null;
+   try{
+    var data=JsonSerializer.Deserialize<JsonElement>(text);
+    if(data.ValueKind==JsonValueKind.String)data=JsonSerializer.Deserialize<JsonElement>(data.GetString());
+    if(data.TryGetProperty("s",out var s))RaidPerks.BeginRaid(s);
+   }catch(Exception e){UnityEngine.Debug.LogWarning("[Resonance] loadout: "+e.GetType().Name);}
+  }
+  if(RaidPerks.Ready||loadoutSync.Expired(now)){
+   if(!RaidPerks.Ready)UnityEngine.Debug.LogWarning("[Resonance] No PMC loadout received");
+   loadoutSync.Stop();loadout=null;return;
+  }
+  if(loadoutSync.StartRequest(now,loadout!=null))loadout=Send("raidLoadout","","");
+ }
  static EFT.GameWorld previous;
  static void OnEvent(object value){
   switch(value.GetType().Name){
@@ -363,7 +381,7 @@ internal static class EventHud {
     if(world&&world.MainPlayer&&world!=previous){previous=world;change=1;}
     else if(!world&&previous!=null){previous=null;change=2;}
    }
-   if(change==2){Reset();lastRoom="";_=Send("lobby","","");return;}
+   if(change==2){loadoutSync.Stop();loadout=null;Reset();lastRoom="";_=Send("lobby","","");return;}
    string h=host?.GetValue(null) as string??"",c=code?.GetValue(null) as string??"";
    if(change==0&&lastRoom!=""&&(h.Length!=24||c.Length!=6)&&!Singleton<EFT.GameWorld>.Instance){
     lastRoom="";_=Send("lobby","","");
@@ -372,10 +390,13 @@ internal static class EventHud {
     lastRoom=h+c;refreshRoom=now+60;_=Send("lobby",h,c);
    }
    if(change==1){
+    loadoutSync.Stop();loadout=null;
     Reset();lastRoom=h+c;
     if(scav?.GetValue(null) is true)return;
+    loadoutSync.Begin(now);
     sync.Begin(now);
    }
+   PollLoadout(now);
    if(!sync.Active){Audit(now);Horde.Tick(now);Medical();return;}
    if(sync.Expired(now)&&result?.IsCompleted!=true){Fail(result==null?reason:"timeout");return;}
    if(result!=null&&result.IsCompleted){

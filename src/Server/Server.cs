@@ -26,7 +26,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.30.1",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.30.2",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -272,13 +272,15 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    return JsonSerializer.Serialize(new{count=progress.Count,target=progress.Target});
   }
   if(req.Action=="aid")return JsonSerializer.Serialize(new{ok=rolls.Aid(id.ToString(),req.Room,req.Host)});
-  if(req.Action is "lobby" or "event"){
-   var kind=rolls.Sync(id.ToString(),req.Host,req.Room,req.Action=="lobby");
+  if(req.Action is "lobby" or "event" or "raidLoadout"){
+   var loadout=req.Action=="raidLoadout";
+   var kind=loadout?0:rolls.Sync(id.ToString(),req.Host,req.Room,req.Action=="lobby");
    if(req.Action=="lobby")return JsonSerializer.Serialize(new{kind});
    if(saves?.GetProfile(id)==null)return JsonSerializer.Serialize(new{kind=-1,reason=kind<0?rolls.PendingReason(id.ToString()):"profile-pending"});
    var picked=Read(id);
    bool activeSeason=Day>=0&&Day<60;
-   var selection=new{PerkMode=rules.Season==2&&activeSeason?picked.PerkMode:1,picked.Perks,Specialization=activeSeason&&picked.Level>=5?picked.Specialization:0};
+   var selection=new{PerkMode=rules.Season==2&&activeSeason?picked.PerkMode:1,Perks=activeSeason?picked.Perks:Array.Empty<int>(),Specialization=activeSeason&&picked.Level>=5?picked.Specialization:0};
+   if(loadout)return JsonSerializer.Serialize(new{s=selection});
    if(kind<0)return JsonSerializer.Serialize(new{kind,reason=rolls.PendingReason(id.ToString()),s=selection});
    rolls.Count(id.ToString(),req.Humans);
    return JsonSerializer.Serialize(new{kind,token=rolls.Token(id.ToString()),s=selection});
@@ -487,8 +489,9 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
      if(disfavored){s.FenceBackup??=fence.Standing;fence.Standing=-7;}
      else{fence.Standing=s.FenceBackup;s.FenceBackup=null;}
     }
+    bool initialPreset=applySkills!=null&&s.SkillBackup.Count==0;
     applySkills?.Invoke();
-    if(req.Action=="perks"||switching||!live&&applySkills!=null){
+    if(req.Action=="perks"||switching||initialPreset||!live&&applySkills!=null){
      pmc.SeasonalPerks??=new();
      pmc.SeasonalPerks.RemoveAll(p=>owned.Contains(p.ToString()));
      if(live)pmc.SeasonalPerks.AddRange(S2.Native(s.PerkMode,s.Perks).Select(x=>new MongoId(x)));

@@ -89,6 +89,7 @@ internal static class Pulse {
     if(t.parts.Count>0)targets.Add(t);
    }
    int n=targets.Count;
+   if(RaidPerks.Recon)RaidPerks.Sample(512,"scan radius -> targets",radius,n);
    if(n>0){
     var shader=Shader.Find("Hidden/Internal-Colored");
     if(!shader||!shader.isSupported||!WorldCamera())throw new InvalidOperationException("camera or color shader unavailable");

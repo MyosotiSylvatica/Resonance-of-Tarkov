@@ -15,30 +15,57 @@ internal static class RaidPerks {
  static Player local;
  static int role;
  static bool initialized;
- static float sprintFactor=1f;
+ static float sprintFactor=1f,walkFactor=1f;
+ internal static bool Ready=>initialized;
+ internal static BepInEx.Configuration.ConfigEntry<bool> Diagnostics;
+ static int traced;
+ internal static void Sample(int bit,string label,float before,float after){
+  if(Diagnostics?.Value!=true){traced=0;return;}
+  if((traced&bit)!=0)return;
+  traced|=bit;
+  UnityEngine.Debug.Log($"[Resonance] PMC role={role} {label} {before:0.####} -> {after:0.####}");
+ }
  internal static bool Recon=>role==3&&local&&local.IsYourPlayer&&local.HealthController?.IsAlive==true;
- internal static void EndRaid(){initialized=false;role=0;sprintFactor=1f;Clear();}
+ internal static void EndRaid(){initialized=false;role=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
  internal static void BeginRaid(JsonElement state){
   if(initialized)return;
   Sync(state);
   if(!state.TryGetProperty("Specialization",out var raw))return;
-  role=raw.GetInt32();initialized=true;
+  var chosen=raw.GetInt32();
+  if(chosen is <0 or >3)return;
   bool sprint=state.GetProperty("Perks").EnumerateArray().Any(v=>v.GetInt32()==8);
-  float perk=sprint?(state.GetProperty("PerkMode").GetInt32()==2?1.15f:1.05f):1f;
-  sprintFactor=role==1?.92f:role==2?Math.Min(1.08f,1.15f/perk):1f;
+  bool second=state.GetProperty("PerkMode").GetInt32()==2;
+  Clear();role=chosen;
+  sprintFactor=RoleEffects.Movement(role,true,sprint,second,Has(52));
+  walkFactor=RoleEffects.Movement(role,false,sprint,second,false);
+  initialized=true;next=0;
+  Sample(1,"loadout",0,role);
  }
  static void Incoming(ActiveHealthController __instance,ref float __1,EFT.Ballistics.DamageInfo __2){
   if(role!=1||!local||__instance.Player!=local||__1<=0||__2==null)return;
-  if(__2.DamageType is EDamageType.Bullet or EDamageType.Blunt or EDamageType.Melee or EDamageType.Explosion or EDamageType.GrenadeFragment or EDamageType.Landmine or EDamageType.Sniper or EDamageType.Impact or EDamageType.Btr or EDamageType.Artillery or EDamageType.ThermobaricExplosion or EDamageType.MachineGunner or EDamageType.SniperBlackDivision)__1*=.85f;
+  if(__2.DamageType is EDamageType.Bullet or EDamageType.Blunt or EDamageType.Melee or EDamageType.Explosion or EDamageType.GrenadeFragment or EDamageType.Landmine or EDamageType.Sniper or EDamageType.Impact or EDamageType.Btr or EDamageType.Artillery or EDamageType.ThermobaricExplosion or EDamageType.MachineGunner or EDamageType.SniperBlackDivision){
+   Sample(2,"direct damage",__1,__1*.85f);__1*=.85f;
+  }
  }
- static void Walk(MovementContext __instance,ref float __result){
-  if((role==1||role==2)&&local&&body!=null&&local.MovementContext?.Pointer==__instance.Pointer&&!body.Sprinting)__result*=role==1?.92f:1.08f;
+ static void Motion(MovementContext __instance,ref Vector3 __0){
+  if(!initialized||(walkFactor==1f&&sprintFactor==1f)||!local||local.MovementContext?.Pointer!=__instance.Pointer)return;
+  var state=local.CurrentStateName;
+  if(state is not (EPlayerState.Run or EPlayerState.Sprint or EPlayerState.ProneMove)||!__instance.IsGrounded||__instance.MovementDirection.sqrMagnitude<.0001f)return;
+  bool sprint=state==EPlayerState.Sprint;
+  float factor=sprint?sprintFactor:walkFactor;
+  float d=__0.x*__0.x+__0.z*__0.z;
+  if(d<=0)return;
+  if(Diagnostics?.Value==true)Sample(sprint?4:8,sprint?"sprint XZ":"walk XZ",MathF.Sqrt(d),MathF.Sqrt(d)*factor);
+  __0.x*=factor;__0.z*=factor;
  }
- static void Fire(ShotEffector __instance,ref float __0){
-  if(role==2&&local&&local.ProceduralWeaponAnimation?.Shootingg?.Pointer==__instance.Pointer)__0*=.85f;
+ static void Fire(EFT.Animations.ProceduralWeaponAnimation __instance,ref float __0){
+  if(role!=2||!local||local.ProceduralWeaponAnimation?.Pointer!=__instance.Pointer)return;
+  Sample(16,"shot strength",__0,__0*.85f);__0*=.85f;
  }
  static void Handle(EFT.InventoryLogic.Weapon __instance,ref float __result){
-  if(role==3&&local&&local.HandsController?.Item?.Pointer==__instance.Pointer)__result+=20f;
+  if(role==3&&local&&local.HandsController?.Item?.Pointer==__instance.Pointer){
+   Sample(32,"ergonomics",__result,__result+20f);__result+=20f;
+  }
  }
  // Modify only the local PMC's two magazine skill multipliers; never edit global configuration.
  sealed class Drill{
@@ -55,8 +82,9 @@ internal static class RaidPerks {
    if(target?.Pointer!=next.Pointer){Release();target=next;}
    else if(next.Value==adjusted)return;
    original=next.Value;
-   adjusted=(1f+original)*1.15f-1f;
+   adjusted=RoleEffects.Drill(original);
    next.Value=adjusted;
+   Sample(this==load?64:128,this==load?"pack buff":"unpack buff",original,next.Value);
   }
  }
  static readonly Drill load=new(),unload=new();
@@ -65,6 +93,7 @@ internal static class RaidPerks {
  static readonly System.Random rng=new();
  static bool Has(int i)=>Array.IndexOf(selected,i)>=0;
  public static void Sync(JsonElement state){
+  if(initialized)return;
   if(state.TryGetProperty("PerkMode",out var mode))
    selected=mode.GetInt32()==2?state.GetProperty("Perks").EnumerateArray().Select(p=>p.GetInt32()).ToArray():Array.Empty<int>();
  }
@@ -89,10 +118,9 @@ internal static class RaidPerks {
   Patch(typeof(ActiveHealthController),"DoBleed",nameof(Bleed),false,new[]{typeof(bool),typeof(EBodyPart)});
   Patch(typeof(PhysicalBase),"UpdateWeightLimits",nameof(Weight),true);
   Patch(typeof(ActiveHealthController),"ApplyDamage",nameof(Incoming),false,new[]{typeof(EBodyPart),typeof(float),typeof(EFT.Ballistics.DamageInfo)});
-  Patch(typeof(MovementContext),"get_CharacterMovementSpeed",nameof(Walk),true);
-  Patch(typeof(ShotEffector),"Process",nameof(Fire),false,new[]{typeof(float)});
+  Patch(typeof(MovementContext),"ApplyMotion",nameof(Motion),false,new[]{typeof(Vector3),typeof(float)});
+  Patch(typeof(EFT.Animations.ProceduralWeaponAnimation),"Shoot",nameof(Fire),false,new[]{typeof(float)});
   Patch(typeof(EFT.InventoryLogic.Weapon),"get_ErgonomicsTotal",nameof(Handle),true);
-  Patch(typeof(PhysicalBase),"get_SprintSpeed",nameof(Speed),true);
  }
  static void Scav(ref bool __result){if(Has(45))__result=false;}
  static void Side(ref ESideType __0){if(Has(45)&&__0!=ESideType.Pmc)__0=ESideType.Pmc;}
@@ -100,19 +128,45 @@ internal static class RaidPerks {
   if(!__0&&Has(47)&&local&&__instance.Player==local)__0=true;
  }
  static bool Mine(PhysicalBase p)=>local&&body!=null&&p.Pointer==body.Pointer;
- static void Speed(PhysicalBase __instance,ref float __result){if(Mine(__instance))__result*=sprintFactor*(Has(52)?.95f:1f);}
- static Vector2 Raise(Vector2 v)=>new Vector2(v.x+(Has(52)?5:0),v.y+(Has(52)?30:0)+(role==1?20:0));
- static Vector2[] applied;
+ static Vector2[] applied,baseline;
+ static Vector2[] ReadLimits(PhysicalBase p)=>new[]{p.BaseOverweightLimits,p.WalkOverweightLimits,p.SprintOverweightLimits,p.WalkSpeedOverweightLimits};
+ static void WriteLimits(PhysicalBase p,Vector2[] values){
+  p.BaseOverweightLimits=values[0];p.WalkOverweightLimits=values[1];p.SprintOverweightLimits=values[2];p.WalkSpeedOverweightLimits=values[3];
+ }
  static void Weight(PhysicalBase __instance){
   if(!Mine(__instance)||role!=1&&!Has(52))return;
   var p=__instance;
-  var values=new[]{p.BaseOverweightLimits,p.WalkOverweightLimits,p.SprintOverweightLimits,p.WalkSpeedOverweightLimits};
-  for(int i=0;i<4;i++)if(values[i].y>0&&(applied==null||values[i]!=applied[i]))values[i]=Raise(values[i]);
+  var values=ReadLimits(p);
+  baseline??=new Vector2[4];
+  for(int i=0;i<4;i++){
+   var prior=applied==null?new Vector2(float.NaN,float.NaN):applied[i];
+   var v=values[i];
+   if(v.x!=prior.x)baseline[i].x=v.x;
+   if(v.y!=prior.y)baseline[i].y=v.y;
+   if(v.y<=0)continue;
+   values[i]=new Vector2(RoleEffects.Limit(v.x,prior.x,Has(52)?5:0),RoleEffects.Limit(v.y,prior.y,(Has(52)?30:0)+(role==1?20:0)));
+   if(i==0)Sample(256,"weight limit",v.y,values[i].y);
+  }
   applied=values;
-  p.BaseOverweightLimits=values[0];p.WalkOverweightLimits=values[1];p.SprintOverweightLimits=values[2];p.WalkSpeedOverweightLimits=values[3];
+  WriteLimits(p,values);
  }
- static void Clear(){load.Release();unload.Release();local=null;body=null;applied=null;aim=-1;}
+ static void Clear(){
+  load.Release();unload.Release();
+  var old=body;body=null;
+  try{
+   if(old!=null&&local&&applied!=null&&baseline!=null){
+    var values=ReadLimits(old);
+    for(int i=0;i<values.Length;i++){
+     if(values[i].x==applied[i].x)values[i].x=baseline[i].x;
+     if(values[i].y==applied[i].y)values[i].y=baseline[i].y;
+    }
+    WriteLimits(old,values);old.MarkWeightAsDirty();
+   }
+  }catch(Exception e){UnityEngine.Debug.LogWarning("[Resonance] limits cleanup: "+e.Message);}
+  local=null;baseline=applied=null;aim=-1;
+ }
  public static void Tick(){
+  if(!initialized)return;
   if(role==0&&!Has(39)&&!Has(40)&&!Has(44)&&!Has(47)&&!Has(52)){if(body!=null||local)Clear();return;}
   float now=Time.unscaledTime;
   if(now<next)return;

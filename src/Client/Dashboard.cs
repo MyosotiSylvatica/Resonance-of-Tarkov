@@ -821,7 +821,7 @@ internal sealed class Dashboard {
   string Summary(int i)=>Custom(i)?perks[i].Split('·').Last():Language.Local(perks[i]);
   bool Conflict(int i,int j)=>second?rows[i].GetProperty("conf").EnumerateArray().Any(t=>t.GetInt32()==j):Season.Conflict(i,j);
   int Status(int i)=>second?rows[i].GetProperty("status").GetInt32():i==20||i==24||i==32?2:1;
-  string Badge(int i)=>i is 30 or 31?L("重登生效","Relog required"):Status(i) switch{0=>L("未开放","Unavailable"),1=>L("原生待验证","Native, unverified"),2=>L("服务端","Server"),4=>L("客户端待验证","Client, unverified"),_=>L("部分待验证","Partial, unverified")};
+  string Badge(int i)=>i is 14 or 21 or 30 or 31 or 36 or 37 or 38?L("重登生效","Relog required"):Status(i) switch{0=>L("未开放","Unavailable"),1=>L("原生待验证","Native, unverified"),2=>L("服务端","Server"),4=>L("客户端待验证","Client, unverified"),_=>L("部分待验证","Partial, unverified")};
   void Icon(int i,int x,int y,int size){
    if(!Custom(i))UI.PerkIcon(i,x,y,size);
    else UI.Label(x,y,size,size,Status(i)==0?"—":costs[i]>0?"+":"−",24,costs[i]>0?Gold:Sea,1);

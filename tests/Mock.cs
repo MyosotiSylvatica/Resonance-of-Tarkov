@@ -49,6 +49,11 @@ static class Mock{
  }finally{loaded.SetValue(null,original);}
  string Call(Input req)=>engine.Handle(id,req).GetAwaiter().GetResult();
  var state=new State{Xp=22000};state.Roll(0);
+ state.Specialization=3;
+ profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(state);
+ var roleOnly=JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="raidLoadout"}));
+ if(roleOnly.GetProperty("s").GetProperty("Specialization").GetInt32()!=3||roleOnly.TryGetProperty("kind",out _))throw new Exception("independent PMC loadout");
+ state.Specialization=0;
  profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(state);
  if(!Call(new(){Action="claim",Level=2,Track=1}).Contains("error"))throw new Exception("elite lock");
  if(!Call(new(){Action="buy",Choice=23}).Contains("error")||messages!=0||wallet.GetBalance(id)!=700)throw new Exception("doc lock");
@@ -68,9 +73,12 @@ static class Mock{
  if(view.GetProperty("modifiers").GetArrayLength()!=56||profile.CharacterData.PmcData.SeasonalPerks.Count!=0)throw new Exception("S2 migration");
  System.IO.File.WriteAllText("artifacts/sample13.json",view.GetProperty("modifiers").GetRawText());
  if(!Call(new(){Action="perks",Picks=[43],Revision=5}).Contains("error"))throw new Exception("disabled");
+ profile.CharacterData.PmcData.Skills=new(){Common=[new(){Id=SPTarkov.Server.Core.Models.Enums.SkillTypes.Crafting,Progress=55}]};
  Call(new(){Action="perks",Picks=[35,36],Revision=5});
+ if(profile.CharacterData.PmcData.Skills.Common.Single().Progress!=4000)throw new Exception("S2 crafting preset");
  if(profile.CharacterData.PmcData.SeasonalPerks.Single().ToString()!=S2.Id(36))throw new Exception("S2 selection");
  rules.Season=1;Call(new(){Action="view"});
+ if(profile.CharacterData.PmcData.Skills.Common.Single().Progress!=55)throw new Exception("S1 crafting restore");
  if(profile.CharacterData.PmcData.SeasonalPerks.Count!=2)throw new Exception("S1 restoration");
  profile.ExtensionData["echoSeason01"]=snapshot;Console.WriteLine("S2 API switch, disabled pick, skill preset and S1 restore passed");
  profile.CharacterData.PmcData.TarCoinBalance=5000;

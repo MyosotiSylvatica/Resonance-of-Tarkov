@@ -15,6 +15,12 @@ class Test{
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(){
+  Check(RoleEffects.Movement(1,false,false,false,false)==.92f&&RoleEffects.Movement(1,true,false,false,false)==.92f,"Breacher penalty");
+  Check(RoleEffects.Movement(2,false,true,true,true)==1.08f&&RoleEffects.Movement(2,true,true,true,false)==1f,"Assault runner cap");
+  Check(RoleEffects.Movement(2,true,true,false,false)==1.08f&&RoleEffects.Movement(3,true,false,false,false)==1f,"S1 sprint and scout");
+  Check(RoleEffects.Movement(0,true,false,true,true)==.95f&&RoleEffects.Movement(1,true,false,true,true)==.92f*.95f,"Heavyweight sprint");
+  Check(RoleEffects.Limit(80,80,20)==80&&RoleEffects.Limit(65,80,20)==85,"Weight refresh");
+  Check(Math.Abs(RoleEffects.Drill(.2f)-.38f)<.00001f,"Drills stacking");
  Language.Toggle();
  Check(Language.Text("通行证")=="Pass","English navigation");
  Language.Toggle();
@@ -107,6 +113,20 @@ class Test{
  state.PerkMode=2;state.Perks=[31];Apply();Check(str.Progress==3000,"preset S2 fixed");
  state.Perks=[30];Apply();Check(str.Progress==2000,"preset S2 floor");
  Apply(false);Check(str.Progress==140.75&&end.Progress==3100,"preset expiry");
+ var sniper=all.Single(v=>v.Id.ToString()=="Sniper");
+ var charisma=all.Single(v=>v.Id.ToString()=="Charisma");
+ state.PerkMode=1;state.Perks=[21,30,14];Apply();
+ Check(sniper.Progress==2500&&str.Progress==1500&&state.SkillBackup["Charisma"].Frozen,"S1 shooter combined");
+ sniper.Progress+=16;charisma.Progress+=100;Apply();
+ Check(sniper.Progress==2516&&charisma.Progress==123.25,"gain and freeze");
+ state.PerkMode=2;state.Perks=[21,36,37,38];Apply();
+ Check(sniper.Progress==5100&&craft.Progress==4000&&all.Count(v=>v.Progress==4000)==3,"S2 shooter and specialists");
+ craft.Progress+=10;Apply();Apply(false);
+ Check(sniper.Progress==139.25&&craft.Progress==133.25&&state.SkillBackup.Count==0,"specialists restore");
+ state.Perks=[31,36];Apply();Check(craft.Progress==4000&&state.SkillBackup["Crafting"].Frozen,"combined frozen craft");
+ state.Perks=[];Apply();
+ sniper.Progress=3900;state.PerkMode=1;state.Perks=[21];Apply();Check(sniper.Progress==3900,"preserve higher sniper");
+ state.Perks=[];Apply();
  state.Perks=[30,31];Check(!SkillPresets.Plan(state,all,true,out _),"preset conflict");
  state.Perks=[30];Check(!SkillPresets.Plan(state,new[]{str},true,out _)&&str.Progress==140.75,"preset partial data");
  }

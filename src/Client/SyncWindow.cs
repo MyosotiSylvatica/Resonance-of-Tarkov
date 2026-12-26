@@ -1,4 +1,14 @@
 namespace Echo;
+internal static class RoleEffects {
+ internal static float Movement(int role,bool sprint,bool runner,bool s2,bool heavy){
+  float bonus=sprint&&runner?(s2?1.15f:1.05f):1f;
+  float factor=role==1?.92f:role==2?System.Math.Min(1.08f,1.15f/bonus):1f;
+  return factor*(sprint&&heavy?.95f:1f);
+ }
+ internal static float Limit(float current,float previous,float delta)=>
+  current<=0||current==previous?current:current+delta;
+ internal static float Drill(float original)=>(1f+original)*1.15f-1f;
+}
 internal sealed class SyncWindow {
  public int Sent{get;private set;}
  public bool Active{get;private set;}

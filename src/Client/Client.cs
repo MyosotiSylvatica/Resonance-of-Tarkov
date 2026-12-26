@@ -9,7 +9,7 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
 namespace Echo;
-[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.30.1")]
+[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.30.2")]
 public sealed class Client:BasePlugin{
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -19,6 +19,7 @@ public sealed class Client:BasePlugin{
  string origin;
  public override void Load(){
   if(Environment.CommandLine.Contains("-batchmode",StringComparison.OrdinalIgnoreCase))return;
+  RaidPerks.Diagnostics=Config.Bind("Diagnostics","Specialization diagnostics",false,"Log local PMC perk samples / 记录本地 PMC 职业效果采样");
   Pulse.flip=Config.Bind("Interface","Flip UAV vertically",false,"Flip only the UAV mask vertically / 仅上下翻转 UAV 轮廓");
   var english=Config.Bind("Interface","English",false,"Use English instead of Chinese");
   var russian=Config.Bind("Interface","Russian",false,"Русский язык / Overrides English");

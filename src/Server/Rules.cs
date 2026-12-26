@@ -212,7 +212,7 @@ public static class InfectionLoot {
 
 
 
-public sealed record SkillLease(double Original,double Applied,bool Frozen);
+public sealed record SkillLease(double Original,double Applied,bool Frozen,double Floor=0);
 public static class SkillPresets {
  static string[] fixedIds=Array.Empty<string>(), frozenIds=Array.Empty<string>();
  public static void Load(SPTarkov.Server.Core.Models.Eft.Seasons.SeasonalPerksResponse db){
@@ -223,15 +223,26 @@ public static class SkillPresets {
  public static bool Plan(State s,IEnumerable<SPTarkov.Server.Core.Models.Eft.Common.Tables.CommonSkill> skills,bool active,out Action commit){
   commit=null;
   bool strong=active&&s.Perks.Contains(30),equal=active&&s.Perks.Contains(31);
-  if(strong&&equal)return false;
-  if(!strong&&!equal&&s.SkillBackup.Count==0)return true;
-  if(skills==null||equal&&fixedIds.Length==0)return false;
+  bool s2=s.PerkMode==2;
   var targets=new Dictionary<string,double>();
-  if(strong)targets["Strength"]=targets["Endurance"]=s.PerkMode==2?2000:1500;
+  if(strong)targets["Strength"]=targets["Endurance"]=s2?2000:1500;
+  if(active&&s.Perks.Contains(21))targets["Sniper"]=s2?5100:2500;
+  if(active&&s2){
+   if(s.Perks.Contains(36))targets["Crafting"]=4000;
+   if(s.Perks.Contains(37))targets["Search"]=4000;
+   if(s.Perks.Contains(38))targets["TroubleShooting"]=4000;
+  }
   if(equal){
+   if(fixedIds.Length==0||frozenIds.Length==0||targets.Keys.Any(k=>k!="Crafting"))return false;
+   // Crafting is frozen but has no fixed level in Equalizer.
+   bool craft=targets.ContainsKey("Crafting");
    foreach(var id in frozenIds)targets[id]=-1;
    foreach(var id in fixedIds)targets[id]=s.PerkMode==2?3000:2500;
+   if(craft)targets["Crafting"]=4000;
   }
+  if(active&&s.Perks.Contains(14))targets.TryAdd("Charisma",-1);
+  if(targets.Count==0&&s.SkillBackup.Count==0)return true;
+  if(skills==null)return false;
   var next=new Dictionary<string,SkillLease>();
   var writes=new List<Action>();
   var seen=new HashSet<string>();
@@ -245,8 +256,11 @@ public static class SkillPresets {
    double real=!leased?skill.Progress:saved.Original+(saved.Frozen?0:Math.Max(0,skill.Progress-saved.Applied));
    double value=real;
    if(wanted){
-    value=equal?(target<0?real:target):Math.Max(real,target);
-    next[id]=new(real,value,equal);
+    value=equal&&target>=0&&id!="Crafting"?target:Math.Max(real,target);
+    bool frozen=equal||target<0;
+    if(!frozen&&leased&&!saved.Frozen&&(saved.Floor==target||saved.Floor==0&&saved.Applied==target))
+     value=Math.Max(value,Math.Max(saved.Applied,skill.Progress));
+    next[id]=new(real,value,frozen,target);
    }
    if(value!=skill.Progress)writes.Add(()=>skill.Progress=value);
   }
