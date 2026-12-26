@@ -62,8 +62,8 @@ internal static class Report {
   Row(100,456,1,L("减益与转生","Risk + prestige")+"  "+V("Percent")+"%",V("Bonus"));
   Row(100,456,2,L("撤离奖励","Extraction"),V("Survival"));
   Row(100,456,3,L("任务完成","Missions"),V("Tasks"));
-  Row(100,456,4,L("战局与全服事件","Raid + global events"),V("EventXp"),Teal);
-  if(V("TeamXp")>0)Row(100,456,5,V("Event")==10?L("清剿阶段","Milestones"):L("坚守阵地","Hold out"),V("TeamXp"),Teal);
+  Row(100,456,4,L("事件、卡牌与勋章","Events, cards & ribbons"),V("EventXp")+V("FieldXp"),Teal);
+  if(V("TeamXp")>0)Row(100,456,5,L("小队与羁绊","Team & bonds"),V("TeamXp"),Teal);
   Card(576,372,L("段位分","Rank points")+"   /   RP",change,accent);
   Row(576,372,0,L("击杀得分","Combat"),V("Combat"));
   Row(576,372,1,L("战果","Outcome"),V("Outcome"));
@@ -88,8 +88,8 @@ internal static class Report {
   Row(968,372,0,L("战局薪酬","Raid pay"),V("Salary"));
   Row(968,372,1,L("风险津贴","Risk pay"),V("RiskTc"));
   Row(968,372,2,L("地图悬赏","Map bounty"),V("Bounty"));
-  Row(968,372,3,L("战局与全服事件","Raid + global events"),V("EventCoins"));
-  Row(968,372,4,L("首次晋升","Promotion"),tc-V("EventCoins")-V("Extra")-V("Salary")-V("RiskTc")-V("Bounty")-V("LuckyTc"));
+  Row(968,372,3,L("事件、卡牌与勋章","Events, cards & ribbons"),V("EventCoins")+V("FieldTc"));
+  Row(968,372,4,L("首次晋升","Promotion"),tc-V("FieldTc")-V("EventCoins")-V("Extra")-V("Salary")-V("RiskTc")-V("Bounty")-V("LuckyTc"));
   Row(968,372,5,L("满级奖励","Max level"),V("Extra"));
   int status=V("TeamStatus");
   if(status>0){
@@ -109,6 +109,16 @@ internal static class Report {
   UI.Label(560,655,388,42,shownXp>=100000?"MAX":progress+" / 1000 XP",16,Muted,2);
   UI.Fill(100,708,848,6,Line);UI.Fill(100,708,848*progress/1000,6,Teal);
   if(seconds<2.2f)UI.Label(100,731,848,32,L("空格键跳过动画","Space to skip animation"),15,Muted);
+  if(seconds>=2.2f&&(V("Card")>0||V("MedalMask")!=0||V("NewSecrets")!=0)){
+   var line=new System.Collections.Generic.List<string>();
+   if(V("Card")>0)line.Add(Dashboard.CardNames[V("Card")]);
+   var labels=Dashboard.RibbonNames;
+   for(int i=0;i<8;i++)if((V("MedalMask")&(1<<i))!=0)line.Add(labels[i]);
+   UI.Label(100,724,1240,30,string.Join("   /   ",line)+"    +"+V("FieldXp")+" XP    +"+V("FieldTc")+" TC",15,Gold,0,true);
+   string secrets="";
+   for(int i=0;i<5;i++)if((V("NewSecrets")&(1<<i))!=0)secrets+="  "+Dashboard.Secret34(i);
+   if(secrets!="")UI.Label(100,755,1240,32,L("解锁隐藏称号","Secret title unlocked")+secrets,17,Teal,0,true);
+  }
   UI.Fill(1010,668,330,58,UI.Hover(1010,668,330,58)?Paper:Teal);
   UI.Label(1010,668,330,58,L("继续","Continue")+"     [ ESC ]",20,0x0c191e,1);
   return UI.Hit(1010,668,330,58);

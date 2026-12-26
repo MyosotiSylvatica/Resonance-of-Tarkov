@@ -15,6 +15,48 @@ class Test{
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(){
+  var fox34=new State{Global=[3,5,19]};
+  var offer34=fox34.Offer("host");
+  Check(offer34[0]==3&&offer34[1] is >=6 and <=8&&offer34[2] is >=9 and <=11&&!fox34.PickCard("host",99),"fox34 buckets and invalid pick");
+  Check(fox34.PickCard("host",3)&&fox34.PickCard("host",0)&&fox34.Offer("host").SequenceEqual(offer34)&&fox34.PickCard("host",3)&&fox34.BindCard("abc")&&!fox34.BindCard("abc"),"fox34 stable offers and repeat start");
+  fox34=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(fox34));
+  Check(fox34.RaidGlobals().Length==4&&fox34.Global.Length==3&&fox34.RaidGlobals().Count(x=>x==20)==1,"fox34 raid only tactical");
+  var action34=new Raid("abc",1000,20,1,"SURVIVED","factory4_day",0,100,1900,3,0,true,301,3,301);
+  fox34.Apply(action34);
+  Check(fox34.Report.Card==3&&fox34.ActiveCard==0&&fox34.Report.FieldTc==6&&fox34.Report.FieldXp==300&&fox34.Secrets==3&&fox34.Medals.Sum()==7&&fox34.Apply(action34)==0&&fox34.Medals.Sum()==7,"fox34 capped medals secrets replay");
+  Check(fox34.CanWear34(21)&&!fox34.CanWear34(23)&&fox34.Advance(1,[]).Secrets==3,"fox34 unlock persistence");
+  foreach(int c34 in new[]{6,7,8,9,10,11}){
+   var f34=new State{NextCard=c34};f34.BindCard("abc");f34.Apply(action34 with{LiveStats=false});
+   Check(f34.Report.FieldTc==(c34 switch{6=>8,7=>10,9=>20,10=>25,_=>0})&&f34.Report.FieldXp==(c34==8?50:c34==11?1000:0),"card settlement "+c34);
+  }
+  var pair34=new State();
+  var mine34=new SquadResult("group",3,0,"SURVIVED",10,0,0,600,false,0,1){BasePassXp=500,PayDay=0};
+  var other34=mine34 with{Partners=new()};
+  pair34.Bonds["A"]=new(){Runs=24};pair34.Bonds["B"]=new(){Runs=49};
+  Check(pair34.Pair34(mine34,other34,"A","Alpha")&&!pair34.Pair34(mine34,other34,"A","Alpha"),"pair registered once");
+  var paid34=Coop.Evaluate(pair34,mine34,[mine34,other34],2);
+  pair34.TeamLog.Add(mine34);
+  pair34=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(pair34));
+  mine34=pair34.TeamLog.Single();
+  Check(!pair34.Pair34(mine34,other34,"A","Alpha")&&pair34.Pair34(mine34,other34,"B","Beta"),"reconnect prior teammate");
+  var late34=Coop.Evaluate(pair34,mine34,[mine34,other34,other34],3);
+  Check(paid34.Xp==25&&paid34.Tc==8&&late34.Tc==0&&late34.Xp==0&&pair34.CanWear34(26),"fox34 late return rewards do not stack");
+  var summit=new State{Xp=99999,PerkMode=2};
+  Check(!summit.ClaimSummit(1,0,out _,out _)&&summit.Summit==0,"summit locked");
+  summit.Xp=600000;
+  Check(summit.SaveLoadout(1,[])&&!summit.SaveLoadout(5,[])&&!summit.SaveLoadout(0,[-1])&&!summit.SaveLoadout(0,[0,0]),"loadout validation");
+  Check(!summit.ClaimSummit(6,0,out _,out _)&&summit.ClaimSummit(5,0,out var coins33,out var box33)&&coins33==25&&Market.Boxes.Take(3).Contains(box33),"summit stop at crate");
+  summit=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(summit));
+  Check(!summit.ClaimSummit(5,0,out _,out _)&&summit.ClaimSummit(10,0,out _,out box33)&&box33==188,"summit reload and rare");
+  summit.SummitClaimed=24;summit.Title=20;
+  Check(!summit.ClaimSummit(25,-1,out _,out _)&&summit.ClaimSummit(25,2,out coins33,out box33)&&coins33==5&&box33==Market.Boxes[5],"summit choice");
+  var blank33=new State();
+  Check(blank33.SlotCount==3&&!blank33.SaveLoadout(3,[])&&!blank33.SaveLoadout(-1,[]),"preset slots locked");
+  blank33.Xp=50000;
+  Check(blank33.SlotCount==4&&blank33.SaveLoadout(3,[0])&&!blank33.SaveLoadout(4,[])&&blank33.Perks.Length==0,"preset draft isolated");
+  var next33=summit.Advance(1,[]);
+  Check(next33.SlotCount==5&&next33.SaveLoadout(4,[]),"preset unlock survives rollover");
+  Check(next33.SummitClaimed==0&&next33.Summit==0&&next33.Title==-1&&next33.Loadouts[1]!=null&&next33.History.Last().Xp==600000,"summit season reset and archive");
   Check(RoleEffects.Movement(1,false,false,false,false)==.92f&&RoleEffects.Movement(1,true,false,false,false)==.92f,"Breacher penalty");
   Check(RoleEffects.Movement(2,false,true,true,true)==1.08f&&RoleEffects.Movement(2,true,true,true,false)==1f,"Assault runner cap");
   Check(RoleEffects.Movement(2,true,true,false,false)==1.08f&&RoleEffects.Movement(3,true,false,false,false)==1f,"S1 sprint and scout");

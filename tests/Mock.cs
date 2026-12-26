@@ -444,6 +444,20 @@ static class Mock{
  Console.WriteLine("Economy 019: stash, medals, team delta, risk, cap, death, daily map, weekly reset passed");
 
  {
+  var live33=new State{PerkMode=rules.Season,Xp=350000};
+  live33.Roll(earlyDay());
+  profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(live33);
+  p19.TarCoinBalance=0;
+  int mail33=messages;
+  var snap33=JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="loadout",Choice=4,Picks=[0]})).GetProperty("s");
+  if(snap33.GetProperty("Loadouts")[4][0].GetInt32()!=0||snap33.GetProperty("Risk").GetInt32()!=0||snap33.GetProperty("Perks").GetArrayLength()!=0||wallet.GetBalance(id)!=0)throw new Exception("draft leak");
+  var claim33=new Input{Action="summit",Level=5,Revision=1};
+  if(Call(claim33).Contains("error")||wallet.GetBalance(id)!=25||messages!=mail33+1)throw new Exception("summit wallet");
+  if(!Call(claim33).Contains("error"))throw new Exception("stale summit");
+  claim33.Revision=2;
+  if(!Call(claim33).Contains("error")||wallet.GetBalance(id)!=25||messages!=mail33+1)throw new Exception("summit replay");
+  if(Call(new(){Action="title",Choice=20,Revision=2}).Contains("error"))throw new Exception("summit title");
+  Console.WriteLine("Summit mail, wallet, replay, title and draft isolation passed");
   var state29=new State{PerkMode=rules.Season,Rp=13000,Peak=6,Xp=100000};
   int today29=earlyDay();state29.Roll(today29);
   profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(state29);
@@ -550,6 +564,7 @@ static class Mock{
  Supply32(189,w20,false);
  p19.TarCoinBalance=3000;
  Supply32(167,w20,false);Supply32(190,w20,false);Supply32(188,w20-1,false);
+ if(!Market.Shipment(186).Select(Market.TemplateFor).SequenceEqual(new[]{171,144,142,143,176}.Select(Market.TemplateFor).Append("5fca138c2a7b221b2852a5c6")))throw new Exception("infection kit");
  for(int sku=168;sku<=186;sku++)Supply32(sku,w20,true);
  for(int sku=187;sku<=189;sku++){
   for(int n=0;n<Market.Limit(sku);n++)Supply32(sku,w20,true);
@@ -630,6 +645,16 @@ static class Mock{
    if(kind==10&&(response.LocationLoot.NewSpawn||response.LocationLoot.Waves.Count!=0))throw new Exception("normal waves in operation");
    return kind;
   }
+  var offers34=Read28(id).Offer(id.ToString());
+  var choose34=new Input{Action="card",Choice=offers34[1],Revision=Read28(id).Revision};
+  if(engine.Handle(id,choose34).GetAwaiter().GetResult().Contains("error"))throw new Exception("card draft");
+  Run28(id,"skip34","bigmap","Savage");Run28(id,"tutorial34","sandbox_start");
+  if(Read28(id).NextCard!=offers34[1]||Read28(peer).NextCard!=0)throw new Exception("scav or peer card");
+  Run28(id,"live34");Run28(id,"live34");
+  if(Read28(id).NextCard!=0||Read28(id).ActiveCard!=offers34[1]||Read28(peer).ActiveCard!=0)throw new Exception("active card");
+  Run28(id,"replacement34");
+  if(Read28(id).ActiveCard!=0)throw new Exception("aborted card carried over");
+  Console.WriteLine("fox34 start, Scav, tutorial, cancellation and Fika isolation passed");
   if(!Order28(id,0)||!Order28(id,0,0,0)||Run28(id,"cancel")!=0)throw new Exception("cancel op");
   if(!Order28(id,0)||Run28(id,"lab","laboratory")!=0||Run28(id,"fac","factory4_day")!=0||Run28(id,"scav","bigmap","Savage")!=0||Run28(id,"free")!=10||wallet.GetBalance(id)!=100||Run28(id,"random")!=0)throw new Exception("free op");
   if(Order28(id,0)||!Order28(id,15,1)||!Order28(peer,0,1)||Run28(id,"unsynced")!=0||wallet.GetBalance(id)!=100)throw new Exception("op quote");

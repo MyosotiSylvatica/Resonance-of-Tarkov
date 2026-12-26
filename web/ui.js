@@ -30,7 +30,7 @@ async function request(Action='view',args={}){
    perks=x.modifiers.map(r=>location.pathname==='/en'?r.en:r.zh)
    season.conf=x.modifiers.map(r=>r.conf)
   }
-  picks=s.Perks.slice()
+  if(Action!=='loadout')picks=s.Perks.slice()
   if(!window.loaded){start=1+6*Math.floor(Math.max(0,s.Level-1)/6);window.loaded=true}
   render()
   $('msg').textContent=x.msg||'同步完成'
@@ -88,6 +88,21 @@ function perkRow(t,i){
  const a=entry(i),pic=a?.icon?'<img style="width:40px;height:40px" alt="i" src="data:image/png;base64,'+a.icon+'">':'ⓘ'
  return '<div style="display:flex"><button style="width:60px;text-align:center" onclick="perkInfo('+i+')">'+pic+'</button>'+controls((picks.includes(i)?'◆ ':'◇ ')+safe(a?.name||t)+' · '+(costs[i]>0?'+':'')+costs[i]+'<br><small>'+safe(data?.modifiers?a.detail:t)+'</small>','toggle('+i+')',data?.modifiers?.[i]?.status===0||picks.some(j=>season.conf[i].includes(j)||season.conf[j].includes(i)))+'</div>'
 }
+function load33(i){picks=s.Loadouts[i].slice();render()}
+function extra33(){
+ if(tab===1&&s.Loadouts)return '<div class="panel">'+s.Loadouts.map((ids,i)=>{
+  if(i>=s.SlotCount)return '<div class="row">0'+(i+1)+' · LV '+(i===3?50:100)+'</div>'
+  const valid=ids&&ids.every(k=>k>=0&&k<costs.length&&data.modifiers?.[k]?.status!==0)
+  return '<div class="row">预设 0'+(i+1)+' · '+(ids?ids.length:'—')+controls('载入草稿','load33('+i+')',!valid)+controls('保存草稿',(ids?"if(confirm('覆盖预设？'))":"")+"request('loadout',{Choice:"+i+",Picks:picks})")+'</div>'
+ }).join('')+'</div>'
+ if(tab!==0||s.Level<100||s.Summit==null)return ''
+ const n=s.Summit,c=s.SummitClaimed,t=Math.min(n,c+5-c%5)
+ const get=(name,i)=>controls(name+' +'+5*(t-c)+' TC',"request('summit',{Level:"+t+",Choice:"+i+"})")
+ let h='<div class="panel"><b>巅峰 '+n+' · 已领至 '+c+'</b><p>每级 5 TC，每 5 级随机箱，10 级稀有箱，25 级自选箱，取最高档。</p>'
+ if(t>c)h+=t%25?get('领取',0):market.boxes.slice(3,6).map(get).join('')
+ if(n>=50)h+=controls(s.Title===20?'卸下':'称号 · 登峰者',"request('title',{Choice:"+(s.Title===20?-1:20)+"})")
+ return h+(n>=100?' ◆ 赛季纪念徽章':'')+'</div>'
+}
 function setup(){
  const p=picks.reduce((v,i)=>v+costs[i],0)
  let cost=s.Receipts.includes('picked')?s.ResetCost:0
@@ -118,12 +133,12 @@ function render(){
  $('tabs').innerHTML=labels.map((t,i)=>controls(t,'tab='+i+';render()').replace('<button ','<button class="'+(i===tab?'on':'')+'" ')).join('')
  $('hero').textContent='S01　/　剩余 '+Math.max(0,60-data.day)+' 天　/　'+rank(s.Rp)+'　'+s.Rp+' RP'
  $('lvl').textContent='LV.'+s.Level
- let need=s.Level===100?2000:1000,has=s.Xp%need
- $('xp').textContent=(need===2000?'巅峰 ':'')+has+' / '+need+' XP'
+ let need=s.Level===100?(s.Summit==null?2000:5000):1000,has=s.Xp%need
+ $('xp').textContent=(need===5000?'巅峰 '+s.Summit+' · ':need===2000?'巅峰 ':'')+has+' / '+need+' XP'
  $('bar').style.setProperty('--p:',has/need*100+'%')
  $('bar').style.setProperty('--p',has/need*100+'%')
  $('last').textContent=s.Last+'　'+(s.Summary||'')
- $('view').innerHTML=[track,setup,rating,tasks,shop,board][tab]()
+ $('view').innerHTML=extra33()+[track,setup,rating,tasks,shop,board][tab]()
 }
 loadBook()
 request()

@@ -111,7 +111,7 @@ internal static class UI{
   }
   var saved=GUI.color;GUI.color=Tint(color);GUI.DrawTexture(new Rect(x,y,size,size),glyphs[id]);GUI.color=saved;
  }
- static readonly Texture2D[] bands=new Texture2D[20];
+ static readonly Texture2D[] bands=new Texture2D[27];
  public static void Band(int i,int x,int y,int w,int a,int b){
   if(Event.current.type!=EventType.Repaint)return;
   if(!bands[i]){

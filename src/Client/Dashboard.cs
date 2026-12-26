@@ -16,11 +16,89 @@ internal sealed class Dashboard {
  bool Got(string key)=>s.GetProperty("Receipts").EnumerateArray().Any(x=>x.GetString()==key);
  bool gear,details;int qty=1,lootPage;
  bool calendarOpen;
- public void Reset(){calendarOpen=false;qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
+ public void Reset(){foxPage=-1;summitOpen=false;summitChoice=save33=-1;calendarOpen=false;qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
  void Locate(){int n=Math.Max(0,level-1);page=n/5;slot=n%5;lane=0;Reset();}
  string Amount(int n,int t){
   var v=Route.At(n,t);
   return v.Kind==4?"自选 + "+v.TC+" TC":v.Label+(t==0&&v.TC>0?" + "+v.TC+" TC":"");
+ }
+  int foxPage=-1,bondPage;
+ float dealAt;
+ static string[] Words34(string zh,string en,string ru)=>Tx(zh,en,ru).Split('|');
+ internal static string[] CardNames=>Words34("无|轻装上阵|钢铁之躯|稳如磐石|快速反应|热身|归途|猎手|黄金时代|斩首悬赏|十面埋伏|坚守阵地","None|Light step|Ironclad|Steady aim|Quick draw|Warm-up|Homeward|Hunter|Golden hour|Bounty|Ambush|Hold out","Нет|Лёгкий шаг|Броня|Упор|Реакция|Разминка|Домой|Охота|Золотой час|Награда|Засада|Оборона");
+ internal static string[] RibbonNames=>Words34("百步穿杨|一击毙命|清场专家|尸潮收割者|斩首行动|猎兵|无声撤离|坚守者","Marksman|Triple tap|Sweeper|Reaper|Kingslayer|Hunter|Silent exit|Endurance","Стрелок|Три в ряд|Зачистка|Жнец|Лидер|Егерь|Тихий выход|Стойкость");
+ internal static string Secret34(int i)=>Language.Russian?("Снайпер|Биоугроза|Заводской|Не считается|Беглец|Братство").Split('|')[i]:(Language.English?en:cn)[21+i];
+ void Fox34(JsonElement cards){
+  string[] tabs34=Words34("战局卡牌|勋章墙|隐藏称号|小队羁绊","Raid cards|Ribbons|Secret titles|Squad bonds","Карты|Нашивки|Секреты|Связи");
+  for(int i=0;i<4;i++)if(UI.Small(44+i*176,164,170,tabs34[i],foxPage==i)){foxPage=i;bondPage=0;dealAt=UnityEngine.Time.unscaledTime;}
+  if(UI.Small(1246,164,148,Tx("关闭","Close","Закрыть"))){foxPage=-1;return;}
+  void Label34(int x,int y,int w,string label,int color,int size=17)=>UI.Label(x,y,w,38,label,size,color,0,true);
+  if(foxPage==0){
+   int selected=s.GetProperty("NextCard").GetInt32();
+   Label34(768,164,464,Tx("下一局 PMC · 免费三选一，可跳过","Next PMC raid · pick one free or skip","Следующий рейд ЧВК · выбор по желанию"),Dim,15);
+   string[] type=Words34("战术|收益|挑战","Tactics|Bonus|Challenge","Тактика|Бонус|Испытание");
+   string[] desc=Words34("—|移速 +5%，冲刺加成上限 15%|受到的直接伤害 −10%|后座强度 −10%|枪械人机功效 +15|基础通行证经验 +20%|成功撤离 +8 TC|击杀 5 名 AI（含感染者）+10 TC|基础通行证经验 +50%|击杀首领并成功撤离 +20 TC|击杀 10 名 AI（含感染者）并成功撤离 +25 TC|战局满 15 分钟并成功撤离 +1,000 通行证 XP","—|Movement +5%, sprint bonus capped at 15%|Direct damage taken −10%|Recoil −10%|Ergonomics +15|Base pass XP +20%|Survive for 8 TC|5 AI kills including infected for 10 TC|Base pass XP +50%|Kill a boss and survive for 20 TC|10 AI kills including infected and survive for 25 TC|Survive 15 min and extract for 1,000 pass XP","—|Скорость +5%, спринт до +15%|Прямой урон −10%|Отдача −10%|Эргономика +15|Базовый опыт пропуска +20%|Выжить за 8 TC|5 ИИ, включая заражённых, за 10 TC|Базовый опыт пропуска +50%|Убить босса и выжить за 20 TC|Убить 10 ИИ и выжить за 25 TC|Выжить 15 мин и выйти за 1 000 опыта пропуска");
+   var names=CardNames;
+   for(int i=0;i<3;i++){
+    int id=cards[i].GetInt32(),x=44+i*456,y=222+(int)(18*Math.Clamp(1-(UnityEngine.Time.unscaledTime-dealAt-i*.06f)*5,0,1)),c=i==0?Sea:i==1?Gold:0xe69474;
+    bool on=id==selected;
+    Board(x,y,436,454);
+    UI.FoxPortrait(i,x+1,y+1,434,215);
+    UI.Fill(x,y,436,on?5:2,c);
+    UI.Fill(x+1,y+175,434,41,Ink,.85f);
+    Label34(x+22,y+176,380,"0"+(i+1)+"    /    "+type[i],c,15);
+    Label34(x+22,y+230,388,names[id],Text,25);
+    UI.Label(x+22,y+272,390,81,desc[id],17,Dim,0,false,true);
+    if(on)UI.Fill(x,y+216,4,238,c);
+    ActionButton(x+22,y+379,392,on?Tx("已选定 · 取消","Selected · cancel","Выбрано · отменить"):Tx("选择此牌","Select","Выбрать"),true,()=>send("card",on?0:id,0,0),on?c:0x88a6a8);
+   }
+   Label34(48,694,1336,Tx("出发前可改选 · 进入有效 PMC 战局后消耗 · 仅成功撤离或阵亡结算 · 刷新不会换牌","Change before deployment. Consumed on PMC entry. Rewards on survival or death only. Refresh keeps the offer.","Можно сменить до рейда ЧВК. Награды при выходе или гибели. Обновление не меняет карты."),Dim,15);
+   return;
+  }
+  Board(44,218,1352,504);
+  if(foxPage==1){
+   var labels=RibbonNames;
+   var criteria=Words34("150 米击杀|连续 3 次爆头|击杀 20 名非感染 AI|击杀 50 名感染者|击杀首领|击杀 3 名 AI PMC|零击杀生还 ≥5 分钟|生还 ≥30 分钟","150 m kill|3 headshots in a row|20 non-infected AI|50 infected|Kill a boss|3 AI PMCs|Survive 5 min, no kills|Survive 30 min","Убийство с 150 м|3 в голову подряд|20 ИИ без заражённых|50 заражённых|Убить босса|3 ЧВК ИИ|5 мин без убийств, выход|Выжить 30 мин");
+   for(int i=0;i<8;i++){
+    int x=68+i%2*654,y=242+i/2*99,n=s.GetProperty("Medals")[i].GetInt32();
+    UI.Fill(x,y,630,88,0x19292e);UI.Fill(x,y,4,88,n>0?Gold:Edge);
+    UI.Image(TitleArt(new[]{2,7,1,3,2,7,0,4}[i]),x+19,y+14,60,60);
+    Label34(x+101,y+5,382,labels[i],n>0?Gold:Text,20);
+    Label34(x+101,y+42,390,criteria[i],Dim,15);
+    Label34(x+512,y+25,107,"× "+n,Sea);
+   }
+   Label34(70,659,1260,Tx("撤离或阵亡时每枚 +100 XP、+2 TC · 单局最多奖励 3 枚，全部计入收藏","Survive or die · +100 XP and +2 TC each · first 3 paid per raid, all recorded","Выход или гибель · +100 XP и +2 TC за каждую из первых трёх, учитываются все"),Dim);
+  }
+  if(foxPage==2){
+   var hints=Words34("再远一点，瞄准头部|尸潮里试着数到三位数|工厂是第二个家|这一局结束得有点早|连续几局试试不开杀戒|与同一名战友达到默契 5 级","Aim for the head from afar|Triple digits in the horde|Factory feels like home|A very short raid|Try a peaceful streak|Reach bond level 5","Дальний выстрел в голову|Три цифры в орде|Завод как дом|Короткий рейд|Мирная серия|Связь 5 уровня");
+   int mask=s.GetProperty("Secrets").GetInt32(),worn=s.GetProperty("Title").GetInt32();
+   for(int i=0;i<6;i++){
+    bool unlocked=i<5?(mask&(1<<i))!=0:s.GetProperty("Bonds").EnumerateObject().Any(p=>p.Value.GetProperty("Level").GetInt32()==5);
+    int y=240+76*i;
+    UI.Fill(72,y,1296,66,0x19292e);
+    if(unlocked)Tag(21+i,98,y+18,210);else Label34(100,y+14,210,"?   ?   ?",Dim);
+    Label34(355,y+14,720,hints[i],Text);
+    if(unlocked&&!busy&&UI.Small(1140,y+15,198,worn==21+i?Tx("卸下","Remove","Снять"):Tx("佩戴","Equip","Надеть")))send("title",worn==21+i?-1:21+i,0,0);
+   }
+  }
+  if(foxPage==3){
+   var entries=s.GetProperty("Bonds").EnumerateObject().Select(p=>p.Value).OrderBy(p=>p.GetProperty("Name").GetString()).ToArray();
+   int pages=Math.Max(1,(entries.Length+5)/6);bondPage=Math.Clamp(bondPage,0,pages-1);
+   var labels=Words34("战友|默契|共同战局|共同撤离|合计击杀","Partner|Bond|Raids|Both survived|Combined kills","Напарник|Связь|Рейды|Вышли вместе|Убийства");
+   for(int i=0;i<5;i++)Label34(82+i*260,240,235,labels[i],Sea);
+   if(entries.Length==0)Label34(82,343,1200,Tx("与 Fika 队友完成战局后记录，提前撤离或阵亡也计入。","Complete a Fika raid with a teammate. Early extraction and death count.","Завершите рейд Fika с напарником. Ранний выход и гибель учитываются."),Dim);
+   int row=0;
+   foreach(var p in entries.Skip(bondPage*6).Take(6)){
+    int y=291+row++*56,x=82;
+    UI.Fill(70,y,1296,50,0x19292e);
+    foreach(var key in new[]{"Name","Level","Runs","Wins","Kills"}){Label34(x,y+6,233,p.GetProperty(key).ToString(),Text);x+=260;}
+   }
+   Label34(82,621,1275,Tx("Lv.2 共同撤离 +3 TC   /   Lv.3 基础经验 +5%   /   Lv.4 双人合计击杀 20 并共同撤离 +5 TC   /   Lv.5 血盟 · 每档每局限一次","Lv.2 extract together +3 TC   /   Lv.3 base XP +5%   /   Lv.4 pair 20 kills & survive +5 TC   /   Lv.5 Blood Pact · once per tier","Ур.2 вместе +3 TC   /   Ур.3 +5% опыта   /   Ур.4 20 убийств вдвоём и выход +5 TC   /   Ур.5 Братство · один раз"),Gold,14);
+   Label34(82,658,830,Tx("默契等级 · 共同出战","Bond levels · raids together","Уровни · общие рейды")+"   1 / 3 / 10 / 25 / 50",Dim);
+   if(UI.Small(1040,656,74,"<"))bondPage=Math.Max(0,bondPage-1);
+   Label34(1151,655,103,(bondPage+1)+" / "+pages,Text);
+   if(UI.Small(1265,656,74,">"))bondPage=Math.Min(pages-1,bondPage+1);
+  }
  }
  void Operations(){
   bool enabled=data.TryGetProperty("operation",out var op)&&op.GetBoolean();
@@ -90,18 +168,25 @@ internal sealed class Dashboard {
   s=json.GetProperty("s");level=s.GetProperty("Level").GetInt32();balance=json.GetProperty("balance").GetInt32();elite=s.GetProperty("Elite").GetBoolean();
   if(!located){Locate();located=true;}
 
-  int xp=s.GetProperty("Xp").GetInt32(),cap=level==100?2000:1000;
+  bool has33=s.TryGetProperty("Summit",out var summit);
+  int xp=s.GetProperty("Xp").GetInt32(),cap=level==100?(has33?5000:2000):1000;
   UI.RankIcon(Math.Clamp(s.GetProperty("Rp").GetInt32()/500,0,6),44,99,45);
   Identity(s,100,106,189,data.TryGetProperty("operatorName",out var player)?player.GetString():null,true);
   UI.Fill(292,109,1,24,Edge);UI.Label(310,104,32,35,"LV",13,Dim);
   Number(338,112,level,4,Sea);UI.Fill(395,119,168,4,Edge);UI.Fill(395,119,168*(xp%cap)/cap,4,Sea);
-  UI.Label(580,103,220,36,(xp%cap)+" / "+cap+" XP",14,Dim);
+  if(has33&&level==100){
+   if(UI.Small(570,102,178,Tx("巅峰 ","Summit ","Вершина ")+summit.GetInt32()+"  ›",summitOpen)){Inspect.Close();foxPage=-1;summitOpen=!summitOpen;calendarOpen=false;summitChoice=-1;}
+  }else UI.Label(580,103,174,36,(xp%cap)+" / "+cap+" XP",14,Dim);
   int step=balance>999999?3:4,bx=1354-balance.ToString().Length*4*step;
   int sep=Math.Min(1218,bx-64);
-  UI.Label(sep-255,103,232,36,L("赛季剩余  ","Remaining  ")+Math.Max(0,60-data.GetProperty("day").GetInt32())+L(" 天"," days"),15,Dim,2);
+  UI.Label(sep-155,103,142,36,L("赛季剩余  ","Remaining  ")+Math.Max(0,60-data.GetProperty("day").GetInt32())+L(" 天"," days"),14,Dim,2,true);
   UI.Fill(sep,108,1,27,Edge);
   Inspect.Icon(22,3,bx-43,104,35,35);Number(bx,121-5*step/2,balance,step,Gold);
   UI.Label(1358,103,40,36,"TC",16,Gold);
+  if(data.TryGetProperty("cards",out var offer34)){
+   string deck=Tx("战局卡牌","Raid cards","Карты")+(s.GetProperty("NextCard").GetInt32()>0?"  ✓":"");
+   if(UI.Small(946,102,116,deck,foxPage>=0)){Inspect.Close();foxPage=foxPage<0?0:-1;calendarOpen=summitOpen=false;dealAt=UnityEngine.Time.unscaledTime;}
+  }
   if(data.TryGetProperty("seasonEvents",out var effects)&&effects.GetArrayLength()>0){
    string label=Language.Russian?"События":L("全服事件","Global events");
    bool over31=UI.Hover(760,102,180,36);
@@ -112,7 +197,7 @@ internal sealed class Dashboard {
    UI.Label(796,102,112,35,label,14,calendarOpen?Sea:Text,1);
    for(int d=0;d<6;d++)UI.Fill(921-d,117+(calendarOpen?-1:1)*(5-d),2*d+1,1,tint31);
    if(UI.Hit(760,102,180,36))calendarOpen=!calendarOpen;
-   if(calendarOpen){
+   if(calendarOpen){foxPage=-1;summitOpen=false;
     void Caption(int x,int y,int w,string str,int size,int col)=>UI.Label(x,y,w,38,str,size,col);
     Board(44,160,1352,565);
     Caption(82,184,1220,CycleUI.Code+"   /   "+CycleUI.Title+"      ·      "+label,25,Text);
@@ -133,12 +218,16 @@ internal sealed class Dashboard {
     Caption(82,533,1100,Language.Russian?"Архив сезонов":L("往季档案","Season history"),17,Sea);
     int y=575;
     foreach(var rec in s.GetProperty("History").EnumerateArray().Reverse().Take(3)){
-     Caption(82,y,1220,CycleUI.Name(rec.GetProperty("Index").GetInt32())+"     /     "+rec.GetProperty("Xp")+" XP      "+rec.GetProperty("Rp")+" RP      "+rec.GetProperty("Wins")+" / "+rec.GetProperty("Raids")+L(" 撤离"," extracts"),16,Dim);
+     int peak33=Math.Max(0,rec.GetProperty("Xp").GetInt32()-100000)/5000;
+     if(peak33>=100)SummitBadge(1310,y);
+     Caption(82,y,1210,CycleUI.Name(rec.GetProperty("Index").GetInt32())+"     /     "+rec.GetProperty("Xp")+" XP   "+Tx("巅峰 ","Summit ","Вершина ")+peak33+"    "+rec.GetProperty("Rp")+" RP      "+rec.GetProperty("Wins")+" / "+rec.GetProperty("Raids")+L(" 撤离"," extracts"),16,Dim);
      y+=40;
     }
     return;
    }
   }
+  if(summitOpen&&has33&&level==100){SummitPanel(summit.GetInt32(),xp);return;}
+  if(foxPage>=0&&offer34.ValueKind==JsonValueKind.Array){Fox34(offer34);return;}
   if(tab==8){Operations();return;}
   if(tab==7){
    if(data.TryGetProperty("economy",out var eco))Desk(eco);
@@ -163,19 +252,19 @@ internal sealed class Dashboard {
   Pass();
  }
 
- static readonly string[] cn=["归来者","清道夫","猎头者","感染终结者","不死之人","协同先锋","远行者","先遣队员","破围者","战役骨干","封锁线传奇","涅槃者","轮回老兵","不朽传奇","疫区幸存者","清道夫·零号","末日行者","最后的生还者","星火先驱","永夜之冠"];
- static readonly string[] en=["Returnee","Scavenger","Head Hunter","Containment","Unbroken","Vanguard","Pathfinder","Point Man","Breaker","Veteran","Blockade Ace","Reborn","Old Guard","Immortal","Survivor","Cleaner Zero","Doomwalker","Last Alive","Starforged","Night Crown"];
- static readonly int[] hue=[0x87e6c4,0xf2c477,0xff9481,0xbbea70,0xc8a4ff,0x80caff,0x7be2f1,0xffabda,0x90f7d8,0xffcf77,0xff98ab,0xff9340,0x97b5ff,0xffdf62,0x81e59a,0xc8a1ff,0xffb65d,0xff7373,0xffdb84,0xcbbcff];
- static readonly int[] endHue=[0x32878b,0xac6825,0xd83235,0x45aa56,0x8852ec,0x416eee,0x398ba6,0xb03884,0x176d67,0xb26315,0x9e2239,0xca3224,0x5644ba,0xc18a1a,0x287846,0x7440c3,0xc45314,0xa41632,0xb95c20,0x7150db];
- static int TitleArt(int i)=>i switch{14=>22,15=>25,16=>32,17=>26,18=>32,19=>35,_=>22+i};
+ static readonly string[] cn=["归来者","清道夫","猎头者","感染终结者","不死之人","协同先锋","远行者","先遣队员","破围者","战役骨干","封锁线传奇","涅槃者","轮回老兵","不朽传奇","疫区幸存者","清道夫·零号","末日行者","最后的生还者","星火先驱","永夜之冠","登峰者","我没有开挂","生化危机","工厂原住民","这把不算","跑路大神","血盟"];
+ static readonly string[] en=["Returnee","Scavenger","Head Hunter","Containment","Unbroken","Vanguard","Pathfinder","Point Man","Breaker","Veteran","Blockade Ace","Reborn","Old Guard","Immortal","Survivor","Cleaner Zero","Doomwalker","Last Alive","Starforged","Night Crown","Ascendant","Deadeye","Biohazard","Factory Local","Do-over","Pacifist","Blood Pact"];
+ static readonly int[] hue=[0x87e6c4,0xf2c477,0xff9481,0xbbea70,0xc8a4ff,0x80caff,0x7be2f1,0xffabda,0x90f7d8,0xffcf77,0xff98ab,0xff9340,0x97b5ff,0xffdf62,0x81e59a,0xc8a1ff,0xffb65d,0xff7373,0xffdb84,0xcbbcff,0xffcb72,0x9ee8ff,0xa7ee72,0xe5b18f,0xf2a0ae,0x97efcd,0xffc86a];
+ static readonly int[] endHue=[0x32878b,0xac6825,0xd83235,0x45aa56,0x8852ec,0x416eee,0x398ba6,0xb03884,0x176d67,0xb26315,0x9e2239,0xca3224,0x5644ba,0xc18a1a,0x287846,0x7440c3,0xc45314,0xa41632,0xb95c20,0x7150db,0xb95829,0x368ebb,0x648927,0x994020,0x9e2647,0x248571,0xc24a32];
+ static int TitleArt(int i)=>i switch{14=>22,15=>25,16=>32,17=>26,18=>32,19=>35,20=>32,21=>24,22=>25,23=>28,24=>26,25=>22,26=>35,_=>22+i};
  static int TabOf(int i)=>i<11?0:i<14?1:2;
  static void Tag(int i,int x,int y,int w){
   UI.Band(i,x,y,w,hue[i],endHue[i]);
   if(i>=18)UI.Fill(x+1,y+29,(int)((w-1)*(.65f+.34f*UnityEngine.Mathf.Sin(UnityEngine.Time.unscaledTime*2))),1,hue[i]);UI.Fill(x,y,2,30,hue[i]);
-  string title=Language.Local((Language.English?en:cn)[i]);int size=Math.Clamp((int)((w-12)/(title.Length*(Language.English ? .64 : 1.08))),11,15);UI.Label(x+4,y,w-8,30,title,size,hue[i],1);
+  string title=i>=21?Secret34(i-21):Language.Local((Language.English?en:cn)[i]);int size=Math.Clamp((int)((w-12)/(title.Length*(Language.English ? .64 : 1.08))),11,15);UI.Label(x+4,y,w-8,30,title,size,hue[i],1);
  }
  static void Identity(JsonElement row,int x,int y,int w,string name,bool compact=false){
-  if(row.TryGetProperty("Title",out var t)&&t.TryGetInt32(out var i)&&i>=0&&i<20){
+  if(row.TryGetProperty("Title",out var t)&&t.TryGetInt32(out var i)&&i>=0&&i<cn.Length){
    int tw=compact?106:116;Tag(i,x,y,tw);x+=tw+8;w-=tw+8;
   }
   if(string.IsNullOrWhiteSpace(name))return;
@@ -184,7 +273,7 @@ internal sealed class Dashboard {
   if(units*size>w-10)name=name.Substring(0,Math.Min(name.Length,Math.Max(1,(w-20)/12)))+"…";
   UI.Label(x,y,w,30,name,size,Text);
  }
- internal static string Honor(JsonElement state)=>state.ValueKind==JsonValueKind.Object&&state.TryGetProperty("Title",out var v)&&v.GetInt32() is >=0 and <20?Language.Local((Language.English?en:cn)[v.GetInt32()]):"";
+ internal static string Honor(JsonElement state)=>state.ValueKind==JsonValueKind.Object&&state.TryGetProperty("Title",out var v)&&v.GetInt32() is >=0 and <27?Language.Local((Language.English?en:cn)[v.GetInt32()]):"";
  int viewed;
  void Board(int x,int y,int w,int h){
   UI.Image(38,x,y,w,h);
@@ -340,7 +429,7 @@ internal sealed class Dashboard {
   string name=data.TryGetProperty("operatorName",out var nick)?nick.GetString():null;
   T(65,207,207,string.IsNullOrWhiteSpace(name)?"PMC":name,name?.Length>11?16:24,Text);
   T(270,207,70,data.TryGetProperty("side",out var side)?side.GetString()?.ToUpperInvariant()??"":"",16,Dim,2);
-  if(title>=0&&title<20){UI.Image(TitleArt(title),65,242,40,40);Tag(title,114,247,138);}else T(65,244,278,L("未佩戴称号","No title equipped"),16,Dim);
+  if(title>=0&&title<cn.Length){UI.Image(TitleArt(title),65,242,40,40);Tag(title,114,247,138);}else T(65,244,278,L("未佩戴称号","No title equipped"),16,Dim);
   string[] rows=Language.English?["Raids","Survival","AI kills","Current streak","Maps survived","Time (min)","Objective clears"]:["战局次数","生还率","AI 击杀","连续撤离","撤离地图数","战局时长（分钟）","完成事件目标"];
   int[] nums=[raids,100*V("Wins")/Math.Max(1,raids),V("Kills"),V("Streak"),s.GetProperty("Maps").GetArrayLength(),V("SecondsPlayed")/60,V("Missions")];
   for(int i=0;i<7;i++){
@@ -421,6 +510,51 @@ internal sealed class Dashboard {
   UI.Fill(670,660,100,3,accent);
  }
  JsonElement countedPass;int available25,choices25;
+  bool summitOpen;
+ int summitChoice=-1,sub33,save33=-1,presetPage;
+ static void SummitBadge(int x,int y){
+  for(int i=0;i<17;i++){
+   UI.Fill(x+16-i,y+i,2*i+1,1,Gold);
+   UI.Fill(x+16-i,y+32-i,2*i+1,1,Gold);
+   if(i>=3){UI.Fill(x+19-i,y+i,2*i-5,1,Ink);UI.Fill(x+19-i,y+32-i,2*i-5,1,Ink);}
+  }
+  for(int i=0;i<10;i++){UI.Fill(x+15-i,y+10+i,3,2,Gold);UI.Fill(x+15+i,y+10+i,3,2,Gold);}
+  UI.Fill(x+13,y+21,7,2,Sea);
+ }
+ static string Tx(string zh,string en,string ru)=>Language.Russian?ru:L(zh,en);
+ void SummitPanel(int n,int xp){
+  int taken=s.GetProperty("SummitClaimed").GetInt32(),target=Math.Min(n,taken+5-taken%5);
+  bool pending=target>taken,choose=pending&&target%25==0;
+  Board(44,160,615,565);Board(678,160,716,565);
+  UI.Label(78,189,510,50,Tx("赛季巅峰","Season summit","Вершина сезона"),25,Text);
+  Number(82,262,n,9,Gold);
+  UI.Label(80,325,525,40,(xp%5000)+" / 5000 XP",18,Sea);
+  Meter(80,375,526,xp%5000,5000,Sea);
+  UI.Label(80,403,540,44,Tx("每级 5 TC · 箱子按最高档发放","5 TC per level · highest crate tier only","5 TC за уровень · один лучший ящик"),16,Text,0,true);
+  UI.Label(80,453,535,90,Tx("原有满级战局奖励独立计算\n每 2,000 XP 获 10 TC，今日已获 ","Raid bonus is separate\n10 TC per 2,000 XP. Today ","Отдельный бонус рейда\n10 TC за 2 000 XP. Сегодня ")+s.GetProperty("PrestigeToday")+" / 50 TC",16,Dim,0,false,true);
+  UI.Label(80,551,530,38,Tx("奖励请在赛季结束前领取","Claim rewards before season end","Заберите награды до конца сезона"),15,Gold);
+  if(UI.Small(80,641,245,Tx("返回通行证","Back to pass","К пропуску")))Reset();
+  if(UI.Small(1150,182,210,Tx("关闭","Close","Закрыть")))Reset();
+  UI.Label(710,178,426,45,Tx("里程碑","Milestones","Этапы"),22,Text);
+  string[] labels=[Tx("随机补给箱","Random supply crate","Случайный ящик"),Tx("Twitch 稀有箱","Rare Twitch crate","Редкий ящик Twitch"),Tx("高级箱三选一","Choose a premium crate","Один из трёх ящиков"),Tx("动态称号 · 登峰者","Title · Ascendant","Звание · Вершитель"),Tx("赛季纪念徽章","Season badge","Знак сезона")];
+  int[] gates=[5,10,25,50,100];
+  for(int i=0;i<5;i++){
+   int y=241+48*i;
+   UI.Fill(710,y,647,44,0x1b292e);
+   UI.Label(724,y,95,44,(i<3?"× ":"LV ")+gates[i],16,n>=gates[i]?Gold:Dim);
+   UI.Label(820,y,340,44,labels[i],16,Text,0,true);
+   if(i==3&&n>=50&&!busy&&UI.Small(1170,y+4,170,s.GetProperty("Title").GetInt32()==20?Tx("卸下","Remove","Снять"):Tx("佩戴","Equip","Надеть")))send("title",s.GetProperty("Title").GetInt32()==20?-1:20,0,0);
+   if(i==4&&n>=100)SummitBadge(1280,y+5);
+  }
+  if(choose)for(int i=0;i<3;i++){
+   int x=710+i*216,id=Market.Boxes[3+i];
+   Inspect.Icon(id,0,x+40,488,126,72);
+   if(UI.Small(x,562,208,(Language.English?Market.En:Market.Zh)[3+i],summitChoice==i))summitChoice=i;
+  }
+  string hint=pending?"LV "+(taken+1)+" – "+target+"    /    +"+5*(target-taken)+" TC":Tx("已领取至 ","Claimed through ","Получено до ")+taken;
+  UI.Label(710,610,330,70,hint,17,Sea,0,true);
+  ActionButton(1060,623,290,Tx("领取巅峰奖励","Claim rewards","Забрать"),pending&&(!choose||summitChoice>=0),()=>{send("summit",choose?summitChoice:0,target,0);summitChoice=-1;});
+ }
  void Pass(){
   UI.Label(66,166,146,40,"等级奖励",19,Text);
   UI.Label(214,166,90,40,"普通",15,Sea,1);
@@ -473,6 +607,7 @@ internal sealed class Dashboard {
  int aidPage;bool aidBundle,twitchPage;
  string Tr32(string zh,string en,string ru)=>Language.Russian?ru:L(zh,en);
  string SupplyName(int id,bool pack=true){
+  if(id==190)return "xTG-12";
   if(id<168)return Market.DrugNames[id-140];
   var name=(Language.Russian?Market.SupplyRu:Language.English?Market.SupplyEn:Market.SupplyZh)[id-168];
   return name+(pack&&id<183&&Market.Packs[id-168]>1?" ×"+Market.Packs[id-168]:"");
@@ -516,11 +651,12 @@ internal sealed class Dashboard {
    for(int a=0;a<contents.Length;a++){
     string name=SupplyName(contents[a],false);
     if(UI.Small(475+a*step,667,step-4,name,kitPart==a))kitPart=a;
-    UI.Label(1032,281+27*a,335,26,name+" ×1",15,Dim);
+    UI.Label(1032,281+25*a,335,25,name+" ×1",15,Dim);
    }
   }else UI.Label(1032,286,336,124,box?"LV "+gate+"   /   1 "+Tr32("箱，同品质随机抽取。仓库直接开启。与每日黑市共用周限购。","random crate. Open in stash. Weekly limit shared with daily market.","случайный ящик. Открыть в схроне. Общий недельный лимит с рынком."):Tr32("整组通过系统邮件发放，七天内领取。","Collect the full pack by mail within seven days.","Заберите набор по почте в течение семи дней."),16,Dim,0,false,true);
+  if(j==186)UI.Label(1032,434,336,48,Tr32("xTG-12 清除感染 · 蓝血暂停 120 秒（另备）","xTG-12 cures infection. Perfotoran pauses it for 120s (not included).","xTG-12 лечит инфекцию. Перфторан приостанавливает её на 120 с (отдельно)."),14,Sea,0,false,true);
   bool sold=box&&BoxLeft(j)==0;
-  UI.Label(1032,438,336,40,box?L("本周剩余  ","Weekly remaining  ")+BoxLeft(j)+" / "+Market.Limit(j):L("不限购","Unlimited"),17,Text);
+  if(j!=186)UI.Label(1032,438,336,40,box?L("本周剩余  ","Weekly remaining  ")+BoxLeft(j)+" / "+Market.Limit(j):L("不限购","Unlimited"),17,Text);
   UI.Fill(1032,490,336,1,Edge);Number(1032,518,cost,6,Gold);UI.Label(1040+cost.ToString().Length*24,506,80,55,"TC",18,Gold);
   UI.Label(1032,563,336,50,(balance>=cost?L("兑换后余额  ","Balance after  "):L("还差 ","Short by "))+Math.Abs(balance-cost)+" TC",16,Dim);
   ActionButton(1032,650,336,level<gate?"LV "+gate:sold?L("已售出","Sold"):balance<cost?L("余额不足","Insufficient"):confirm==j?L("确认扣除 ","Confirm ")+cost+" TC":L("兑换商品","Redeem"),level>=gate&&!sold&&balance>=cost,()=>{
@@ -819,6 +955,8 @@ internal sealed class Dashboard {
  static int Template(int kind)=>kind switch{1=>1,2=>0,3=>22,_=>-1};
  public int[] Picks=[];
  int revision=-1;
+ string draftProfile;
+ internal void StoredDraft(int rev){if(rev==revision+1)revision=rev;}
  int lastMode;
  int[] perkPage=[0,0];
 
@@ -935,10 +1073,54 @@ internal sealed class Dashboard {
    }
   }
  }
+ void Overview33(int[] current,bool second,Func<int,string> name){
+  string profile=data.TryGetProperty("pmcId",out var pid)?pid.GetString():null;
+  int role=level>=5&&s.TryGetProperty("Specialization",out var spec)?spec.GetInt32():0;
+  var events=s.GetProperty("Global").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
+  bool heavy=second&&current.Contains(52),runner=current.Contains(8);
+  float run=runner?(second?1.15f:1.05f):1f;
+  float walk=RoleEffects.Movement(role,false,runner,second,false),sprint=RoleEffects.Movement(role,true,runner,second,heavy)*run;
+  if(events.Contains(3)){walk*=1.05f;sprint=Math.Min(1.15f,sprint*1.05f);}
+  Board(44,216,896,510);Board(955,216,441,510);
+  void Cell33(int x,int y,int w,string text,int color)=>UI.Label(x,y,w,36,text,16,color,0,true);
+  Cell33(67,226,300,Tx("属性","Attribute","Параметр"),Text);
+  Cell33(372,226,207,Tx("配置加成","Configured","Настройка"),Sea);
+  Cell33(597,226,321,Tx("最近战局采样 · 前 → 后","Last raid sample · before → after","Последний рейд · до → после"),Gold);
+  int row=0;
+  void Stat(int bit,string label,string value){
+   int y=270+row++*42;
+   UI.Fill(60,y,863,39,row%2==0?0x152126:0x1a292e);
+   Cell33(70,y,291,label,Text);Cell33(372,y,217,value,Sea);
+   var actual=RaidPerks.Observation(profile,bit);
+   Cell33(597,y,310,actual??Tx("未采样","No sample","Нет данных"),actual==null?Dim:Gold);
+  }
+  string P(float f)=>(100*(f-1)).ToString("+0.#;-0.#;0")+"%";
+  Stat(8,Tx("最大负重","Carry limit","Предел веса"),"+"+RoleEffects.CarryBonus(role,heavy,events.Contains(4))+" kg");
+  Stat(10,Tx("超重起点","Overweight threshold","Порог перегруза"),"+"+RoleEffects.WeightDelta(role,heavy,false)+" kg");
+  Stat(3,Tx("移动速度","Movement","Скорость"),P(walk));
+  Stat(2,Tx("冲刺速度","Sprint","Спринт"),P(sprint));
+  Stat(1,Tx("受到直接伤害","Direct damage taken","Прямой урон"),P(1-(role==1?.15f:0)-(events.Contains(19)?.1f:0)));
+  Stat(4,Tx("后座强度","Recoil strength","Отдача"),P(1-(role==2?.15f:0)-(events.Contains(20)?.1f:0)));
+  Stat(5,Tx("人机功效","Ergonomics","Эргономика"),"+"+((role==3?20:0)+(events.Contains(5)?15:0)));
+  Stat(6,Tx("压弹技能系数","Packing buff","Зарядка"),role==2?"+15%":"0%");
+  Stat(7,Tx("卸弹技能系数","Unpacking buff","Разрядка"),role==2?"+15%":"0%");
+  Stat(9,Tx("侦查范围 → 目标数","Range → targets","Радиус → цели"),role==3?"50 m":"—");
+  Cell33(979,232,390,Tx("已保存配置","Saved loadout","Сохранено"),Sea);
+  string[] names=[Tx("无专精","None","Нет"),Tx("破障手","Breacher","Штурмовик"),Tx("突击手","Assault","Боец"),Tx("侦查手","Recon","Разведчик")];
+  Cell33(979,278,390,names[role],Text);
+  int risk=s.GetProperty("Risk").GetInt32();
+  Cell33(979,319,390,"XP +"+(Boost26*3+Season.RiskXp(risk))+"%   /   "+Tx("薪资","Pay","Оплата")+" +"+Season.WageRate(risk)+"%",Gold);
+  UI.Label(979,363,389,140,string.Join("  ·  ",current.Select(name)),15,Text,0,false,true);
+  if(data.TryGetProperty("seasonEvents",out var global33))UI.Label(979,505,392,97,string.Join("\n",global33.EnumerateArray().Select(e=>e.GetProperty(Language.Russian?"ru":Language.English?"en":"zh").GetString())),14,Sea,0,false,true);
+  UI.Label(979,611,389,96,Tx("显示本模组加成。采样为本次启动后最近一局 PMC 首次触发的原始值，换配点后需再进战局。","Mod bonuses only. Samples show first raw values in the last PMC raid this session. Raid again after changing perks.","Бонусы мода. Первые значения последнего рейда ЧВК в этом сеансе. После смены нужен новый рейд."),14,Dim,0,false,true);
+ }
  void Perks(){
-  if(UI.Small(44,163,148,L("词条配置","Modifiers"),!specialization)){specialization=false;confirm=-1;}
-  if(UI.Small(196,163,148,L("战术专精","Specialization"),specialization)){specialization=true;confirm=-1;}
-  UI.Fill(specialization?196:44,198,148,2,Sea);
+  if(UI.Small(44,163,148,L("词条配置","Modifiers"),!specialization&&sub33==0)){sub33=0;specialization=false;confirm=-1;}
+  if(UI.Small(196,163,148,L("战术专精","Specialization"),specialization)){sub33=0;specialization=true;confirm=-1;}
+  bool slots=s.TryGetProperty("Loadouts",out var saved33);
+  if(slots&&UI.Small(348,163,148,Tx("配装预设","Presets","Наборы"),sub33==1)){sub33=1;save33=-1;specialization=false;confirm=-1;}
+  if(UI.Small(500,163,148,Tx("属性总览","Stats","Параметры"),sub33==2)){sub33=2;specialization=false;confirm=-1;}
+  UI.Fill(sub33==2?500:sub33==1?348:specialization?196:44,198,148,2,Sea);
   if(specialization){BlackFox();return;}
   int hover=-1;
   bool second=data.TryGetProperty("modifiers",out var mods)&&mods.ValueKind==JsonValueKind.Array;
@@ -960,9 +1142,43 @@ internal sealed class Dashboard {
   if(lastMode!=(second?2:1)){lastMode=second?2:1;pinned=-1;perkPage[0]=perkPage[1]=0;revision=-1;}
   var current=s.GetProperty("Perks").EnumerateArray().Select(v=>v.GetInt32()).Order().ToArray();
   int rev=s.GetProperty("Revision").GetInt32();
-  if(revision!=rev){revision=rev;Picks=current;confirm=-1;}
+  string who=data.TryGetProperty("pmcId",out var account33)?account33.GetString():null;
+  if(revision!=rev||draftProfile!=who){draftProfile=who;revision=rev;Picks=current;confirm=save33=-1;}
   int price=Got("picked")?s.GetProperty("ResetCost").GetInt32():0;
   int points=Boost26-(Got("kappa-lock")&&!Picks.Contains(24)?6:0)+Picks.Sum(i=>costs[i]);
+  if(sub33==2){Overview33(current,second,Name);return;}
+  if(slots&&sub33==1){
+   int slots33=s.GetProperty("SlotCount").GetInt32();
+   if(UI.Small(660,163,104,"01 – 03",presetPage==0)){presetPage=0;save33=-1;}
+   if(UI.Small(768,163,104,"04 – 05",presetPage==1)){presetPage=1;save33=-1;}
+   UI.Label(882,163,497,36,Tx("加载只更改草稿，保存配点后才生效 · 不含职业","Load into draft, then save modifiers. Specialization stays separate.","Загрузка в черновик. Сохраните модификаторы. Класс не меняется."),15,Dim,2,true);
+   for(int i=presetPage*3;i<Math.Min(5,3+3*presetPage);i++){
+    int x=44+(i%3)*456;
+    Board(x,217,436,508);
+    var row=saved33[i];bool empty=row.ValueKind!=JsonValueKind.Array;
+    var ids=empty?Array.Empty<int>():row.EnumerateArray().Select(p=>p.GetInt32()).ToArray();
+    bool ok=!empty&&ids.All(id=>id>=0&&id<costs.Length&&Status(id)>0)&&!ids.Any(a=>ids.Any(b=>Conflict(a,b)));
+    UI.Fill(x+1,218,434,55,0x1b2b30);
+    UI.Label(x+20,220,385,50,Tx("预设  0","Preset  0","Набор  0")+(i+1),20,Sea);
+    if(i>=slots33){
+     UI.Label(x+25,421,385,45,Tx("通行证永久解锁","Permanent unlock","Навсегда")+"   LV "+(i==3?50:100),18,Gold,1);
+     continue;
+    }
+    string desc=empty?Tx("空槽位","Empty slot","Пусто"):!ok?Tx("词条已变更，请覆盖","Outdated preset","Устаревший набор"):ids.Length==0?Tx("无词条","No perks","Нет черт"):string.Join("   /   ",ids.Select(Name));
+    UI.Label(x+22,280,390,206,desc,16,Text,0,false,true);
+    if(ok){
+     int left=Boost26+ids.Sum(id=>costs[id])-(Got("kappa-lock")&&!ids.Contains(24)?6:0);
+     UI.Label(x+22,491,390,38,Tx("剩余点数 ","Points left ","Остаток ")+left+"    /    "+riskName+" "+ids.Sum(WeightOf),16,left<0?Gold:Sea);
+    }
+    ActionButton(x+22,548,390,Tx("加载至草稿","Load draft","Загрузить"),ok,()=>{Picks=ids.Order().ToArray();sub33=0;confirm=save33=-1;},Sea);
+    ActionButton(x+22,609,390,save33==i?Tx("确认覆盖","Confirm overwrite","Подтвердить"):Tx("存入当前草稿","Store current draft","Записать черновик"),points>=0,()=>{
+     if(!empty&&save33!=i){save33=i;return;}
+     save33=-1;send("loadout",i,0,0);
+    });
+   }
+   UI.Label(63,668,1270,38,Tx("当前草稿","Draft","Черновик")+"   /   "+string.Join("  ·  ",Picks.Select(Name)),14,Dim,0,true);
+   return;
+  }
   for(int k=0;k<2;k++){
    int x=48+k*458;
    Board(x,210,442,523);

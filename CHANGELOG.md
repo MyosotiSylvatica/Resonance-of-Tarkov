@@ -1,5 +1,29 @@
 # Changelog / 更新日志
 
+## 0.34.1 — Infection treatment / 感染治疗
+
+- Fixed Tap, Rack, Roll showing a repair prompt for a weapon with no malfunction.
+- 修复「故障排除」让正常武器变红并提示修复 None 的问题。
+- In raid, xTG-12 clears existing zombie infection. Perfotoran pauses it for 120 seconds. Repeat doses refresh the timer. The infection kit includes one extra xTG-12 at the same price.
+- 战局内使用 xTG-12 清除已有的丧尸感染，蓝血暂停感染 120 秒，重复使用刷新计时。感染区生存包原价加送一支 xTG-12。
+
+## 0.34.0 — Black Fox raid cards / 黑狐战局卡牌
+
+- Open Raid cards beside Global events. Pick one tactical, bonus or challenge card for your next PMC deployment. Choosing is optional. Switching or cancelling is free before deployment. Refreshing keeps the offer. A failed deployment after server start can consume the card.
+- Eight repeatable ribbons grant up to 300 pass XP and 6 TC per raid. Discover five secret titles and unlock Blood Pact by completing 50 raids with a partner.
+- Squad bonds track shared raids, extractions and kills. Both surviving grants 3 TC from level 2. Level 3 adds 5% base pass XP. Level 4 grants 5 TC for 20 combined kills and joint survival. Each tier pays once per raid.
+- 全服事件旁新增战局卡牌。战术、收益、挑战三选一，可跳过、免费改选或取消。服务器开始有效 PMC 战局后消耗，若此后加载中断也可能消耗。
+- 八枚勋章每局最多奖励 300 通行证 XP 和 6 TC，新增五个隐藏称号和羁绊称号「血盟」。
+- 默契等级按共同出战 1、3、10、25、50 局解锁。二级共同撤离 +3 TC，三级基础通行证经验 +5%，四级两人合计击杀 20 并共同撤离 +5 TC，五级解锁称号。每档每局最多结算一次。
+
+## 0.33.0 — Presets, PMC stats and Summit / 预设、属性与巅峰
+
+- Store three perk drafts. Pass levels 50 and 100 unlock permanent extra slots. Loading does not change active perks or specialization. Apply through the existing save flow and relog.
+- Compare configured modifiers with first local PMC samples from the latest raid this session. Missing samples are explicitly marked.
+- At pass level 100, open Summit from the XP bar. Every 5,000 excess XP grants one level worth 5 TC. Claim up to the next crate milestone at a time. Every 5 levels grants a random crate, every 10 a rare Twitch crate and every 25 a choice instead. Equip Ascendant at 50 and earn a season badge at 100. Claim before rollover. Existing daily overflow payouts remain unchanged.
+- 词条页新增配装预设与属性总览。默认 3 槽，通行证达到 50、100 级各永久解锁一槽。预设仅载入草稿，保存配点后按原规则生效。实测列记录本次启动后最近一局本地 PMC 的首次触发值。
+- 满级后点击经验栏的巅峰入口。每 5,000 超额经验升一级，每级 5 TC，每次最多领取到下个箱子节点。每 5 级随机箱、10 级 Twitch 稀有箱、25 级高级箱三选一，同级只给最高档。50 级解锁赛季称号，100 级获得纪念徽章。赛季结束前请领取奖励，原有每日超额经验收益不变。
+
 ## 0.32.0 — Medical supplies and Twitch crates
 
 - Medical replaces Stims. Browse 6 first aid items, 9 trauma and pain relief items, and all 13 existing stimulants. IFAK moves here from Supplies at 5 TC with no weekly cap.

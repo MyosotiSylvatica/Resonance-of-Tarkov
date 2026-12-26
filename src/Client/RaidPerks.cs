@@ -22,14 +22,21 @@ internal static class RaidPerks {
  internal static bool Ready=>initialized;
  internal static BepInEx.Configuration.ConfigEntry<bool> Diagnostics;
  static int traced;
+ static readonly string[] observations=new string[11];
+ static string observedProfile;
+ internal static string Observation(string profile,int index)=>!string.IsNullOrEmpty(profile)&&observedProfile==profile?observations[index]:null;
  internal static void Sample(int bit,string label,float before,float after){
+  if(initialized&&bit>1&&bit<=1024){
+   int index=System.Numerics.BitOperations.TrailingZeroCount((uint)bit);
+   if(observations[index]==null)observations[index]=$"{before:0.###} → {after:0.###}";
+  }
   if(Diagnostics?.Value!=true){traced=0;return;}
   if((traced&bit)!=0)return;
   traced|=bit;
   UnityEngine.Debug.Log($"[Resonance] PMC role={role} {label} {before:0.####} -> {after:0.####}");
  }
  internal static bool Recon=>role==3&&local&&local.IsYourPlayer&&local.HealthController?.IsAlive==true;
- internal static void EndRaid(){lastProvision=null;initialized=false;iron=steady=false;role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
+ internal static void EndRaid(){paused=null;usedDoses.Clear();lastProvision=null;initialized=false;iron=steady=false;role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
  internal static void BeginRaid(JsonElement state){
   if(initialized)return;
   Sync(state);
@@ -39,6 +46,8 @@ internal static class RaidPerks {
   bool sprint=state.GetProperty("Perks").EnumerateArray().Any(v=>v.GetInt32()==8);
   bool second=state.GetProperty("PerkMode").GetInt32()==2;
   Clear();role=chosen;
+  Array.Clear(observations,0,observations.Length);
+  observedProfile=null;
   sprintFactor=RoleEffects.Movement(role,true,sprint,second,Has(52));
   walkFactor=RoleEffects.Movement(role,false,sprint,second,false);
   if(state.TryGetProperty("Global",out var globals)){
@@ -70,7 +79,7 @@ internal static class RaidPerks {
   float factor=sprint?sprintFactor:walkFactor;
   float d=__0.x*__0.x+__0.z*__0.z;
   if(d<=0)return;
-  if(Diagnostics?.Value==true)Sample(sprint?4:8,sprint?"sprint XZ":"walk XZ",MathF.Sqrt(d),MathF.Sqrt(d)*factor);
+  if(observations[sprint?2:3]==null||Diagnostics?.Value==true)Sample(sprint?4:8,sprint?"sprint XZ":"walk XZ",MathF.Sqrt(d),MathF.Sqrt(d)*factor);
   __0.x*=factor;__0.z*=factor;
  }
  static void Fire(EFT.Animations.ProceduralWeaponAnimation __instance,ref float __0){
@@ -181,9 +190,53 @@ internal static class RaidPerks {
  }
  static void Known(EFT.InventoryLogic.Weapon.MalfunctionState __instance,int __0,ref bool __result){
   if(__result||!initialized||!local||!Has(38)||!local.IsYourPlayer||local.RaidId!=__0)return;
+  if(__instance==null||__instance.State==EFT.InventoryLogic.Weapon.EMalfunctionState.None)return;
   if(local.HandsController?.Item?.TryCast<EFT.InventoryLogic.Weapon>()?.MalfState?.Pointer==__instance.Pointer)__result=true;
  }
  // Both callbacks can run for one use. Only the consuming PMC owns this effect.
+ static readonly System.Collections.Generic.HashSet<string> usedDoses=new();
+ static ActiveHealthController.ZombieInfection paused;
+ static float resumeAt;
+ static bool OwnController(ActiveHealthController hp){
+  var world=Singleton<GameWorld>.Instance;
+  var p=world?world.MainPlayer:null;
+  return p&&p.IsYourPlayer&&p.Profile!=null&&p.Profile.Side!=EPlayerSide.Savage&&p.ActiveHealthController?.Pointer==hp.Pointer&&hp.IsAlive;
+ }
+ static void Injector(ActiveHealthController __instance,EFT.InventoryLogic.Item __0,IHealthEffect __result){
+  if(!initialized||__0==null||__result==null)return;
+  try{
+   var tpl=__0.StringTemplateId;
+   if(tpl!=Market.Antidote&&tpl!=Market.BlueBlood||!OwnController(__instance)||!usedDoses.Add(__0.Id.ToString()))return;
+   var list=__instance._effects;
+   if(paused!=null){
+    bool present=false;
+    for(int k=0;k<list.Count;k++)if(list[k].Pointer==paused.Pointer&&!paused.Residual){present=true;break;}
+    if(!present)paused=null;
+   }
+   for(int i=list.Count-1;i>=0;i--){
+    var z=list[i].TryCast<ActiveHealthController.ZombieInfection>();
+    if(z==null||z.Residual)continue;
+    bool ours=paused?.Pointer==z.Pointer;
+    if(tpl==Market.Antidote){
+     if(ours){z.UnPauseEffect();paused=null;}
+     z.ForceResidue();
+    }else if(ours||paused==null&&z.Active&&!z.WasPaused){
+     if(!ours){z.PauseEffect();paused=z;}
+     resumeAt=Time.time+120f;
+    }
+   }
+  }catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] injector: "+ex.Message);}
+ }
+ static void ResumeInfection(){
+  var target=paused;paused=null;
+  try{
+   var world=Singleton<GameWorld>.Instance;
+   var hp=world?world.MainPlayer?.ActiveHealthController:null;
+   if(hp==null||!OwnController(hp))return;
+   var list=hp._effects;
+   for(int i=0;i<list.Count;i++)if(list[i].Pointer==target.Pointer&&!target.Residual){target.UnPauseEffect();break;}
+  }catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] resume infection: "+ex.Message);}
+ }
  static string lastProvision;
  static int lastFrame;
  static void Provision(ActiveHealthController __instance,EFT.InventoryLogic.Item __0){
@@ -223,6 +276,7 @@ internal static class RaidPerks {
   Patch(typeof(MatchMakerSideSelectionScreen),"SetSelectedSide",nameof(Side));
   Patch(typeof(ActiveHealthController),"ApplyPerkItemUseEffects",nameof(Provision),true);
   Patch(typeof(ActiveHealthController),"DoMedEffect",nameof(Provision),true);
+  Patch(typeof(ActiveHealthController),"DoMedEffect",nameof(Injector),true);
   Patch(typeof(ActiveHealthController),"DoBleed",nameof(Bleed),false,new[]{typeof(bool),typeof(EBodyPart)});
   foreach(var show in typeof(InventoryScreen).GetMethods(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly).Where(m=>m.Name=="Show"))
    Patch(typeof(InventoryScreen),"Show",nameof(InventoryOpened),false,show.GetParameters().Select(p=>p.ParameterType).ToArray());
@@ -266,12 +320,14 @@ internal static class RaidPerks {
    if(v.y!=prior.y)baseline[i].y=v.y;
    if(baseline[i].y<=0)continue;
    values[i]=new Vector2(RoleEffects.Limit(v.x,prior.x,start),RoleEffects.Limit(v.y,prior.y,max));
-   if(i==0){Sample(1024,"weight threshold",v.x,values[i].x);Sample(256,"weight limit",v.y,values[i].y);}
+
   }
   writing=true;
   try{
    bool changed=applied==null||!Same(applied[0],values[0]);
    WriteLimits(p,values);applied=values;
+   Sample(1024,"weight threshold",baseline[0].x,p.BaseOverweightLimits.x);
+   Sample(256,"weight limit",baseline[0].y,p.BaseOverweightLimits.y);
    if(changed)UnityEngine.Debug.Log($"[Resonance] Local PMC weight base={baseline[0].y} bonus={max} max={p.BaseOverweightLimits.y}");
   }finally{writing=false;}
  }
@@ -291,6 +347,7 @@ internal static class RaidPerks {
   local=null;baseline=applied=null;aim=-1;
  }
  public static void Tick(){
+  if(paused!=null&&Time.time>=resumeAt)ResumeInfection();
   var plan=stash;
   if(!initialized&&plan!=lastPlan){
    lastPlan=plan;
@@ -307,7 +364,7 @@ internal static class RaidPerks {
    var p=world?world.MainPlayer:null;
    if(!p||!p.gameObject.activeInHierarchy||!p.IsYourPlayer||p.Profile==null||p.Profile.Side==EPlayerSide.Savage||p.HealthController==null||!p.HealthController.IsAlive){if(body!=null||local)Clear();return;}
    if(p!=local||body!=null&&body.Pointer!=p.Physical?.Pointer){
-    Clear();local=p;noise=now+rng.Next(45,101);voice=now+rng.Next(60,121);nextShake=0;
+    Clear();local=p;observedProfile=p.Profile.Id;noise=now+rng.Next(45,101);voice=now+rng.Next(60,121);nextShake=0;
    }
    if((Has(52)||role==1||capacity>0)&&p.Physical!=null&&(body==null||now>=nextLimits)){
     body=p.Physical;nextLimits=now+.5f;

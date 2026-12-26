@@ -127,7 +127,7 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
       if(results||atMenu)nextOpen=Math.Max(nextOpen,Time.unscaledTime+.1f);
      }
      previous=count;
-     if(state.TryGetProperty("SeasonIndex",out var season31))CycleUI.Index=season31.GetInt32();NativeRank.Sync(state,json);RaidPerks.SyncMenu(json,state);root=json;ok=true;status=json.GetProperty("msg").GetString();
+     if(state.TryGetProperty("SeasonIndex",out var season31))CycleUI.Index=season31.GetInt32();if(actionInFlight=="loadout")panel.StoredDraft(state.GetProperty("Revision").GetInt32());NativeRank.Sync(state,json);RaidPerks.SyncMenu(json,state);root=json;ok=true;status=json.GetProperty("msg").GetString();
      if(string.IsNullOrEmpty(status))status=state.GetProperty("Last").GetString();
     }else status="请升级服务端至 0.21.0";
    }catch(Exception ex){Debug.LogWarning("[Resonance] report sync "+ex.Message);status="Sync failed / refresh before retry";}

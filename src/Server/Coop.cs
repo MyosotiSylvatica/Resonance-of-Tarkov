@@ -5,6 +5,12 @@ namespace Echo;
 
 // Group keys are server generated, never supplied by clients.
 public record SquadResult(string Group,int Size,int Kind,string Outcome,int Kills,int Boss,int Infected,int Seconds,bool Aid,int AppliedRp,long At){
+ public int BasePassXp{get;set;}
+ public bool BondCash{get;set;}
+ public int PendingBondTc{get;set;}
+ public bool BondXp{get;set;}
+ public bool BondTask{get;set;}
+ public HashSet<string> Partners{get;set;}=new();
  public int PayDay{get;set;}=-1;
  public int Rate{get;set;}
  public int PmcKills{get;set;}
@@ -63,6 +69,12 @@ public static class Coop{
    rp=Math.Min(mine.Dead?1:3,Math.Max(0,60-mine.AppliedRp));
    mine.Assisted=true;
   }
+  // At most one payout per tier, even if squadmates return separately.
+  foreach(var key in mine.Partners){
+   if(!state.Bonds.TryGetValue(key,out var bond))continue;
+   if(!mine.BondXp&&bond.Level>=3){mine.BondXp=true;xp+=mine.BasePassXp/20;}
+  }
+  tc+=mine.PendingBondTc;mine.PendingBondTc=0;
   state.Rp+=rp;state.Xp+=xp;
   while(rp>0&&state.Peak<Math.Min(6,state.Rp/500))promotion+=new[]{30,50,80,120,200,200}[state.Peak++];
   bool final=ended||!mine.Eligible||mine.PayDay<0&&((mine.Paid||mine.Kind is 0 or 2 or 8)&&mine.Assisted);

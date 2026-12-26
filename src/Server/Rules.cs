@@ -2,8 +2,8 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 namespace Echo;
-public record Raid(string Id,int Xp,int Kills,int Boss,string Result,string Map,int Event=0,int Infected=0,int Seconds=0,int Pmc=0,int Scav=0);
-public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null,int LuckyTc=0,bool LuckyCrate=false);
+public record Raid(string Id,int Xp,int Kills,int Boss,string Result,string Map,int Event=0,int Infected=0,int Seconds=0,int Pmc=0,int Scav=0,bool LiveStats=false,double Longest=0,int HeadChain=0,double HeadDistance=0);
+public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null,int LuckyTc=0,bool LuckyCrate=false,int Card=0,int MedalMask=0,int NewSecrets=0,int FieldXp=0,int FieldTc=0);
 public record SeasonRecord(int Index,int Xp,int Rp,int Peak,int Raids,int Wins,int Kills,int[] Contribution);
 public static class Calendar31 {
  // 0 normal, 1 rare, 2 legendary. Stable IDs stored in calendar.
@@ -52,7 +52,95 @@ public static class Calendar31 {
  public static int Index(int days)=>Math.Max(0,days/60);
  public static int Day(int days)=>days<0?days:days%60;
 }
+public sealed class Bond34{
+ public string Name{get;set;}="";
+ public int Runs{get;set;}
+ public int Wins{get;set;}
+ public int Kills{get;set;}
+ public int Level=>Runs>=50?5:Runs>=25?4:Runs>=10?3:Runs>=3?2:1;
+}
 public class State {
+ public int NextCard{get;set;}
+ public int ActiveCard{get;set;}
+ public string CardRaid{get;set;}="";
+ public int[] Medals{get;set;}=new int[8];
+ public int Secrets{get;set;}
+ public int QuietWins{get;set;}
+ public int FactoryRuns{get;set;}
+ public Dictionary<string,Bond34> Bonds{get;set;}=new();
+ // Keep the offer stable across restarts, views, purchases and cancellations.
+ public int[] Offer(string account){
+  uint seed=2166136261;
+  foreach(char c in account+"|"+SeasonIndex+"|"+Raids.Count)seed=unchecked((seed^c)*16777619);
+  var random=new Random((int)seed);
+  var options=new[]{1,2,3,4}.Where(c=>!Global.Contains(CardEvent(c))).ToArray();
+  return [options.Length==0?5:options[random.Next(options.Length)],random.Next(6,9),random.Next(9,12)];
+ }
+ static int CardEvent(int id)=>id switch{1=>3,2=>19,3=>20,4=>5,_=>-1};
+ public int[] RaidGlobals(){
+  int effect=CardEvent(ActiveCard);
+  return effect<0||Global.Contains(effect)?Global:Global.Append(effect).ToArray();
+ }
+ public bool PickCard(string account,int card){
+  if(card==NextCard||card!=0&&!Offer(account).Contains(card))return false;
+  NextCard=card;return true;
+ }
+ public bool BindCard(string raid){
+  if(string.IsNullOrEmpty(raid)||raid==CardRaid||Raids.Contains(raid)||PreviousRaids.Contains(raid)||NextCard==0&&ActiveCard==0)return false;
+  CardRaid=raid;ActiveCard=NextCard;NextCard=0;Revision++;return true;
+ }
+ public bool CanWear34(int title)=>title is >=21 and <=25&&(Secrets&(1<<(title-21)))!=0||title==26&&Bonds.Values.Any(b=>b.Level==5);
+ public bool Pair34(SquadResult mine,SquadResult other,string peer,string name){
+  if(!mine.Eligible||!other.Eligible||mine.Group!=other.Group||mine.Kind!=other.Kind||!mine.Partners.Add(peer))return false;
+  if(!Bonds.TryGetValue(peer,out var b))Bonds[peer]=b=new();
+  b.Name=name??"PMC";b.Runs++;b.Kills+=mine.Kills+other.Kills+mine.Infected+other.Infected;
+  if(mine.Winner&&other.Winner){
+   b.Wins++;
+   if(b.Level>=2&&!mine.BondCash){mine.BondCash=true;mine.PendingBondTc+=3;}
+   if(b.Level>=4&&!mine.BondTask&&mine.Kills+mine.Infected+other.Kills+other.Infected>=20){mine.BondTask=true;mine.PendingBondTc+=5;}
+  }
+  return true;
+ }
+ (int card,int medals,int secrets,int xp,int tc) Debrief34(Raid r,int baseline){
+  int card=CardRaid==r.Id?ActiveCard:0;
+  if(card!=0)ActiveCard=0;
+  bool win=r.Result=="SURVIVED",dead=r.Result is "KILLED" or "DEAD";
+  if(!win&&!dead)return(card,0,0,0,0);
+  int kills=r.Kills+r.Infected;
+  int tc=card switch{6 when win=>8,7 when kills>=5=>10,9 when win&&r.Boss>0=>20,10 when win&&kills>=10=>25,_=>0};
+  int xp=card switch{5=>baseline/5,8=>baseline/2,11 when win&&r.Seconds>=900=>1000,_=>0};
+  if(!r.LiveStats)return(card,0,0,xp,tc);
+  bool[] hits=[r.Longest>=150,r.HeadChain>=3,r.Kills>=20,r.Infected>=50,r.Boss>0,r.Pmc>=3,win&&kills==0&&r.Seconds>=300,win&&r.Seconds>=1800];
+  int mask=0,count=0;
+  for(int i=0;i<hits.Length;i++)if(hits[i]){Medals[i]++;mask|=1<<i;count++;}
+  QuietWins=win&&kills==0?QuietWins+1:0;
+  if(r.Map.StartsWith("factory4",StringComparison.OrdinalIgnoreCase))FactoryRuns++;
+  int old=Secrets;
+  if(r.HeadDistance>=300)Secrets|=1;
+  if(r.Infected>=100)Secrets|=2;
+  if(FactoryRuns>=100)Secrets|=4;
+  if(dead&&r.Seconds is >0 and <=60)Secrets|=8;
+  if(QuietWins>=5)Secrets|=16;
+  return(card,mask,Secrets&~old,xp+Math.Min(3,count)*100,tc+Math.Min(3,count)*2);
+ }
+ public int[][] Loadouts{get;set;}=new int[5][];
+ public int SlotCount=>3+Math.Min(2,Math.Max(Xp,History.Select(h=>h.Xp).DefaultIfEmpty(0).Max())/50000);
+ public bool SaveLoadout(int slot,int[] picks){
+  if((uint)slot>=SlotCount||picks==null||picks.Length>64||
+   !(PerkMode==2?S2.Valid(picks,Budget(picks)):Valid(picks,Boost)))return false;
+  Loadouts[slot]=picks.Order().ToArray();return true;
+ }
+ public int Summit=>Math.Max(0,Xp-100000)/5000;
+ public int SummitClaimed{get;set;}
+ public bool ClaimSummit(int target,int choice,out int tc,out int box){
+  tc=0;box=-1;
+  if(target<=SummitClaimed||target>Summit||target>SummitClaimed+5-SummitClaimed%5)return false;
+  if(target%25==0){
+   if((uint)choice>=3)return false;
+   box=Market.Boxes[3+choice];
+  }else if(target%5==0)box=target%10==0?188:Market.Boxes[Random.Shared.Next(3)];
+  tc=5*(target-SummitClaimed);SummitClaimed=target;return true;
+ }
  public int SeasonIndex{get;set;}
  public List<SeasonRecord> History{get;set;}=new();
  public int[] Permanent{get;set;}=new int[18];
@@ -65,8 +153,8 @@ public class State {
   if(index==SeasonIndex){Global=events;return this;}
   var h=Honors;
   var next=new State{SeasonIndex=index,Global=events,History=new(History),Permanent=h.Select((v,i)=>v>=Threshold[i]?Threshold[i]:0).ToArray(),
-   LegacyStars=TitleStars,Title=Title,Rebirth=Rebirth,RebirthGifts=RebirthGifts,Revision=Revision+1,
-   Perks=Perks,OtherPicks=OtherPicks,PerkMode=PerkMode,SkillBackup=SkillBackup,FenceBackup=FenceBackup,
+   LegacyStars=TitleStars,Title=Title==20?-1:Title,Rebirth=Rebirth,RebirthGifts=RebirthGifts,Revision=Revision+1,
+   Medals=Medals.ToArray(),Secrets=Secrets,FactoryRuns=FactoryRuns,Bonds=new(Bonds),Loadouts=Loadouts.ToArray(),Perks=Perks,OtherPicks=OtherPicks,PerkMode=PerkMode,SkillBackup=SkillBackup,FenceBackup=FenceBackup,
    PreviousRaids=new(Raids),TeamLog=TeamLog,FreeRespec=true,Receipts=new(Receipts.Where(x=>x is "picked" or "merged31"||x.StartsWith("prestige-")||x.StartsWith("medal-")))};
   next.History.Add(new(SeasonIndex,Xp,Rp,Peak,Raids.Count,Wins,Kills,Contribution));
   if(PerkMode==2&&!S2.Valid(Perks,next.Budget(Perks)))next.MergePerks();
@@ -244,7 +332,8 @@ public class State {
   if(severe){if(win)HeavyWins++;HeavyKills+=Math.Max(0,raid.Infected);}
   int eventXp=raid.Event==2?baseline+bonus+survival:severe?(baseline+bonus+survival)/2:0;
   if(Global.Contains(7))eventXp+=baseline*30/100;
-  earned+=eventXp;
+  var field=Debrief34(raid,baseline);
+  earned+=eventXp+field.xp;
   int rank=Math.Min(6,Rp/500);
   int raw=(kills-boss)*2+boss*10;
   int combat=win?Math.Min(40,raw):raid.Result is "KILLED" or "DEAD"?Math.Min(20,raw/2):0;
@@ -253,14 +342,14 @@ public class State {
   if(points>0&&Global.Contains(6))points=Math.Min(60,points*120/100);
   int old=Rp;Rp=Math.Max(0,Rp+points);UpdateHonor();
   int eventCoins=(Global.Contains(10)?Math.Clamp(boss,0,3)*10:0)+(win&&Global.Contains(11)?5:0)+(firstWin?(Global.Contains(9)?30:Global.Contains(12)?10:0):0);
-  int coins=eventCoins;
+  int coins=eventCoins+field.tc;
   while(Peak<Math.Min(6,Rp/500))coins+=new[]{30,50,80,120,200,200}[Peak++];
   int before=Math.Max(0,Xp-100000)/2000;
   Xp+=earned;
   int extra=Math.Min(50-PrestigeToday,10*(Math.Max(0,Xp-100000)/2000-before));
   PrestigeToday+=extra;
   PendingReport=Guid.NewGuid().ToString("N");
-  Report=new(raid.Map,raid.Result,raid.Event,kills,boss,raid.Infected,xp,baseline,percent,bonus,survival,tasks,eventXp,earned,combat,outcome,Rp-old,Rp,eventCoins,extra,coins+extra,Xp);
+  Report=new(raid.Map,raid.Result,raid.Event,kills,boss,raid.Infected,xp,baseline,percent,bonus,survival,tasks,eventXp,earned,combat,outcome,Rp-old,Rp,eventCoins,extra,coins+extra,Xp,Card:field.card,MedalMask:field.medals,NewSecrets:field.secrets,FieldXp:field.xp,FieldTc:field.tc);
   Summary=$"基础 {baseline}   减益与转生 +{percent}%（+{bonus}）   撤离 +{survival}   任务 +{tasks}   总计 +{earned} XP\n击杀 {kills}（首领 {boss}） +{combat} RP   战果 {outcome:+0;-0;0} RP   实际 {Rp-old:+0;-0;0} RP   单局上限 60";
   if(severe)Summary+=$"\n重度感染 +50%   +{eventXp} XP";
   if(raid.Event==2)Summary+=$"\n双倍经验 +{eventXp} XP";
