@@ -56,6 +56,37 @@ internal static class SoundFx{
  static GUISounds sounds;
  static float retry,hoverTime;
  static int last=-1,seen=-1;
+ static readonly AudioClip[] paper=new AudioClip[3];
+ static bool paperFailed;
+ public static void Paper(int kind){
+  if(paperFailed)return;
+  try{
+   if(!sounds)sounds=UnityEngine.Object.FindObjectOfType<GUISounds>();
+   if(!sounds)return;
+   var source=sounds.GetComponent<AudioSource>();
+   if(!source||!source.isActiveAndEnabled)return;
+   if(!paper[kind]){
+    const int rate=24000;
+    int ticks=kind==0?14:1,len=kind==0?1500:kind==1?4400:2300;
+    float[] data=new float[(ticks-1)*1272+len];
+    var rng=new System.Random(351+kind);
+    for(int n=0;n<ticks;n++){
+     double low=0,prev=0,gain=.32+.18*rng.NextDouble();
+     for(int j=0;j<len;j++){
+      double u=(double)j/len,t=(double)j/rate;
+      low+=.42*(rng.NextDouble()-.5-low);
+      prev+=.16*(low-prev);
+      double env=Math.Sin(Math.PI*Math.Pow(u,kind==1?.95:.55))*(1-u);
+      data[n*1272+j]+=(float)(gain*((low-prev)*env+.16*Math.Sin(1450*t)*Math.Exp(-170*t)));
+     }
+    }
+    var clip=AudioClip.Create("Resonance paper "+kind,data.Length,1,rate,false);
+    if(!clip.SetData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<float>)data,0)){UnityEngine.Object.Destroy(clip);paperFailed=true;return;}
+    paper[kind]=clip;
+   }
+   source.PlayOneShot(paper[kind],.65f);
+  }catch{paperFailed=true;}
+ }
  static AudioClip links;
  public static void Curse(){
   try{

@@ -224,11 +224,22 @@ public class State {
   for(int n=0;n<Market.Limit(id);n++)if(Receipts.Add(prefix+n))return true;
   return false;
  }
+ public HashSet<int> BazaarExcluded{get;set;}=new();
+ bool Unavailable(int id)=>BazaarSold.Contains(id)||(Market.Twitch(id)&&Enumerable.Range(0,Market.Limit(id)).All(n=>Receipts.Contains(Market.BoxKey(Week,id)+n)));
  public int[] Bazaar(string account,int[] prices){
   // Stable per account across server restarts. Each triple is item, discount, final TC.
   int seed=17;
   foreach(char c in account)seed=unchecked(seed*31+c);
   var rng=new Random(unchecked((seed*397+Day)*397+BazaarRoll));
+  var pool=BazaarPool();
+  pool.RemoveAll(BazaarExcluded.Contains);
+  return DrawShelf(pool,rng,prices);
+ }
+ public bool CanRefresh(string account,int[] prices){
+  var current=Bazaar(account,prices).Where((_,i)=>i%3==0).ToHashSet();
+  return BazaarPool().Any(id=>!current.Contains(id)&&!Unavailable(id));
+ }
+ List<int> BazaarPool(){
   var pool=new List<int>{140,141,142,143,144,145,146,147,148,149,151,152,16,18,19,20};
   pool.AddRange(Enumerable.Range(168,15));
   for(int box=187;box<=189;box++)if(Level>=Market.Gate(box))pool.Add(box);
@@ -237,8 +248,11 @@ public class State {
   if(Peak>=4)pool.AddRange(new[]{156,158,159});
   if(Peak>=5&&Level>=60)pool.Add(161);
   if(Peak>=6)pool.AddRange(new[]{17,21,157,160});
-  int[] rows=new int[18];
-  for(int i=0;i<18;i+=3){
+  return pool;
+ }
+ static int[] DrawShelf(List<int> pool,Random rng,int[] prices){
+  int[] rows=new int[3*Math.Min(6,pool.Count)];
+  for(int i=0;i<rows.Length;i+=3){
    int k=rng.Next(pool.Count),id=pool[k];pool.RemoveAt(k);
    int off=rng.Next(2,9)*5;
    rows[i]=id;rows[i+1]=off;rows[i+2]=Math.Max(1,(Market.Price(id,prices)*(100-off)+50)/100);
@@ -249,11 +263,13 @@ public class State {
   cost=0;
   if(Peak<1||day!=Day||roll!=BazaarRoll)return false;
   if(id==-1){
-   if(roll==int.MaxValue)return false;
+   if(roll==int.MaxValue||!CanRefresh(account,prices))return false;
+   // Freeze exclusions so buying does not reshuffle this shelf.
+   BazaarExcluded=new(BazaarPool().Where(Unavailable));
    cost=roll==0?0:15;BazaarRoll++;return true;
   }
   var rows=Bazaar(account,prices);
-  for(int i=0;i<18;i+=3)if(rows[i]==id&&!BazaarSold.Contains(id)&&(!Market.Twitch(id)||ReserveBox(id))&&BazaarSold.Add(id)){cost=rows[i+2];return true;}
+  for(int i=0;i<rows.Length;i+=3)if(rows[i]==id&&!BazaarSold.Contains(id)&&(!Market.Twitch(id)||ReserveBox(id))&&BazaarSold.Add(id)){cost=rows[i+2];return true;}
   return false;
  }
  public int Peak{get;set;}
@@ -339,7 +355,7 @@ public class State {
  public static bool Valid(int[] ids,int extra=0)=>ids!=null&&ids.All(i=>i>=0&&i<Cost.Length)&&ids.Distinct().Count()==ids.Length&&!ids.Any(i=>ids.Any(j=>Season.Conflict(i,j)))&&ids.Sum(i=>Cost[i])+extra>=0;
  public void Roll(int day){
   UpdateHonor();
-  if(day!=Day){BazaarRoll=0;BazaarSold.Clear();Day=day;Daily=new int[3];PrestigeToday=0;}
+  if(day!=Day){BazaarRoll=0;BazaarSold.Clear();BazaarExcluded.Clear();Day=day;Daily=new int[3];PrestigeToday=0;}
   if(day/7!=Week){Week=day/7;Weekly=new int[7];Delivered=new int[8];Resets=0;}
  }
  public int Apply(Raid raid){

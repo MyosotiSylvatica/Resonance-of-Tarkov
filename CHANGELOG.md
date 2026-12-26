@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## 0.35.2 — Daily Black Market & card sounds / 每日黑市与抽卡音效
+
+- Rerolls now skip items purchased today and Twitch crates at their weekly limit. Buying an item leaves the other offers in place. Rerolling does not reset daily limits.
+- The shelf shows fewer than six offers when stock runs low. If there is nothing new to offer, rerolling is disabled and costs no TC.
+- Added soft paper sounds for shuffling, dealing and revealing cards. Cursed cards keep their chain sound.
+- Update the server and all clients together.
+
+- 每日黑市换批时排除当天已购商品及本周已达限购的 Twitch 物资箱。购买单件商品后其余货位不变，换批不会重置每日限购。
+- 可用商品不足六件时按实际数量展示。没有新商品时禁用刷新，不扣 TC。
+- 洗牌、发牌和翻牌新增轻柔纸牌声，保留诅咒卡的锁链声。
+- 请同步更新服务端和所有客户端。
+
 ## 0.35.1 — UAV alignment / 扫描轮廓定位
 
 - Map UAV and Recon outlines to the final display when the gameplay camera renders at a reduced resolution before upscaling. Keep offset viewports and the manual vertical flip option.

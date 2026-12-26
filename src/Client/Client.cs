@@ -9,7 +9,7 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
 namespace Echo;
-[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.35.1")]
+[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.35.2")]
 public sealed class Client:BasePlugin{
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

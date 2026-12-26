@@ -24,6 +24,8 @@ internal sealed class Dashboard {
  }
   int foxPage=-1,bondPage;
  int warningCard;
+ int nextCue;
+ static readonly float[] paperTimes={1.21f,3.76f,4.37f,4.98f,6.43f,6.77f,7.11f};
  bool cursePlayed;
  static readonly int[] cardColors=[0xbdcbc9,0x68b8ef,0xc18afb,Gold,0xff7368];
  float dealAt,highlightAt; int shownCard; string shownOffer;
@@ -45,13 +47,13 @@ internal sealed class Dashboard {
    float now=UnityEngine.Time.unscaledTime;
    string offer=(data.TryGetProperty("pmcId",out var owner)?owner.GetString():"")+"|"+cards.GetRawText();
    if(offer!=shownOffer){
-    cursePlayed=false;warningCard=0;shownOffer=offer;dealAt=selected==0?now:now-9;shownCard=selected;highlightAt=now-1;
+    nextCue=0;cursePlayed=false;warningCard=0;shownOffer=offer;dealAt=selected==0?now:now-9;shownCard=selected;highlightAt=now-1;
    }
    if(selected!=shownCard){shownCard=selected;highlightAt=now;}
    float elapsed=now-dealAt;
    bool running=elapsed<7.44f;
    if(UI.Small(1090,164,146,running?Tx("跳过动画","Skip","Пропустить"):Tx("重播动画","Replay","Повторить"))){
-    warningCard=0;cursePlayed=running;dealAt=running?now-9:now;return;
+    warningCard=0;nextCue=0;cursePlayed=running;dealAt=running?now-9:now;return;
    }
    var rarities=Words34("普通|稀有|史诗|传说|诅咒","Common|Rare|Epic|Legendary|Cursed","Обычная|Редкая|Эпическая|Легендарная|Проклятая");
    if(warningCard!=0){
@@ -64,6 +66,10 @@ internal sealed class Dashboard {
     ActionButton(360,534,320,Tx("返回","Back","Назад"),true,()=>warningCard=0);
     ActionButton(760,534,320,Tx("确认承担风险","Accept risk","Принять риск"),true,()=>{warningCard=0;send("card",risk,1,1);},0xef776c);
     return;
+   }
+   while(running&&nextCue<paperTimes.Length&&elapsed>=paperTimes[nextCue]){
+    int cue=nextCue++;
+    if(elapsed-paperTimes[cue]<.16f)SoundFx.Paper(cue==0?0:cue<4?1:2);
    }
    UI.Shuffle(elapsed);
    if(elapsed>=3.37f&&elapsed<5.64f)
@@ -840,15 +846,15 @@ internal sealed class Dashboard {
   }
   var sold=s.GetProperty("BazaarSold");
   bool Taken(int id)=>Market.Twitch(id)&&BoxLeft(id)==0||sold.EnumerateArray().Any(v=>v.GetInt32()==id);
-  int selectedDay=-1,remaining=0;
-  for(int i=0;i<18;i+=3){
+  int selectedDay=-1,remaining=0,count=offers.GetArrayLength()/3;
+  for(int i=0;i<count*3;i+=3){
    int id=offers[i].GetInt32();
    if(id==product)selectedDay=i;
    if(!Taken(id))remaining++;
   }
   if(selectedDay<0){selectedDay=0;product=offers[0].GetInt32();Reset();}
-  UI.Label(288,232,125,32,"0"+remaining+"   /   06",14,Dim,2);
-  for(int k=0;k<6;k++){
+  UI.Label(288,232,125,32,"0"+remaining+"   /   0"+count,14,Dim,2);
+  for(int k=0;k<count;k++){
    int i=k*3,id=offers[i].GetInt32(),x=57+k%2*182,y=274+k/2*127;
    bool taken=Taken(id),focus=id==product,hot=UI.Hover(x,y,175,120);
    UI.Fill(x,y,175,120,focus?Sea:hot?Dim:Edge);
@@ -887,7 +893,8 @@ internal sealed class Dashboard {
   UI.Fill(1371-old.Length*8,584,old.Length*8,1,Dim);
   UI.Label(1069,614,190,32,balance<cost?L("还差","Short by"):L("兑换后余额","Remaining"),14,Dim);
   UI.Label(1254,614,117,32,Math.Abs(balance-cost)+" TC",14,Text,2);
-  ActionButton(57,659,357,fee==0?L("换一批    /    今日免费 1 次","Reroll   /   1 free today"):confirm==-2?L("确认扣除 15 TC","Confirm 15 TC"):L("刷新   /   15 TC","Reroll   /   15 TC"),balance>=fee,()=>{
+  bool refresh=!data.TryGetProperty("canRefresh",out var available)||available.GetBoolean();
+  ActionButton(57,659,357,!refresh?Tx("暂无新商品","No new items","Нет новых товаров"):fee==0?L("换一批    /    今日免费 1 次","Reroll   /   1 free today"):confirm==-2?L("确认扣除 15 TC","Confirm 15 TC"):L("刷新   /   15 TC","Reroll   /   15 TC"),refresh&&balance>=fee,()=>{
    if(fee>0&&confirm!=-2){confirm=-2;return;}Reset();send("bazaar",-1,roll,day);
   },Sea);
   ActionButton(1069,659,302,gone?L("已售出","Sold"):balance<cost?L("余额不足","Insufficient"):confirm==product?L("确认扣除 ","Confirm ")+cost+" TC":L("兑换商品","Redeem"),!gone&&balance>=cost,()=>{
@@ -899,7 +906,7 @@ internal sealed class Dashboard {
   int[] first=[6,16,modern?2:1,23,132],end=[14,22,6,31,140];
   string[] cats=[L("弹药","Ammo"),L("箱子","Cases"),L("补给","Supply"),L("文件","Docs"),L("配件","Mods"),modern?Tr32("医疗","Medical","Медицина"):L("针剂","Stims"),L("组合包","Kits"),L("特供","Deals"),L("每日黑市","Market")];
   bool supported=data.TryGetProperty("deals",out var specials)&&specials.GetArrayLength()==6;
-  bool daily=data.TryGetProperty("bazaar",out var offers)&&offers.GetArrayLength()==18;
+  bool daily=data.TryGetProperty("bazaar",out var offers)&&offers.GetArrayLength() is >0 and <=18 && offers.GetArrayLength()%3==0;
   if(!daily&&category==8||!supported&&category>=5){category=0;product=31;Reset();}
   if(category!=8){
    UI.Image(38,48,205,384,528);UI.Image(38,1008,156,384,577);

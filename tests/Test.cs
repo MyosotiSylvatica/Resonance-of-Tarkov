@@ -165,6 +165,10 @@ class Test{
  market29=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(market29));
  Check(rows29.SequenceEqual(market29.Bazaar("p",fees29))&&!market29.TradeDaily("p",fees29,120,0,rows29[0],out _),"persisted stock");
  Check(market29.TradeDaily("p",fees29,120,0,-1,out int free29)&&free29==0&&!market29.TradeDaily("p",fees29,120,0,-1,out _)&&market29.TradeDaily("p",fees29,120,1,-1,out int paid29)&&paid29==15,"market refresh");
+ Check(!market29.Bazaar("p",fees29).Where((_,i)=>i%3==0).Contains(rows29[0]),"reroll excludes sold");
+ var limited35=new State{Peak=1};limited35.Roll(120);
+ limited35.BazaarSold=new(Enumerable.Range(0,190).Except(new[]{140,141}));
+ Check(limited35.TradeDaily("p",fees29,120,0,-1,out _)&&limited35.Bazaar("p",fees29).Length==6&&!limited35.TradeDaily("p",fees29,120,1,-1,out _),"partial shelf no wasted fee");
  market29.Rp=7000;market29.Roll(121);market29.Rp=2800;market29.Roll(121);
  Check(market29.BazaarSold.Count==0&&market29.BazaarRoll==0&&market29.HonorStars==2&&!market29.ClaimStar(2)&&market29.ClaimStar(1)&&!market29.ClaimStar(1)&&market29.ClaimStar(2)&&!market29.ClaimStar(3),"daily reset and honor dedup");
  var a=new State();var b=new State();
