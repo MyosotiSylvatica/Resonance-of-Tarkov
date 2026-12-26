@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.31.5",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.31.6",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}

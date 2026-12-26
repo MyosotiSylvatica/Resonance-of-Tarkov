@@ -177,6 +177,12 @@ class Test{
   Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(idx)).Effects.First().Multiplicator==mult,"effect multiplier "+idx);
  foreach(var (idx,lvl) in new[]{(21,51),(30,20),(36,40),(37,40),(38,40)})
   Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(idx)).Effects.First().IntValue==lvl,"skill floor "+idx);
+ foreach(var idx in new[]{19,29}){
+  var filter=db.Personal.Single(v=>v.Id.ToString()==S2.Id(idx)).Effects.First().ItemFilter.Include;
+  Check(filter.Count()==4&&filter.All(v=>Season.ProvisionPerk(v.Value.ToString())==idx),"provision mapping "+idx);
+  Check(S2.Managed(S2.Id(idx))&&S2.Native(1,new[]{idx}).Single()==Season.Ids[idx],"legacy provision "+idx);
+ }
+ Check(Season.ProvisionPerk("water")==-1&&S2.Native(2,new[]{16,19,29}).SequenceEqual(new[]{S2.Id(16)}),"retain allergy without double buffs");
  var fish314=db.Personal.Single(v=>v.Id.ToString()==S2.Id(29)).Effects.First();
  Check(fish314.ItemFilter.Include.Count()==4&&fish314.SubEffects.HealthRegeneration.Amount==2&&fish314.SubEffects.HealthRegeneration.DurationSeconds==600&&fish314.SubEffects.HydrationRecovery.Amount==15,"fish effects");
  var keys312=db.Personal.Single(v=>v.Id.ToString()==S2.Id(28)).Effects.First();

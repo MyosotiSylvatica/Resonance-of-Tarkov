@@ -1,5 +1,25 @@
 # Changelog / 更新日志
 
+## 0.31.6 — Juice and canned fish perk fixes
+
+Both perks now check the item your PMC consumes in a raid directly. Existing selections carry over.
+
+- With the juice perk, apple, grapefruit, Vita or Russian Army pineapple juice grants 240 seconds of pain relief.
+- With the canned fish perk, humpback salmon, herring, Pacific saury or sprats restore 15 hydration immediately and regenerate 2 HP per second for 600 seconds.
+- Effects apply only to the PMC consuming the item. Added protection against duplicate triggers in the same frame and diagnostic logs for both perks.
+
+Back up your profile, update the server and all Fika clients, then restart both. Offline tests passed for all eight item mappings. Live raid and Fika testing are still pending.
+
+### 中文更新说明
+
+两项词条改为直接识别战局中本人 PMC 食用的物品，原有配点保留，无需重选。
+
+- **好果汁**　饮用苹果汁、西柚汁、Vita 果汁或军用菠萝汁后，获得 240 秒镇痛。
+- **水手情怀**　食用 Humpback 鲑鱼、鲱鱼、太平洋秋刀鱼或西鲱鱼罐头后，立即恢复 15 点水分，并每秒回复 2 HP，持续 600 秒。
+- 增加同一帧重复触发保护和效果日志。加成仅作用于食用者。
+
+请备份存档，同步更新服务端和所有 Fika 客户端并重启。8 种物品的离线匹配测试已通过，尚未进行实战和 Fika 联测。
+
 ## 0.31.5 — Perk points, carry limits and trader prices
 
 - Eleven drawbacks now grant more points. Hemophilia and Osteoporosis each grant 3 points, while thirst and chronic fatigue each grant 2. Existing builds keep their selections and receive the extra points automatically.

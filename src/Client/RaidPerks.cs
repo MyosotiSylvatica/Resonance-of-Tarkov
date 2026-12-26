@@ -29,7 +29,7 @@ internal static class RaidPerks {
   UnityEngine.Debug.Log($"[Resonance] PMC role={role} {label} {before:0.####} -> {after:0.####}");
  }
  internal static bool Recon=>role==3&&local&&local.IsYourPlayer&&local.HealthController?.IsAlive==true;
- internal static void EndRaid(){initialized=false;iron=steady=false;role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
+ internal static void EndRaid(){lastProvision=null;initialized=false;iron=steady=false;role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
  internal static void BeginRaid(JsonElement state){
   if(initialized)return;
   Sync(state);
@@ -183,6 +183,30 @@ internal static class RaidPerks {
   if(__result||!initialized||!local||!Has(38)||!local.IsYourPlayer||local.RaidId!=__0)return;
   if(local.HandsController?.Item?.TryCast<EFT.InventoryLogic.Weapon>()?.MalfState?.Pointer==__instance.Pointer)__result=true;
  }
+ // Both callbacks can run for one use. Only the consuming PMC owns this effect.
+ static string lastProvision;
+ static int lastFrame;
+ static void Provision(ActiveHealthController __instance,EFT.InventoryLogic.Item __0){
+  if(!initialized||__0==null||(!Has(19)&&!Has(29)))return;
+  try{
+   var perk=Season.ProvisionPerk(__0.StringTemplateId);
+   if(perk<0||!Has(perk))return;
+   var world=Singleton<GameWorld>.Instance;
+   var p=world?world.MainPlayer:null;
+   if(!p||!p.IsYourPlayer||p.Profile==null||p.Profile.Side==EPlayerSide.Savage||
+      p.ActiveHealthController?.Pointer!=__instance.Pointer||!__instance.IsAlive)return;
+   var id=__0.Id;
+   if(lastFrame==Time.frameCount&&lastProvision==id)return;
+   lastFrame=Time.frameCount;lastProvision=id;
+   bool ok;
+   if(perk==19)ok=__instance.ApplyPerkPainkiller(240f);
+   else{
+    __instance.ChangeHydration(15f,null);
+    ok=__instance.ApplyPerkTimedRates<ActiveHealthController.PerkHealthRegenerationEffect>(2f,0f,0f,600f);
+   }
+   UnityEngine.Debug.Log($"[Resonance] provision perk={perk} tpl={__0.StringTemplateId} timedEffect={ok}");
+  }catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] provision: "+ex.Message);}
+ }
  public static void Install(Action<string> log){
   var h=new Harmony("sptecho.seasons.personal");
   void Patch(Type t,string name,string handler,bool after=false,Type[] args=null){
@@ -197,6 +221,8 @@ internal static class RaidPerks {
    Patch(typeof(EFT.InventoryLogic.Weapon.MalfunctionState),methodName,nameof(Known),true,new[]{typeof(int)});
   Patch(typeof(MatchMakerSideSelectionScreen),"get_ScavAvailable",nameof(Scav),true);
   Patch(typeof(MatchMakerSideSelectionScreen),"SetSelectedSide",nameof(Side));
+  Patch(typeof(ActiveHealthController),"ApplyPerkItemUseEffects",nameof(Provision),true);
+  Patch(typeof(ActiveHealthController),"DoMedEffect",nameof(Provision),true);
   Patch(typeof(ActiveHealthController),"DoBleed",nameof(Bleed),false,new[]{typeof(bool),typeof(EBodyPart)});
   foreach(var show in typeof(InventoryScreen).GetMethods(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly).Where(m=>m.Name=="Show"))
    Patch(typeof(InventoryScreen),"Show",nameof(InventoryOpened),false,show.GetParameters().Select(p=>p.ParameterType).ToArray());
