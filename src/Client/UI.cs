@@ -55,6 +55,31 @@ internal static class UI{
   GUI.DrawTexture(new Rect(x,y,w,30),bands[i]);
  }
  static GUIStyle style,navZh,navEn;
+ // Match the active Unity font and padding. Reuse measurements across repaint events.
+ static readonly System.Collections.Generic.Dictionary<(string,int,int,int,bool),int> fitted=new();
+ static GUIContent probe;
+ static int FitRussian(GUIStyle target,string text,int width,int height,int requested,bool single=false){
+  if(string.IsNullOrEmpty(text)||width<=0||height<=0)return requested;
+  var key=(text,width,height,requested,single);
+  if(fitted.TryGetValue(key,out var cached))return cached;
+  probe??=new GUIContent();
+  probe.text=text;
+  int size=requested;
+  var wrap=target.wordWrap;
+  try{
+   for(;size>11;size--){
+    target.fontSize=size;
+    target.wordWrap=false;
+    var plain=target.CalcSize(probe);
+    if(plain.x<=width-4&&plain.y<=height-2)break;
+    if(single||height<2*size+3)continue;
+    target.wordWrap=true;
+    if(target.CalcHeight(probe,width-4)<=height-2)break;
+   }
+  }finally{target.wordWrap=wrap;probe.text="";}
+  if(fitted.Count>=2048)fitted.Clear();
+  return fitted[key]=size;
+ }
  static Font navFont;
  public static void NavLabel(int x,string text,bool selected,bool hover){
   if(Event.current.type!=EventType.Repaint)return;
@@ -73,7 +98,7 @@ internal static class UI{
    }
   }
   text=Language.Text(text);
-  nav.fontSize=en?Math.Min(17,Math.Max(12,174/Math.Max(1,text.Length))):20;
+  nav.fontSize=Language.Russian?FitRussian(nav,text,108,34,17,true):en?Math.Min(17,Math.Max(12,174/Math.Max(1,text.Length))):20;
   nav.normal.textColor=Tint(selected?0xfffce8:hover?0xf3f3e9:0xc0cac6);
   GUI.Label(new Rect(x,30,108,selected?34:36),text,nav);
  }
@@ -102,9 +127,10 @@ internal static class UI{
  public static void Label(int x,int y,int w,int h,string label,int size,int c,int align=0){
   if(Event.current.type!=EventType.Repaint)return;
   if(!(x==725||x==869||x==671||x==535||x==65&&y==207))label=Language.Text(label);
-  if(Language.English&&label!=null&&label.Length*size*0.54>w&&h<2.4*size)size=Math.Max(11,(int)(w/(label.Length*0.54)));
+  if(Language.English&&!Language.Russian&&label!=null&&label.Length*size*0.54>w&&h<2.4*size)size=Math.Max(11,(int)(w/(label.Length*0.54)));
   style??=new GUIStyle(GUI.skin.label);
-  style.fontSize=size;style.richText=false;style.wordWrap=true;style.clipping=TextClipping.Clip;
+  style.richText=false;style.wordWrap=true;style.clipping=TextClipping.Clip;
+  style.fontSize=Language.Russian?FitRussian(style,label,w,h,size):size;
   style.alignment=align==0?TextAnchor.MiddleLeft:align==1?TextAnchor.MiddleCenter:TextAnchor.MiddleRight;
   style.normal.textColor=Tint(c);
   GUI.Label(new Rect(x,y,w,h),label,style);

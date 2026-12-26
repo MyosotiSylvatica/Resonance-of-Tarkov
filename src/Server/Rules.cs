@@ -5,6 +5,7 @@ namespace Echo;
 public record Raid(string Id,int Xp,int Kills,int Boss,string Result,string Map,int Event=0,int Infected=0,int Seconds=0,int Pmc=0,int Scav=0);
 public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null);
 public class State {
+ public Dictionary<string,SkillLease> SkillBackup{get;set;}=new();
  public List<SquadResult> TeamLog{get;set;}=new();
  public string LatestGroup{get;set;}="";
  public int[] Delivered{get;set;}=new int[8];
@@ -210,3 +211,48 @@ public static class InfectionLoot {
 }
 
 
+
+public sealed record SkillLease(double Original,double Applied,bool Frozen);
+public static class SkillPresets {
+ static string[] fixedIds=Array.Empty<string>(), frozenIds=Array.Empty<string>();
+ public static void Load(SPTarkov.Server.Core.Models.Eft.Seasons.SeasonalPerksResponse db){
+  var effects=db.Personal.Single(p=>p.Id.ToString()==Season.Ids[31]).Effects;
+  fixedIds=effects.Single(e=>e.EffectId=="skill_level_preset").SkillIds.ToArray();
+  frozenIds=effects.Single(e=>e.EffectId=="skill_not_growing").SkillIds.ToArray();
+ }
+ public static bool Plan(State s,IEnumerable<SPTarkov.Server.Core.Models.Eft.Common.Tables.CommonSkill> skills,bool active,out Action commit){
+  commit=null;
+  bool strong=active&&s.Perks.Contains(30),equal=active&&s.Perks.Contains(31);
+  if(strong&&equal)return false;
+  if(!strong&&!equal&&s.SkillBackup.Count==0)return true;
+  if(skills==null||equal&&fixedIds.Length==0)return false;
+  var targets=new Dictionary<string,double>();
+  if(strong)targets["Strength"]=targets["Endurance"]=s.PerkMode==2?2000:1500;
+  if(equal){
+   foreach(var id in frozenIds)targets[id]=-1;
+   foreach(var id in fixedIds)targets[id]=s.PerkMode==2?3000:2500;
+  }
+  var next=new Dictionary<string,SkillLease>();
+  var writes=new List<Action>();
+  var seen=new HashSet<string>();
+  foreach(var skill in skills){
+   var id=skill.Id.ToString();
+   bool wanted=targets.TryGetValue(id,out double target);
+   bool leased=s.SkillBackup.TryGetValue(id,out var saved);
+   if(!wanted&&!leased)continue;
+   if(!seen.Add(id)||!double.IsFinite(skill.Progress)||skill.Progress<0)return false;
+   // Preserve earned XP above the temporary floor, never bank frozen gains.
+   double real=!leased?skill.Progress:saved.Original+(saved.Frozen?0:Math.Max(0,skill.Progress-saved.Applied));
+   double value=real;
+   if(wanted){
+    value=equal?(target<0?real:target):Math.Max(real,target);
+    next[id]=new(real,value,equal);
+   }
+   if(value!=skill.Progress)writes.Add(()=>skill.Progress=value);
+  }
+  if(next.Count!=targets.Count||s.SkillBackup.Keys.Any(k=>!seen.Contains(k)))return false;
+  if(writes.Count>0||next.Count!=s.SkillBackup.Count||next.Any(k=>s.SkillBackup.GetValueOrDefault(k.Key)!=k.Value))
+   commit=()=>{foreach(var write in writes)write();s.SkillBackup=next;};
+  return true;
+ }
+}

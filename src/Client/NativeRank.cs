@@ -36,7 +36,7 @@ internal static class NativeRank {
  static void Caption(SeasonsSeasonRewardsTab __instance){
   season=__instance;
   if(season._infoCaptionLabel){
-   season._infoCaptionLabel.text=Language.English?"PvE PMC  /  Complete the listed requirements to unlock trader offers":"普通 PMC  /  满足所列任务及等级条件后自动解锁商人交易";
+   season._infoCaptionLabel.text=Language.Russian?"ЧВК PvE / Выполните условия для открытия предложений торговцев":Language.English?"PvE PMC  /  Complete the listed requirements to unlock trader offers":"普通 PMC  /  满足所列任务及等级条件后自动解锁商人交易";
    season._infoCaptionLabel.color=new Color(.54f,.85f,.75f);
   }
  }
@@ -46,7 +46,7 @@ internal static class NativeRank {
   var id=__instance._reward.Template.Id.ToString();
   if(!traders.TryGetValue(id,out var trader))return;
   details=__instance;
-  var label=unlocked.Contains(id)?(Language.English?"Unlocked / ":"已解锁 / ")+trader:(Language.English?"Auto unlock / ":"达标自动解锁 / ")+trader;
+  var label=unlocked.Contains(id)?(Language.Russian?"Открыто / ":Language.English?"Unlocked / ":"已解锁 / ")+trader:(Language.Russian?"Автоматически / ":Language.English?"Auto unlock / ":"达标自动解锁 / ")+trader;
   __instance._obtainButton.SetAvailability(false,label);
   __instance._obtainButton.SetLabel(label);
  }
@@ -122,9 +122,9 @@ internal static class NativeRank {
   UI.Fill(58,535,3,183,0x7ce1c0);
   UI.RankIcon(rank,75,547,77);
   UI.Label(165,544,290,30,"RESONANCE    /    S01",14,0x7ce1c0);
-  UI.Label(165,572,288,44,(en?Market.English:Market.Titles)[rank]+"    "+points+" RP",21,0xe6e6d9);
-  UI.Label(77,629,118,36,en?"Items sent":"实物已发放",15,0xa1b3b6);
-  UI.Label(77,666,375,34,(en?"Cosmetics unlocked   ":"已解锁外观   ")+owned.Count+" / 5",15,0x7ce1c0);
+  UI.Label(165,572,288,44,Language.Local((en?Market.English:Market.Titles)[rank])+"    "+points+" RP",21,0xe6e6d9);
+  UI.Label(77,629,118,36,Language.Russian?"Отправлено":en?"Items sent":"实物已发放",15,0xa1b3b6);
+  UI.Label(77,666,375,34,(Language.Russian?"Открыто обликов   ":en?"Cosmetics unlocked   ":"已解锁外观   ")+owned.Count+" / 5",15,0x7ce1c0);
   string[] roman={"I","II","III","IV","V","VI","VII"};
   for(int i=0;i<7;i++){
    UI.Fill(193+38*i,630,34,34,Got(i)?0x296050:0x1a2a30);

@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text.Json;
 namespace Echo;
 internal sealed class Dashboard {
- static string L(string zh,string en)=>Language.English?en:zh;
+ static string L(string zh,string en)=>Language.English?Language.Local(en):zh;
  const int Ink=0x10191d,Text=0xe9e9d9,Dim=0x9cafb0,Gold=0xf4bd63,Sea=0x80dcc4,Edge=0x34454b;
  int tab,page,slot,lane,product=31,category=8,confirm=-1,option=-1;
  bool located;
@@ -11,7 +11,8 @@ internal sealed class Dashboard {
  int level,balance;
  bool elite,busy;
  Action<string,int,int,int> send;
- static string[] ranks=>Language.English?Market.English:Market.Titles;
+ static readonly string[] ruRanks=["Новобранец I","Выживший II","Ветеран III","Беспощадный IV","Возрождённый V","Посвящённый VI","Проводник VII"];
+ static string[] ranks=>Language.Russian?ruRanks:Language.English?Market.English:Market.Titles;
  bool Got(string key)=>s.GetProperty("Receipts").EnumerateArray().Any(x=>x.GetString()==key);
  bool gear,details;int qty=1,lootPage;
  public void Reset(){qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
@@ -76,7 +77,7 @@ internal sealed class Dashboard {
   }
   UI.Label(1280,30,112,36,"返回",23,UI.Hover(1280,30,112,36)?Sea:Text,2);
   if(UI.Hit(1280,30,112,36)){close();return;}
-  UI.Label(44,746,90,36,"中 / EN",16,Dim);
+  UI.Label(44,746,90,36,"中 / EN / RU",13,Dim);
   if(UI.Hit(44,746,90,36))Language.Toggle();
   UI.Label(150,746,96,36,"刷新",16,UI.Hover(150,746,96,36)?Sea:Dim);
   if(UI.Hit(150,746,96,36)&&!busy){Reset();send("view",-1,0,0);}
@@ -133,7 +134,7 @@ internal sealed class Dashboard {
  static void Tag(int i,int x,int y,int w){
   UI.Band(i,x,y,w,hue[i],endHue[i]);
   if(i>=18)UI.Fill(x+1,y+29,(int)((w-1)*(.65f+.34f*UnityEngine.Mathf.Sin(UnityEngine.Time.unscaledTime*2))),1,hue[i]);UI.Fill(x,y,2,30,hue[i]);
-  string title=(Language.English?en:cn)[i];int size=Math.Clamp((int)((w-12)/(title.Length*(Language.English ? .64 : 1.08))),11,15);UI.Label(x+4,y,w-8,30,title,size,hue[i],1);
+  string title=Language.Local((Language.English?en:cn)[i]);int size=Math.Clamp((int)((w-12)/(title.Length*(Language.English ? .64 : 1.08))),11,15);UI.Label(x+4,y,w-8,30,title,size,hue[i],1);
  }
  static void Identity(JsonElement row,int x,int y,int w,string name,bool compact=false){
   if(row.TryGetProperty("Title",out var t)&&t.TryGetInt32(out var i)&&i>=0&&i<20){
@@ -145,7 +146,7 @@ internal sealed class Dashboard {
   if(units*size>w-10)name=name.Substring(0,Math.Min(name.Length,Math.Max(1,(w-20)/12)))+"…";
   UI.Label(x,y,w,30,name,size,Text);
  }
- internal static string Honor(JsonElement state)=>state.ValueKind==JsonValueKind.Object&&state.TryGetProperty("Title",out var v)&&v.GetInt32() is >=0 and <20?(Language.English?en:cn)[v.GetInt32()]:"";
+ internal static string Honor(JsonElement state)=>state.ValueKind==JsonValueKind.Object&&state.TryGetProperty("Title",out var v)&&v.GetInt32() is >=0 and <20?Language.Local((Language.English?en:cn)[v.GetInt32()]):"";
  int viewed;
  void Board(int x,int y,int w,int h){
   UI.Image(38,x,y,w,h);
@@ -746,7 +747,7 @@ internal sealed class Dashboard {
   int current=supported?saved.GetInt32():0,price=current==0?0:30,rev=s.GetProperty("Revision").GetInt32();
   bool unlocked=supported&&level>=5&&data.GetProperty("day").GetInt32() is >=0 and <60;
   if(foxRevision!=rev){foxRevision=rev;previewRole=current-1;confirm=-1;}
-  LineText(363,181,1032,!supported?L("请更新服务端至 0.30.0","Requires server 0.30.0"):!unlocked?L("赛季期间通行证 5 级解锁","Available at pass level 5 during the season"):current==0?L("首次选择免费   /   之后每次切换 30 TC   /   下局 PMC 生效","First choice free   /   Changes cost 30 TC   /   Next PMC raid"):L("仅可装备一项   /   战局外切换   /   下局 PMC 生效","One active role   /   Switch outside raids   /   Next PMC raid"),Sea,15,2);
+  LineText(363,181,1032,!supported?L("请更新服务端至 0.30.1","Requires server 0.30.1"):!unlocked?L("赛季期间通行证 5 级解锁","Available at pass level 5 during the season"):current==0?L("首次选择免费   /   之后每次切换 30 TC   /   下局 PMC 生效","First choice free   /   Changes cost 30 TC   /   Next PMC raid"):L("仅可装备一项   /   战局外切换   /   下局 PMC 生效","One active role   /   Switch outside raids   /   Next PMC raid"),Sea,15,2);
   for(int i=0;i<3;i++){
    int x=44+457*i;
    if(UI.Hit(x,225,437,425)&&!busy){previewRole=i;confirm=-1;}
@@ -814,13 +815,13 @@ internal sealed class Dashboard {
   bool second=data.TryGetProperty("modifiers",out var mods)&&mods.ValueKind==JsonValueKind.Array;
   var rows=second?mods.EnumerateArray().ToArray():Array.Empty<JsonElement>();
   var costs=second?rows.Select(r=>r.GetProperty("cost").GetInt32()).ToArray():Season.Costs;
-  var perks=second?rows.Select(r=>r.GetProperty(Language.English?"en":"zh").GetString()).ToArray():Language.English?Season.En:Season.Zh;
+  var perks=second?rows.Select(r=>Language.Local(r.GetProperty(Language.English?"en":"zh").GetString())).ToArray():Language.English?Season.En:Season.Zh;
   bool Custom(int i)=>second&&(i==32||i>=34);
   string Name(int i)=>Custom(i)?perks[i].Split('·')[0]:PerkBook.Get(i,Language.English)?.Name??perks[i];
-  string Summary(int i)=>Custom(i)?perks[i].Split('·').Last():perks[i];
+  string Summary(int i)=>Custom(i)?perks[i].Split('·').Last():Language.Local(perks[i]);
   bool Conflict(int i,int j)=>second?rows[i].GetProperty("conf").EnumerateArray().Any(t=>t.GetInt32()==j):Season.Conflict(i,j);
   int Status(int i)=>second?rows[i].GetProperty("status").GetInt32():i==20||i==24||i==32?2:1;
-  string Badge(int i)=>Status(i) switch{0=>L("未开放","Unavailable"),1=>L("原生待验证","Native, unverified"),2=>L("服务端","Server"),4=>L("客户端待验证","Client, unverified"),_=>L("部分待验证","Partial, unverified")};
+  string Badge(int i)=>i is 30 or 31?L("重登生效","Relog required"):Status(i) switch{0=>L("未开放","Unavailable"),1=>L("原生待验证","Native, unverified"),2=>L("服务端","Server"),4=>L("客户端待验证","Client, unverified"),_=>L("部分待验证","Partial, unverified")};
   void Icon(int i,int x,int y,int size){
    if(!Custom(i))UI.PerkIcon(i,x,y,size);
    else UI.Label(x,y,size,size,Status(i)==0?"—":costs[i]>0?"+":"−",24,costs[i]>0?Gold:Sea,1);
@@ -865,12 +866,13 @@ internal sealed class Dashboard {
   Icon(focus,984,242,48);
   UI.Label(1050,236,320,32,Name(focus),20,Text);
   UI.Label(1050,266,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts"),15,costs[focus]>0?Gold:Sea);
-  UI.Label(985,291,384,72,"S"+lastMode+" · "+Badge(focus)+" / "+(info?.Detail??Summary(focus)),15,Text);
+  int extraHeight=Language.Russian?30:0;
+  UI.Label(985,291,384,72+extraHeight,"S"+lastMode+" · "+Badge(focus)+" / "+(info?.Detail??Summary(focus)),15,Text);
   var conflicts=Enumerable.Range(0,costs.Length).Where(j=>Conflict(focus,j)).Select(j=>Name(j)).ToArray();
-  UI.Label(985,362,384,58,conflicts.Length==0?L("无互斥词条","No conflicts"):L("互斥 · ","Conflicts · ")+string.Join(" / ",conflicts),14,Gold);
-  UI.Fill(986,429,382,1,Edge);
-  UI.Label(990,434,380,40,L("剩余点数  ","Points left  ")+points+"     /     XP +"+(Boost26*3+Math.Min(40,Picks.Sum(i=>Math.Max(0,costs[i]))*5))+"%",18,points<0?Gold:Sea);
-  UI.Label(990,470,370,44,"保存费用    "+price+" TC",18,Gold);
+  UI.Label(985,364+extraHeight,384,58,conflicts.Length==0?L("无互斥词条","No conflicts"):L("互斥 · ","Conflicts · ")+string.Join(" / ",conflicts),14,Gold);
+  UI.Fill(986,429+extraHeight,382,1,Edge);
+  UI.Label(990,434+extraHeight,380,34,L("剩余点数  ","Points left  ")+points+"     /     XP +"+(Boost26*3+Math.Min(40,Picks.Sum(i=>Math.Max(0,costs[i]))*5))+"%",18,points<0?Gold:Sea);
+  UI.Label(990,470+extraHeight,370,34,"保存费用    "+price+" TC",18,Gold);
   if(!busy&&UI.Small(990,538,172,"还原已保存")){Picks=current;confirm=-1;return;}
   if(!busy&&UI.Small(1175,538,184,"清空选择")){Picks=[];confirm=-1;return;}
   foreach(int idx in new[]{20,24}){
@@ -947,7 +949,7 @@ internal sealed class Dashboard {
     int y=280+i*56;
     UI.Fill(945,y,438,53,i==r?0x264944:0x17262b);UI.RankIcon(i,950,y+4,44);
     UI.Label(1001,y,272,26,ranks[i]+"   "+i*500+" RP   /   "+perks[i],12,i<=peak?Sea:Dim);
-    UI.Label(1001,y+24,272,26,(Language.English?Season.RankEn:Season.RankZh)[i]+(i==0?"":"   +"+new[]{0,30,50,80,120,200,200}[i]+" TC"),12,Dim);
+    UI.Label(1001,y+24,272,26,Language.Local((Language.English?Season.RankEn:Season.RankZh)[i])+(i==0?"":"   +"+new[]{0,30,50,80,120,200,200}[i]+" TC"),12,Dim);
     bool taken=Got("rank-"+i),ready=i<=peak&&(i>0||data.GetProperty("played").GetBoolean());
     if(!taken&&ready)ActionButton(1278,y+3,99,L("领取","Claim"),!busy,()=>send("rank",i,0,0),Sea);
     else UI.Label(1278,y,99,52,taken?L("已领取","Claimed"):L("未解锁","Locked"),13,Dim,1);

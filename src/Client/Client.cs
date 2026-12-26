@@ -9,7 +9,7 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
 namespace Echo;
-[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.30.0")]
+[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.30.1")]
 public sealed class Client:BasePlugin{
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -21,7 +21,9 @@ public sealed class Client:BasePlugin{
   if(Environment.CommandLine.Contains("-batchmode",StringComparison.OrdinalIgnoreCase))return;
   Pulse.flip=Config.Bind("Interface","Flip UAV vertically",false,"Flip only the UAV mask vertically / 仅上下翻转 UAV 轮廓");
   var english=Config.Bind("Interface","English",false,"Use English instead of Chinese");
-  Language.English=english.Value;Language.Persist=value=>english.Value=value;
+  var russian=Config.Bind("Interface","Russian",false,"Русский язык / Overrides English");
+  Language.Russian=russian.Value;Language.English=english.Value||russian.Value;
+  Language.Persist=(en,ru)=>{english.Value=en;russian.Value=ru;};
   var dataDir=Path.Combine(BepInEx.Paths.GameRootPath,"SPT_Runtime","SPT_Data");
   Task.Run(()=>PerkBook.Load(dataDir));
   Task.Run(Keys);
@@ -49,7 +51,7 @@ public sealed class Client:BasePlugin{
       server.Start();
       _=Serve();
      }
-     Process.Start(new ProcessStartInfo(origin+(Language.English?"/en#":"/#")+token){UseShellExecute=true});
+     Process.Start(new ProcessStartInfo(origin+(Language.Russian?"/ru#":Language.English?"/en#":"/#")+token){UseShellExecute=true});
     }catch(Exception ex){Log.LogError(ex.Message);}
    }
    held=down;
@@ -65,12 +67,12 @@ public sealed class Client:BasePlugin{
     res.Headers["X-Frame-Options"]="DENY";
     if(r.Url.GetLeftPart(UriPartial.Authority)!=origin){res.StatusCode=403;continue;}
     byte[] bytes;
-    if((r.RawUrl=="/"||r.RawUrl=="/en")&&r.HttpMethod=="GET"){
+    if((r.RawUrl=="/ru"||r.RawUrl=="/"||r.RawUrl=="/en")&&r.HttpMethod=="GET"){
      res.ContentType="text/html; charset=utf-8";
-     bytes=File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(typeof(Client).Assembly.Location),r.RawUrl=="/en"?"Pass.en.html":"Pass.html"));
-    }else if((r.RawUrl=="/perks"||r.RawUrl=="/perks/en")&&r.HttpMethod=="POST"&&r.Headers["Origin"]==origin&&r.Headers["X-Echo"]==token){
+     bytes=File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(typeof(Client).Assembly.Location),r.RawUrl=="/ru"?"Pass.ru.html":r.RawUrl=="/en"?"Pass.en.html":"Pass.html"));
+    }else if((r.RawUrl=="/perks/ru"||r.RawUrl=="/perks"||r.RawUrl=="/perks/en")&&r.HttpMethod=="POST"&&r.Headers["Origin"]==origin&&r.Headers["X-Echo"]==token){
      res.ContentType="application/json; charset=utf-8";
-     bytes=Encoding.UTF8.GetBytes(PerkBook.Web(r.RawUrl=="/perks/en"));
+     bytes=Encoding.UTF8.GetBytes(PerkBook.Web(r.RawUrl=="/perks/en",r.RawUrl=="/perks/ru"));
     }else if(r.RawUrl=="/api"&&r.HttpMethod=="POST"&&r.Headers["Origin"]==origin&&r.Headers["X-Echo"]==token&&r.ContentLength64 is >0 and <4096){
      using var reader=new StreamReader(r.InputStream);
      var payload=await reader.ReadToEndAsync();

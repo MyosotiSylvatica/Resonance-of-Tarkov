@@ -200,7 +200,7 @@ internal static class EventHud {
         goal=target.GetInt32();total=response.GetProperty("count").GetInt32();
         if(total!=shown&&(shown<goal||total<goal)){
          shown=total;
-         NotificationManager.DisplayMessageNotification(heavy?(Language.English?"Heavy infection · Est. ":"重度感染区 · 预计 ")+Math.Min(goal,total)+" / "+goal+"  ·  "+Math.Min(60,total*(goal==30?2:1))+" TC":(Language.English?"Infection · Squad kills  ":"感染区 · 清剿感染者  ")+Math.Min(goal,total)+" / "+goal,ENotificationDurationType.Default,ENotificationIconType.Note);
+         NotificationManager.DisplayMessageNotification(heavy?(Language.Russian?"Заражение · Оценка ":Language.English?"Heavy infection · Est. ":"重度感染区 · 预计 ")+Math.Min(goal,total)+" / "+goal+"  ·  "+Math.Min(60,total*(goal==30?2:1))+" TC":(Language.Russian?"Заражение · Убийства группы ":Language.English?"Infection · Squad kills  ":"感染区 · 清剿感染者  ")+Math.Min(goal,total)+" / "+goal,ENotificationDurationType.Default,ENotificationIconType.Note);
         }
        }
       }
@@ -429,7 +429,7 @@ internal static class EventHud {
    _=>"普通战局 · 本局无特殊事件"
   };
   try{
-   NotificationManager.DisplayMessageNotification("S01  /  "+text,
+   NotificationManager.DisplayMessageNotification("S01  /  "+Language.Local(text),
     kind==0?ENotificationDurationType.Default:ENotificationDurationType.Long,
     kind switch{1 or 9 or 10=>ENotificationIconType.Alert,2=>ENotificationIconType.Achievement,_=>ENotificationIconType.Note});
   }catch(Exception e){UnityEngine.Debug.LogWarning("[Resonance] native notification: "+e.Message);}

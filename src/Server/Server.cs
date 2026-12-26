@@ -26,7 +26,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.30.0",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.30.1",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -103,6 +103,8 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
      __0.ProfileInfo?.ProfileId is not MongoId account||!account.Equals(__1.ProfileInfo?.ProfileId)||__1.ExtensionData.ContainsKey(key))return;
   var st=__0.ExtensionData.TryGetValue(key,out var raw)?JsonSerializer.Deserialize<State>(raw.ToString()):new State();
   var old=__0.CharacterData.PmcData;var fresh=__1.CharacterData.PmcData;
+  st.SkillBackup.Clear();
+  if(SkillPresets.Plan(st,fresh.Skills?.Common,Day>=0&&Day<60,out var applyFresh))applyFresh?.Invoke();
   st.Revision++;st.FenceBackup=null;st.PendingReport="";
   if(rank>st.Rebirth&&st.Level>=1&&Day>=0&&Day<60&&!st.Receipts.Contains("prestige-"+rank))st.RebirthGifts.TryAdd(rank,st.Level);
   st.Rebirth=Math.Max(st.Rebirth,rank);
@@ -154,6 +156,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
   if(!File.Exists(path))File.WriteAllText(path,DateTime.UtcNow.AddHours(8).ToString("yyyy-MM-dd"));
   epoch=DateTime.ParseExact(File.ReadAllText(path).Trim(),"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
   rules=PerkRules.Load(System.IO.Path.GetDirectoryName(path));
+  if(seasons?.Perks!=null)SkillPresets.Load(seasons.Perks);
   if(rules.Season==2)S2.Install(seasons.Perks);
   var odds=EventOdds.Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"events.json"));
   rolls=new RaidEvents(odds,events,System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"rooms-s01.json"));rolls.Prune();
@@ -215,13 +218,15 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    if(parts.Length<2||!parts[1].Contains("pmc",StringComparison.OrdinalIgnoreCase)||parts[0]=="sandbox_start"||result.Result.ToString().Contains("TRANS",StringComparison.OrdinalIgnoreCase))return;
    var pmc=active.Store.GetProfile(__0).CharacterData.PmcData;
    var stats=result.Profile.Stats.Eft;
-   double rate=active.rules.SkillBoost?.25:0;
+   var skillState=active.Read(__0); double rate=active.rules.SkillBoost?.25:0;
    if(active.rules.Season==2&&active.rolls.Solo(__0.ToString(),__1.ServerId)){
     var state=active.Read(__0);
     if(state.PerkMode==2)rate+=S2.SoloRate(state.Perks);
    }
-   if(rate!=0&&result.Profile.Skills?.Common!=null&&pmc.Skills?.Common!=null){
+   var leases=skillState.SkillBackup;
+   if((rate!=0||leases.Count!=0)&&result.Profile.Skills?.Common!=null&&pmc.Skills?.Common!=null){
     foreach(var skill in result.Profile.Skills.Common){
+     if(leases.TryGetValue(skill.Id.ToString(),out var preset)&&(preset.Frozen||skill.Progress<preset.Applied)){skill.Progress=preset.Applied;continue;}
      var old=pmc.Skills.Common.FirstOrDefault(v=>v.Id==skill.Id);
      if(old!=null&&skill.Progress>old.Progress)skill.Progress+=(skill.Progress-old.Progress)*rate;
     }
@@ -459,7 +464,12 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    var extras=(req.Action=="claim"||raid==null&&req.Action=="view"&&!activity.IsInRaid(id))
     ?new[]{80,100}.Where(n=>s.Receipts.Contains($"c1-{n}")&&s.Receipts.Add($"bd-{n}")).Select(n=>new Item{Id=new MongoId(),Template=new MongoId(n==80?Market.Black80:Market.Black100),Upd=new Upd{StackObjectsCount=1}}).ToList():new List<Item>();
    bool distribute=s.RebirthGifts.Count>0&&req.Action=="view"&&raid==null&&!activity.IsInRaid(id);
-   if(modified||switching||adjust||grant||extras.Count>0||distribute||catchUp){
+   Action applySkills=null;
+   bool live=day>=0&&day<60;
+   if((req.Action=="perks"||req.Action=="view"&&!activity.IsInRaid(id))&&
+      !SkillPresets.Plan(s,pmc.Skills?.Common,live,out applySkills))
+    return Error("技能数据不完整，未扣费 / Incomplete skills, no charge");
+   if(applySkills!=null||modified||switching||adjust||grant||extras.Count>0||distribute||catchUp){
     if(distribute){
      foreach(var pair in s.RebirthGifts){
       if(!s.Receipts.Add("prestige-"+pair.Key))continue;
@@ -477,10 +487,11 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
      if(disfavored){s.FenceBackup??=fence.Standing;fence.Standing=-7;}
      else{fence.Standing=s.FenceBackup;s.FenceBackup=null;}
     }
-    if(req.Action=="perks"||switching){
+    applySkills?.Invoke();
+    if(req.Action=="perks"||switching||!live&&applySkills!=null){
      pmc.SeasonalPerks??=new();
      pmc.SeasonalPerks.RemoveAll(p=>owned.Contains(p.ToString()));
-     pmc.SeasonalPerks.AddRange(S2.Native(s.PerkMode,s.Perks).Select(x=>new MongoId(x)));
+     if(live)pmc.SeasonalPerks.AddRange(S2.Native(s.PerkMode,s.Perks).Select(x=>new MongoId(x)));
      msg="已保存，请重新登录游戏加载词条";
     }
     if(req.Action=="rank"||req.Action=="stipend"&&req.Choice==24){

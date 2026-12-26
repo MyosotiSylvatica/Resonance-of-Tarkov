@@ -44,7 +44,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
  $assets=0..46 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
  $clientRefs+=Get-Item "$root\BepInEx\interop\PlayerEnums.dll","$root\BepInEx\interop\UnityEngine.AIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Unity.TextMeshPro.dll","$root\BepInEx\interop\Diz.Binding.dll"
- BuildEcho Client $clientRefs ($assets+@('src/Client/RaidPerks.cs','src/Client/SyncWindow.cs','src/Client/NativeRank.cs','src/Client/Pulse.cs','src/Client/InfectionRig.cs','src/Client/EventHud.cs','src/Client/Client.cs','src/Client/Menu.cs','src/Client/Modal.cs','src/Client/Banner.cs','src/Shared/Catalog.cs','src/Shared/Market.cs','src/Shared/Season.cs','src/Client/Language.cs','src/Client/PerkBook.cs','src/Client/Report.cs','src/Client/Dashboard.cs','src/Client/Inspect.cs','src/Client/UI.cs'))
+ BuildEcho Client $clientRefs ($assets+@('src/Client/RaidPerks.cs','src/Client/SyncWindow.cs','src/Client/NativeRank.cs','src/Client/Pulse.cs','src/Client/InfectionRig.cs','src/Client/EventHud.cs','src/Client/Client.cs','src/Client/Menu.cs','src/Client/Modal.cs','src/Client/Banner.cs','src/Shared/Catalog.cs','src/Shared/Market.cs','src/Shared/Season.cs','src/Client/Language.cs','/resource:web/ru.json,rot.ru.json','src/Client/PerkBook.cs','src/Client/Report.cs','src/Client/Dashboard.cs','src/Client/Inspect.cs','src/Client/UI.cs'))
 }
 
 
@@ -58,12 +58,12 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='0.30.0'
+  $version='0.30.1'
   $zip="artifacts/Resonance-of-Tarkov-$version.zip"
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $archive=[IO.Compression.ZipFile]::Open((Join-Path $PSScriptRoot "$zip.tmp"),'Create')
   try{
-   foreach($file in 'artifacts/EchoClient.dll','web/Pass.en.html','web/Pass.html','artifacts/EchoServer.dll'){
+   foreach($file in 'artifacts/EchoClient.dll','web/Pass.en.html','web/Pass.ru.html','web/Pass.html','artifacts/EchoServer.dll'){
     $prefix=if($file -like '*Server.dll'){'SPT_Runtime/user/mods/'}else{'BepInEx/plugins/'}
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Resolve-Path $file).Path,$prefix+'SPTEcho.Seasons/'+(Split-Path $file -Leaf))|Out-Null
    }

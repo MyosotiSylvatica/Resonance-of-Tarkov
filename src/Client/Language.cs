@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace Echo;
 static class Language{
  public static bool English;
- public static Action<bool> Persist {get;set;}
- public static void Toggle(){English=!English;Persist?.Invoke(English);}
+ public static bool Russian; public static Action<bool,bool> Persist {get;set;}
+ public static void Toggle(){Russian=English&&!Russian; English=Russian||!English; cache.Clear(); Persist?.Invoke(English,Russian);}
  static readonly Dictionary<string,string> words=new(){
  ["卢布"]="RUB",
  ["弹药箱"]="Ammo case",
@@ -318,13 +318,25 @@ static class Language{
  ["感染者"]="Infected"
  };
  static readonly Dictionary<string,string> cache=new();
+ static readonly Lazy<Dictionary<string,string>> translations=new(()=>{
+  using var file=typeof(Language).Assembly.GetManifestResourceStream("rot.ru.json");
+  return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>>(file);
+ });
+ public static string Local(string s){
+  if(!Russian||string.IsNullOrEmpty(s))return s;
+  var d=translations.Value;
+  if(d.TryGetValue(s,out var exact))return exact;
+  var key=s.Trim();
+  if(key.Length>0&&d.TryGetValue(key,out var word))return s.Replace(key,word);
+  return s;
+ }
  public static string Text(string value){
   if(!English||string.IsNullOrEmpty(value))return value;
   if(cache.TryGetValue(value,out var found))return found;
-  if(words.TryGetValue(value,out var exact))return exact;
+  if(words.TryGetValue(value,out var exact))return Local(exact);
   var s=Regex.Replace(value,@"(\d+)\s*万卢布","${1}0,000 RUB");
-  s=Regex.Replace(s,@"[一-鿿]+",m=>words.TryGetValue(m.Value,out var t)?t:m.Value);
+  s=Regex.Replace(s,@"[一-鿿]+",m=>words.TryGetValue(m.Value,out var t)?Local(t):m.Value);
   if(cache.Count>1024)cache.Clear();
-  return cache[value]=s.Replace("，",", ").Replace("。",". ").Replace("？","?");
+  return cache[value]=Local(s).Replace("，",", ").Replace("。",". ").Replace("？","?");
  }
 }

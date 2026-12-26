@@ -16,7 +16,7 @@ public static class Chain{
   if(batch.Keys.Any(templates.Quests.ContainsKey))return 0;
   var texts=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string[]>>(Read("ChainLabels.json"));
   foreach(var pair in locales.Global){
-   int i=pair.Key=="ch"?0:1;
+   int i=pair.Key=="ch"?0:pair.Key=="ru"?2:1;
    pair.Value.AddTransformer(dict=>{
     if(dict==null)return dict;
     foreach(var line in texts)dict[line.Key]=line.Value[i];

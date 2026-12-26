@@ -25,7 +25,7 @@ internal static class Pulse {
  static bool visible,personal;
  internal static bool Visible=>visible;
  static float duration=2.5f;
- static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
+ static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.Russian?en.Replace("Recon · Scanning 50 m every 60 seconds","Разведчик · 50 м каждые 60 с").Replace("UAV online · Scanning ","БПЛА · ").Replace(" m every 30 seconds"," м каждые 30 с").Replace("Recon · ","Разведчик · ").Replace(" AI targets within 50 m"," целей ИИ в радиусе 50 м").Replace("UAV scan · ","БПЛА · ").Replace(" infected within "," заражённых в радиусе ").Replace("UAV scan unavailable","БПЛА недоступен"):Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
  static Camera WorldCamera(){
   var manager=EFT.CameraControl.CameraManager.Instance;
   var camera=manager?.Camera;

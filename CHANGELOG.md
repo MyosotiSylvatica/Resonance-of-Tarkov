@@ -1,5 +1,35 @@
 # Changelog / 更新日志
 
+## 0.30.1 — Russian localization and skill preset fixes
+
+**SPT 5.0.x · Fika compatible.** Back up your profiles before updating. The ZIP contains both components. Install the SPT_Runtime folder on the server and the BepInEx folder on each client, including the host. Restart both.
+
+### Skill perks
+- Hercules now raises Strength and Endurance to at least level 15 in S1 or 20 in S2. Higher levels stay intact. Removing the perk keeps XP earned above the temporary starting level.
+- The equalizer perk now fixes the listed skills at level 25 in S1 or 30 in S2. Crafting stops gaining XP without changing its level. Removing the perk restores the original progress.
+- The two perks remain mutually exclusive. Existing users can refresh the pass in the main menu and restart the game. No paid reset is needed.
+
+### Russian support
+- Use **中 / EN / RU** to switch between Chinese, English and Russian. The game remembers your selection.
+- Added Russian text for the pass, shop, tasks, ranks, specializations, raid reports, UAV notifications and web panel.
+- Improved long labels, multi-line perk descriptions and TarCoin row spacing.
+
+Fika compatibility is based on player feedback. Automated regression tests and offline layout checks passed. This build has not had a separate live co-op or in-game typography check.
+
+---
+
+### 中文更新说明
+
+**兼容 SPT 5.0.x 和 Fika。** 更新前请备份存档。整合包中的 SPT_Runtime 放到服务端，BepInEx 放到房主及每位玩家的客户端，双端更新后重启。
+
+- 修复「大力士」对已有角色不生效的问题。S1 力量、耐力保底 15 级，S2 保底 20 级。已有更高等级不降低，取消后保留期间正常获得的经验。
+- 修复「平均主义」的等级锁定。指定技能在 S1 固定为 25 级，S2 固定为 30 级。制造只冻结成长。取消后恢复原始进度。
+- 两个词条仍然互斥。已选玩家在主菜单刷新通行证后重登即可，无需付费重置。
+- 新增俄语界面及语言记忆，覆盖通行证、商店、任务、段位、战术专精、结算、UAV 提示和网页面板。
+- 优化俄语长文本、词条详情和结算页 TC 明细间距。
+
+Fika 兼容性根据玩家反馈标注。自动化回归与离线排版检查已通过，本构建未单独进行联机实测和游戏内字体检查。
+
 ## 0.30.0 — Black Fox specializations & infection controls
 
 **Back up your profiles and update both server and clients.** Fika compatibility: Unknown. Build, automated regression tests and offline UI checks passed. Live raids and Fika co-op have not been verified.

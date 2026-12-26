@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Echo;
 internal static class Report {
  const int Paper=0xe6e6d9,Muted=0xa1b3b6,Teal=0x7ce1c0,Gold=0xefc474,Line=0x283c42;
- static string L(string cn,string en)=>Language.English?en:cn;
+ static string L(string cn,string en)=>Language.English?Language.Local(en):cn;
  internal static int Count(int amount,float seconds){
   double t=Math.Clamp(seconds/2.2,0,1);
   return (int)(amount*t*(2-t));
@@ -34,12 +34,12 @@ internal static class Report {
   UI.Fill(-3200,-1600,8000,4000,0x060d11);
   for(int y=0;y<810;y+=3)UI.Fill(0,y,1440,3,0x234452,.44f*(810-y)/810);
   UI.Fill(100,64,5,61,Teal);
-  UI.Label(124,53,800,35,"RESONANCE OF TARKOV     /     S01     +     "+L("封锁线","BLOCKADE"),16,Teal);
-  UI.Label(122,82,700,54,L("战局结算","Raid report")+(honor==""?"":"   /   "+honor),34,Paper);
+  UI.Label(124,53,Language.Russian?576:800,35,"RESONANCE OF TARKOV     /     S01     +     "+L("封锁线","BLOCKADE"),16,Teal);
+  UI.Label(122,82,Language.Russian?578:700,Language.Russian?49:54,L("战局结算","Raid report")+(honor==""?"":"   /   "+honor),34,Paper);
   if(r.TryGetProperty("Loot",out var loot)&&loot.ValueKind==JsonValueKind.Array&&loot.GetArrayLength()==5){
    int sum=0;string detail="";
    string[] labels=Language.English?new[]{"Common","Rare","Epic","Legendary","Black Division"}:new[]{"普通","稀有","史诗","传说","黑色军团"};
-   for(int i=0;i<5;i++){int n=loot[i].GetInt32();sum+=n;if(n>0)detail+="     "+labels[i]+" ×"+n;}
+   for(int i=0;i<5;i++){int n=loot[i].GetInt32();sum+=n;if(n>0)detail+="     "+Language.Local(labels[i])+" ×"+n;}
    UI.Label(124,132,1216,30,L("感染者战利品","Infected loot")+"   /   "+(sum==0?L("无掉落","No drops"):L("已邮寄","Mailed")+" ×"+sum+detail),16,sum>0?Gold:Muted);
   }
   UI.Label(710,60,630,36,map+"     /     "+mode,20,Paper,2);
@@ -53,8 +53,9 @@ internal static class Report {
   }
   void Row(int x,int w,int index,string label,int amount,int color=Paper){
    int y=317+index*(x==968?32:48);
-   UI.Label(x+26,y,w-114,44,label,16,Muted);
-   UI.Label(x+w-110,y,84,44,Signed(amount),19,color,2);
+   int h=x==968?30:44; if(x==968)y+=6;
+   UI.Label(x+26,y,w-114,h,label,16,Muted);
+   UI.Label(x+w-110,y,84,h,Signed(amount),19,color,2);
   }
   Card(100,456,L("通行证经验","Pass experience")+"   /   XP",gain,Teal);
   Row(100,456,0,L("基础经验","Base XP"),V("Baseline"));

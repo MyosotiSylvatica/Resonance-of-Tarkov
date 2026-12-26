@@ -15,6 +15,15 @@ class Test{
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(){
+ Language.Toggle();
+ Check(Language.Text("通行证")=="Pass","English navigation");
+ Language.Toggle();
+ Check(Language.Text("通行证")=="Пропуск"&&Language.Text("任务")=="Задания"&&Language.Local("Claim all")=="Забрать всё","Russian navigation");
+ PerkBook.Load(Path.Combine(Environment.GetEnvironmentVariable("ROT_RUNTIME"),"SPT_Data"));
+ Check(PerkBook.Get(30,true).Detail.Contains("15")&&PerkBook.Get(31,true).Detail.Contains("25")&&PerkBook.Web(false,true).Length>10,"Russian perk presets");
+ Check(Enumerable.Range(0,34).All(i=>PerkBook.Get(i,true).Name is "Juice Time" or "Kappa Protocol"||PerkBook.Get(i,true).Name.Any(c=>c>='А'&&c<='я')),"Russian native names");
+ Language.Toggle();
+ Check(!Language.Russian&&!Language.English&&Language.Text("通行证")=="通行证","Chinese restored");
  var fox=new State{Xp=4999};
  Check(!fox.ChooseSpecialization(1,0,0,out _),"Fox level gate");
  fox.Xp=5000;
@@ -73,6 +82,34 @@ class Test{
  var parser=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]);
  var db=parser.DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Seasons.SeasonalPerksResponse>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"\SPT_Data\database\season\perks.json");
  int original=db.Personal.Count;
+ SkillPresets.Load(db);
+ {
+ var state=new State{Perks=[30]};
+ var all=Enum.GetValues<SPTarkov.Server.Core.Models.Enums.SkillTypes>().Distinct().Select(id=>new SPTarkov.Server.Core.Models.Eft.Common.Tables.CommonSkill{Id=id,Progress=123.25}).ToList();
+ var str=all.Single(v=>v.Id.ToString()=="Strength");
+ var end=all.Single(v=>v.Id.ToString()=="Endurance");
+ var craft=all.Single(v=>v.Id.ToString()=="Crafting");
+ end.Progress=3100;
+ void Apply(bool live=true){
+  if(!SkillPresets.Plan(state,all,live,out var change))throw new Exception("preset planning");
+  change?.Invoke();
+ }
+ Apply();
+ Check(str.Progress==1500&&end.Progress==3100&&craft.Progress==123.25,"preset floor");
+ state=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(state));
+ Check(SkillPresets.Plan(state,all,true,out var repeat)&&repeat==null,"preset reload");
+ str.Progress+=17.5;state.Perks=[31];Apply();
+ Check(str.Progress==2500&&end.Progress==2500&&craft.Progress==123.25&&state.SkillBackup.Count==35,"preset freeze");
+ craft.Progress+=100;str.Progress+=100;Apply();
+ Check(craft.Progress==123.25&&str.Progress==2500,"freeze rollback");
+ state.Perks=[];Apply();
+ Check(str.Progress==140.75&&end.Progress==3100&&state.SkillBackup.Count==0,"preset restore");
+ state.PerkMode=2;state.Perks=[31];Apply();Check(str.Progress==3000,"preset S2 fixed");
+ state.Perks=[30];Apply();Check(str.Progress==2000,"preset S2 floor");
+ Apply(false);Check(str.Progress==140.75&&end.Progress==3100,"preset expiry");
+ state.Perks=[30,31];Check(!SkillPresets.Plan(state,all,true,out _),"preset conflict");
+ state.Perks=[30];Check(!SkillPresets.Plan(state,new[]{str},true,out _)&&str.Progress==140.75,"preset partial data");
+ }
  S2.Install(db);
  Check(db.Personal.Count==original+34&&S2.Valid([35,36])&&!S2.Valid([43])&&!S2.Valid([0,4])&&S2.Valid([32])&&!S2.Valid([32,34])&&S2.SoloRate([32])==-.3&&S2.SoloRate([34])==.3&&!S2.Valid([100]),"S2 native clones, validation");
  var temp=new State{Perks=[32]};temp.Switch(2);temp.Perks=[35,36];Check(temp.Risk==2,"S2 risk");temp.Switch(1);Check(temp.Perks.Single()==32,"S1 roundtrip");

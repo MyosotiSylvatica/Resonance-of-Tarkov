@@ -1,8 +1,8 @@
 # Resonance of Tarkov
 
-**S01 · Blockade / 封锁线** · v0.30.0 · SPT 5.0.x · Solo PvE & Fika
+**S01 · Blockade / 封锁线** · v0.30.1 · SPT 5.0.x · Solo PvE & Fika
 
-Client 0.30.0 · Server 0.30.0 / 客户端 0.30.0 · 服务端 0.30.0
+Client 0.30.1 · Server 0.30.1 / 客户端 0.30.1 · 服务端 0.30.1
 
 [English](#english) · [简体中文](#中文) · [Releases](../../releases) · [Changelog / 更新日志](CHANGELOG.md) · [Build / 编译](docs/BUILD.md)
 
@@ -10,7 +10,7 @@ Client 0.30.0 · Server 0.30.0 / 客户端 0.30.0 · 服务端 0.30.0
 
 ## English
 
-See [0.30.0 test notes](CHANGELOG.md) for Black Fox specializations, infection settings and the UI redesign.
+[0.30.1 release notes](CHANGELOG.md) · Fika compatible · Chinese, English and Russian (中 / EN / RU).
 
 Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a personal battle pass and contribute to a campaign shared by the whole server. Play solo or work with a Fika squad, even if you extract at different times.
 
@@ -38,7 +38,7 @@ Disabled rolls become ordinary raids. Disabling heavy infection also hides Speci
 Back up your profile and close the game and server. Download the release assets from [Releases](../../releases). GitHub’s automatic source archives are for developers.
 
 1. **Solo, standard layout** — Extract the combined archive into the folder containing `EscapeFromTarkov.exe`. It expects the server in `SPT_Runtime/`.
-2. **Separate server or Fika** — Install the Server archive alongside `SPT.Server.exe` once. Install the Client archive alongside the game executable on every host, joining PC, and headless instance. Use the versions listed above. Skip these separate archives if the combined package already installed both components.
+2. **Separate server or Fika** — From the same ZIP, copy SPT_Runtime to the server root and BepInEx to each game root, including the host and any headless instance.
 3. Start the server and game. Open the Resonance banner on the main menu. Press **Ctrl + F6** for the web panel.
 
 ### Compatibility and feedback
@@ -46,6 +46,8 @@ Back up your profile and close the game and server. Download the release assets 
 Built against SPT 5.0.0 and Fika.Core 3.0.0 on Windows. The declared SPT range is `~5.0.0`. Live validation is still needed for UAV rendering, infected navigation, and arm animation adjustments. Please include your versions, map, event, host or guest role, and relevant log lines in an [issue](../../issues). Remove personal data first.
 
 ## 中文
+
+[0.30.1 更新日志](CHANGELOG.md) · 兼容 Fika · 支持中文、英文及俄语。
 
 Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能推进个人通行证，并为全服战役贡献进度。支持单人 PvE 和 Fika 小队，队友可以分批撤离。
 
@@ -75,7 +77,7 @@ Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能�
 先备份存档并关闭游戏和服务端。从 [Releases](../../releases) 下载发布附件。GitHub 自动生成的 Source code 压缩包仅供开发使用。
 
 1. **单人标准目录** — 将整合包解压到 `EscapeFromTarkov.exe` 所在目录。整合包假设服务端位于 `SPT_Runtime/`。
-2. **独立服务端或 Fika 联机** — 将 Server 分包解压到 `SPT.Server.exe` 所在目录，服务端只装一次。房主、队员和 Headless 实例分别将 Client 分包解压到各自游戏根目录。按页首版本搭配，已使用整合包安装的组件无需重复安装。
+2. **独立服务端或 Fika 联机** — 将整合包中的 SPT_Runtime 放在服务端根目录，将 BepInEx 放在房主、队员和 Headless 实例的游戏根目录。
 3. 启动服务端和游戏，点击主菜单的 Resonance 横幅。按 **Ctrl + F6** 打开网页面板。
 
 ### 兼容性与反馈

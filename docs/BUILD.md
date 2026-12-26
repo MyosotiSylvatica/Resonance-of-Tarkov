@@ -30,11 +30,13 @@ The generated pages are tracked. Node.js is only needed after editing the web so
 已包含生成后的网页，仅修改网页源码时需要 Node.js。在根目录运行下列命令，然后重新编译。
 
 ```powershell
-node web/page.cjs
+node web/russian.cjs
+node tests/russian.cjs
 ```
 
-This updates `web/Pass.html`, `web/Pass.en.html`, and `src/Client/Language.cs`.  
-该命令会更新上述三个文件，请勿直接编辑生成文件。
+Regenerate Pass.ru.html from Pass.en.html and ru.json. The legacy page.cjs overwrites the three-language selector and client code. Do not run it for this release.
+
+从英文页面和俄语词典生成俄语网页。旧版 page.cjs 会覆盖三语切换与客户端代码，本版本请勿使用。
 
 ## Layout / 目录
 
