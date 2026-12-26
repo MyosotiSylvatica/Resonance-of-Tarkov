@@ -1,5 +1,23 @@
 # Changelog / 更新日志
 
+## 0.35.3 — Weekly Global Events / 全服事件周更
+
+- All players on the server share one primary and two secondary events. They rotate every seven days, even across season changes. The Global Events panel now shows the time until the next rotation. Upgrading keeps your current events until then.
+- Campaign contribution bonuses now apply only to progress made while the event is active. You keep the extra contribution after the event ends.
+- Summit, Global Events and Raid Cards now have matching shortcuts with distinct icons. Adjusted the dossier layout to keep the title filters clear of the shortcuts.
+
+Update the server and all clients together. This build has not been tested in a live Fika session.
+
+**What would you like to see next?** Please share your suggestions in the comments. I’d especially love to hear your ideas for new weekly events and raid cards.
+
+- 全服共享 1 个主要事件和 2 个次要事件，每 7 天换一批，跨赛季也保持原有周期。全服事件面板新增倒计时，升级后保留当前事件至下次刷新。
+- 战役贡献加成只计算事件生效期间新增的进度，事件结束后保留已获得的额外贡献。
+- 统一巅峰、全服事件和战局卡牌入口的样式，新增独立图标。调整档案页间距，避免称号筛选按钮与顶部入口重叠。
+
+请同步更新服务端和所有客户端。本版尚未进行 Fika 联机实测。
+
+**下次更新你想看到什么？** 欢迎在评论区留下建议，尤其期待大家分享新全服事件和战局卡牌的创意！
+
 ## 0.35.2 — Daily Black Market & card sounds / 每日黑市与抽卡音效
 
 - Rerolls now skip items purchased today and Twitch crates at their weekly limit. Buying an item leaves the other offers in place. Rerolling does not reset daily limits.

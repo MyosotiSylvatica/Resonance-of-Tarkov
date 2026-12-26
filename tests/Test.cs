@@ -297,6 +297,18 @@ class Test{
   if(Calendar31.Draw(random31,last31,false).Contains(23))throw new Exception("infection disabled");
   last31=draw;
  }
+ var weekly35=new State{Scavs=10};
+ weekly35.Advance(weekly35.SeasonIndex,[21]);
+ Check(weekly35.Contribution[0]==10,"weekly bonus excludes earlier raids");
+ weekly35.Scavs+=10;
+ weekly35.Advance(weekly35.SeasonIndex,[21]);
+ weekly35.Advance(weekly35.SeasonIndex,[3]);
+ weekly35.Scavs+=10;
+ Check(weekly35.Contribution[0]==33,"weekly bonus retained after expiry");
+ var legacy35=new State{Scavs=10,Global=[21]};
+ legacy35.Advance(legacy35.SeasonIndex,[]);
+ Check(legacy35.Contribution[0]==13,"legacy contribution retained");
+ Check(Calendar31.EventWeek(6)==0&&Calendar31.EventWeek(7)==1&&Calendar31.EventWeek(59)==Calendar31.EventWeek(60)&&Calendar31.EventWeek(63)==9,"weekly events independent of season rollover");
  Check(Calendar31.Day(59)==59&&Calendar31.Day(60)==0&&Calendar31.Index(239)==3&&Calendar31.Index(240)==4,"season calendar 10000 draws");
  var beforeCycle=new State{Xp=45000,Rp=2020,Wins=1,Title=0,Raids=["old"],Receipts=["c0-1","picked","medal-0"]};
  var afterCycle=beforeCycle.Advance(1,[9,6,3]);

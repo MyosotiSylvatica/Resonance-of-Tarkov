@@ -211,33 +211,43 @@ internal sealed class Dashboard {
   Identity(s,100,106,189,data.TryGetProperty("operatorName",out var player)?player.GetString():null,true);
   UI.Fill(292,109,1,24,Edge);UI.Label(310,104,32,35,"LV",13,Dim);
   Number(338,112,level,4,Sea);UI.Fill(395,119,168,4,Edge);UI.Fill(395,119,168*(xp%cap)/cap,4,Sea);
+  bool Shortcut(int x,int symbol,string caption,bool open,int accent){
+   const int y=102,w=158,h=36;
+   bool hot=UI.Hover(x,y,w,h);
+   int color=open||hot?accent:0x98afb4;
+   UI.Fill(x,y,w,h,open?accent:hot?0x293c42:0x19292f,open?.21f:.93f);
+   UI.Fill(x,y,w,1,open?accent:Edge);
+   UI.Fill(x,y+h-2,w,2,open||hot?accent:Edge);
+   UI.Fill(x+1,y+1,34,33,0x081216,.44f);
+   UI.Symbol(symbol,x+6,y+6,24,accent);
+   UI.Label(x+39,y,103,h,caption,14,open?accent:Text,1,true);
+   for(int i=0;i<5;i++)UI.Fill(x+149-i,y+16+(open?i:4-i),1+2*i,1,color);
+   return UI.Hit(x,y,w,h);
+  }
   if(has33&&level==100){
-   if(UI.Small(570,102,178,Tx("巅峰 ","Summit ","Вершина ")+summit.GetInt32()+"  ›",summitOpen)){Inspect.Close();foxPage=-1;summitOpen=!summitOpen;calendarOpen=false;summitChoice=-1;}
-  }else UI.Label(580,103,174,36,(xp%cap)+" / "+cap+" XP",14,Dim);
+   if(Shortcut(574,125,Tx("巅峰 ","Summit ","Вершина ")+summit.GetInt32(),summitOpen,Gold)){Inspect.Close();foxPage=-1;summitOpen=!summitOpen;calendarOpen=false;summitChoice=-1;}
+  }else UI.Label(574,103,158,36,(xp%cap)+" / "+cap+" XP",14,Dim);
   int step=balance>999999?3:4,bx=1354-balance.ToString().Length*4*step;
   int sep=Math.Min(1218,bx-64);
-  UI.Label(sep-155,103,142,36,L("赛季剩余  ","Remaining  ")+Math.Max(0,60-data.GetProperty("day").GetInt32())+L(" 天"," days"),14,Dim,2,true);
+  UI.Label(1074,103,sep-1081,36,L("赛季剩余  ","Remaining  ")+Math.Max(0,60-data.GetProperty("day").GetInt32())+L(" 天"," days"),14,Dim,2,true);
   UI.Fill(sep,108,1,27,Edge);
   Inspect.Icon(22,3,bx-43,104,35,35);Number(bx,121-5*step/2,balance,step,Gold);
   UI.Label(1358,103,40,36,"TC",16,Gold);
   if(data.TryGetProperty("cards",out var offer34)){
    string deck=Tx("战局卡牌","Raid cards","Карты")+(s.GetProperty("NextCard").GetInt32()>0?"  ✓":"");
-   if(UI.Small(946,102,116,deck,foxPage>=0)){Inspect.Close();warningCard=0;foxPage=foxPage<0?0:-1;calendarOpen=summitOpen=false;}
+   if(Shortcut(906,126,deck,foxPage>=0,0xbda6e8)){Inspect.Close();warningCard=0;foxPage=foxPage<0?0:-1;calendarOpen=summitOpen=false;}
   }
   if(data.TryGetProperty("seasonEvents",out var effects)&&effects.GetArrayLength()>0){
    string label=Language.Russian?"События":L("全服事件","Global events");
-   bool over31=UI.Hover(760,102,180,36);
-   int tint31=calendarOpen||over31?Sea:0x9aafaf;
-   UI.Fill(760,102,180,36,calendarOpen?0x21413f:over31?0x253d40:0x18292e);
-   UI.Fill(760,136,180,2,tint31);
-   UI.Symbol(124,770,108,24,tint31);
-   UI.Label(796,102,112,35,label,14,calendarOpen?Sea:Text,1);
-   for(int d=0;d<6;d++)UI.Fill(921-d,117+(calendarOpen?-1:1)*(5-d),2*d+1,1,tint31);
-   if(UI.Hit(760,102,180,36))calendarOpen=!calendarOpen;
+   if(Shortcut(740,124,label,calendarOpen,Sea))calendarOpen=!calendarOpen;
    if(calendarOpen){foxPage=-1;summitOpen=false;
     void Caption(int x,int y,int w,string str,int size,int col)=>UI.Label(x,y,w,38,str,size,col);
     Board(44,160,1352,565);
-    Caption(82,184,1220,CycleUI.Code+"   /   "+CycleUI.Title+"      ·      "+label,25,Text);
+    Caption(82,184,805,CycleUI.Code+"   /   "+CycleUI.Title+"      ·      "+label,25,Text);
+    if(data.TryGetProperty("eventRefresh",out var resetAt)){
+     var left=TimeSpan.FromSeconds(Math.Max(0,resetAt.GetInt64()-DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+     UI.Label(895,184,453,38,Tx("每周刷新","Weekly reset","Еженедельное обновление")+"  /  "+left.ToString(@"d\.hh\:mm\:ss"),16,Sea,2,true);
+    }
     int row=0;
     foreach(var f in effects.EnumerateArray()){
      int yy=254+row*86;
@@ -456,9 +466,9 @@ internal sealed class Dashboard {
   int V(string key)=>s.GetProperty(key).GetInt32();
   void T(int x,int y,int w,string text,int size=16,int color=0xd5d2be,int a=0)=>UI.Label(x,y,w,36,text,size,color,a);
   void Frame(int x,int w,string title){
-   UI.Fill(x,131,w,581,0x070a0b,.45f);
-   UI.Fill(x,131,w,1,Edge);UI.Fill(x,712,w,1,Edge);UI.Fill(x,131,1,581,Edge);UI.Fill(x+w,131,1,581,Edge);
-   UI.Fill(x,132,w,48,0xbfcabd,.07f);T(x+17,138,w-20,title,21,0xbdbba9);
+   UI.Fill(x,154,w,572,0x070a0b,.45f);
+   UI.Fill(x,154,w,1,Edge);UI.Fill(x,726,w,1,Edge);UI.Fill(x,154,1,572,Edge);UI.Fill(x+w,154,1,572,Edge);
+   UI.Fill(x,155,w,46,0xbfcabd,.07f);T(x+17,160,w-20,title,21,0xbdbba9);
   }
   Frame(44,319,L("个人赛季档案","Season dossier"));Frame(378,510,L("当前段位","Current rank"));Frame(903,493,L("成就称号","Titles"));
   int title=V("Title"),rp=V("Rp"),tier=Report.Tier(rp),raids=s.GetProperty("Raids").GetArrayLength();
@@ -487,12 +497,12 @@ internal sealed class Dashboard {
   int titles=Math.Min(cn.Length,Math.Min(scores.GetArrayLength(),goals.GetArrayLength()));
   if(selected>=titles)selected=0;
   if(titles>11){
-   if(UI.Small(1040,138,76,L("成就","Honors"),selected<11))selected=0;
-   if(UI.Small(1119,138,81,L("转生","Prestige"),TabOf(selected)==1))selected=11;
-   if(titles>14&&UI.Small(1203,138,82,L("感染","Outbreak"),selected>=14))selected=14;
+   if(UI.Small(1040,160,76,L("成就","Honors"),selected<11))selected=0;
+   if(UI.Small(1119,160,81,L("转生","Prestige"),TabOf(selected)==1))selected=11;
+   if(titles>14&&UI.Small(1203,160,82,L("感染","Outbreak"),selected>=14))selected=14;
   }
   for(int i=0;i<titles;i++){
-   int y=184+(i>=14?i-14:i%11)*47,n=scores[i].GetInt32(),goal=goals[i].GetInt32();
+   int y=205+(i>=14?i-14:i%11)*47,n=scores[i].GetInt32(),goal=goals[i].GetInt32();
    bool ready=n>=goal,active=i==title;
    if(ready)count++;
    if(TabOf(selected)!=TabOf(i))continue;
@@ -522,7 +532,7 @@ internal sealed class Dashboard {
    T(933,495,427,L("战局基础通行证经验","Base raid pass XP")+"    +"+(Boost26*3)+"%",17,Text);
    T(933,570,427,L("转生补给请在系统邮件中领取","Collect prestige supplies by mail"),15,Dim);
   }
-  T(1290,138,83,count+" / "+titles,16,Dim,2);
+  T(1290,160,83,count+" / "+titles,16,Dim,2);
   bool available=scores[selected].GetInt32()>=goals[selected].GetInt32();
   UI.Fill(903,739,493,36,!available||busy?Ink:UI.Hover(903,739,493,36)?0x487266:0x35504e);
   T(903,739,493,!available?L("尚未解锁","Locked"):selected==title?L("卸下称号","Remove title"):L("佩戴称号","Equip title"),19,available?Text:Dim,1);

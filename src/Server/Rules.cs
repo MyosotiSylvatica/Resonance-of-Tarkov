@@ -49,6 +49,7 @@ public static class Calendar31 {
   }
   return result.ToArray();
  }
+ public static int EventWeek(int days)=>Math.Max(0,days/7);
  public static int Index(int days)=>Math.Max(0,days/60);
  public static int Day(int days)=>days<0?days:days%60;
 }
@@ -188,7 +189,15 @@ public class State {
  public HashSet<string> PreviousRaids{get;set;}=new();
  public State Advance(int index,int[] events){
   if(index<SeasonIndex)throw new InvalidOperationException("Season clock moved backwards. Check start.txt");
-  if(index==SeasonIndex){Global=events;return this;}
+  if(index==SeasonIndex){
+   bool boosted=Global.Contains(21);
+   if(boosted!=events.Contains(21)){
+    // Bank boosted activity before changing weeks, including legacy saves.
+    if(boosted)BoostedActivity=EligibleActivity();
+    else ActivityAtStart=Activity();
+   }
+   Global=events;return this;
+  }
   var h=Honors;
   var next=new State{SeasonIndex=index,Global=events,History=new(History),Permanent=h.Select((v,i)=>v>=Threshold[i]?Threshold[i]:0).ToArray(),
    LegacyStars=TitleStars,Title=Title==20?-1:Title,Rebirth=Rebirth,RebirthGifts=RebirthGifts,Revision=Revision+1,
@@ -281,7 +290,13 @@ public class State {
  public int BestStreak{get;set;}
  public int Missions{get;set;}
  public int Title{get;set;}=-1;
- public int[] Contribution=>new[]{Scavs,Wins,Boss,Zombies,Missions}.Select(v=>Global.Contains(21)?v*13/10:v).ToArray();
+ public int[] BoostedActivity{get;set;}=new int[5];
+ public int[] ActivityAtStart{get;set;}=new int[5];
+ int[] Activity()=>new[]{Scavs,Wins,Boss,Zombies,Missions};
+ int[] EligibleActivity()=>Activity().Select((v,i)=>BoostedActivity[i]+(Global.Contains(21)?Math.Max(0,v-ActivityAtStart[i]):0)).ToArray();
+ public int[] Contribution{
+  get{var eligible=EligibleActivity();return Activity().Select((v,i)=>v+eligible[i]*3/10).ToArray();}
+ }
  public int Rebirth{get;set;}
  public int Boost=>Math.Clamp(Rebirth,0,5);
  public int WageCap=>(50+Boost*5)*(Global.Contains(8)?2:1);

@@ -43,7 +43,7 @@ internal static class UI{
   if(icons[i])GUI.DrawTexture(new Rect(x,y,size,size),icons[i],ScaleMode.ScaleToFit,true);
   else Symbol(i,x,y,size,0xadbcbc);
  }
- static readonly Texture2D[] glyphs=new Texture2D[125];
+ static readonly Texture2D[] glyphs=new Texture2D[127];
  public static void Symbol(int id,int x,int y,int size,int color){
   if(Event.current.type!=EventType.Repaint)return;
   if(!glyphs[id]){
@@ -85,6 +85,8 @@ internal static class UI{
 121=>"13,6 19,6 19,13 13,13 13,6|5,10 9,10 9,15 5,15 5,10|23,10 27,10 27,15 23,15 23,10|9,26 9,20 13,17 19,17 23,20 23,26|3,24 3,19 6,18|29,24 29,19 26,18",
 122=>"4,7 21,7 21,11|4,7 4,24 14,24|4,8 14,16 21,11|16,21 21,26 29,16",
 123=>"5,11 9,5 23,5 27,11 26,19 21,22 21,27 11,27 11,22 6,19 5,11|10,13 14,15|22,13 18,15|16,22 16,27|3,28 29,3",
+125=>"2,25 12,8 17,16 21,10 30,25 2,25|8,16 12,18 15,14|12,8 12,3 21,3 18,6 12,6",
+126=>"10,6 26,6 26,28 10,28 10,6|7,24 3,5 18,2 19,4|18,11 22,17 18,23 14,17 18,11",
 124=>"16,3 16,10|16,22 16,29|3,16 10,16|22,16 29,16|6,11 11,6|21,6 26,11|26,21 21,26|11,26 6,21|15,16 17,16",_=>"5,16 16,5 27,16 16,27 5,16|12,16 20,16|16,12 16,20"};
    var tex=new Texture2D(96,96,TextureFormat.RGBA32,false);
    tex.hideFlags=HideFlags.HideAndDontSave;

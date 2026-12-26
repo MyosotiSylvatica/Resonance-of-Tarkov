@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.35.2",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.35.3",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -161,7 +161,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
  static int Day=>Calendar31.Day(Elapsed);
  bool infection31;
  string calendarFile;
- static int[] Active31()=>active?.calendarFile==null?[]:active.Events(Calendar31.Index(Elapsed));
+ static int[] Active31()=>active?.calendarFile==null?[]:active.Events(Elapsed);
  static void BeforeCraft(PmcData __0,HideoutSingleProductionStartRequestData __1,out object __state){
   __state=__0?.Hideout?.Production?.GetValueOrDefault(__1.RecipeId);
  }
@@ -183,8 +183,9 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
   if(area?.Constructing==true&&area.CompleteTime>now)area.CompleteTime=now+(area.CompleteTime.Value-now+1)/2;
  }
  readonly List<int[]> calendar=new();
- int[] Events(int index){
-  if(calendarFile==null||Elapsed<0)return [];
+ int[] Events(int days){
+  if(calendarFile==null||days<0)return [];
+  int index=Calendar31.EventWeek(days);
   lock(calendar){
    while(calendar.Count<=index){
     var rolled=Calendar31.Draw(Random.Shared,calendar.Count==0?[]:calendar[^1],infection31);
@@ -206,15 +207,29 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
   epoch=DateTime.ParseExact(File.ReadAllText(path).Trim(),"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
   rules=PerkRules.Load(System.IO.Path.GetDirectoryName(path));
   if(saves!=null){
-   calendarFile=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"season-calendar.json");
+   calendarFile=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"weekly-events.json");
    if(File.Exists(calendarFile))calendar.AddRange(JsonSerializer.Deserialize<List<int[]>>(File.ReadAllText(calendarFile)));
+   else{
+    var legacy=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"season-calendar.json");
+    int days=Elapsed;
+    if(days>=0&&File.Exists(legacy)){
+     var old=JsonSerializer.Deserialize<List<int[]>>(File.ReadAllText(legacy));
+     // Preserve the active set on upgrade. Never write to the old calendar.
+     if(old.Count>Calendar31.Index(days)){
+      for(int w=0;w<=Calendar31.EventWeek(days);w++)
+       calendar.Add(old[Calendar31.Index(Math.Min(days,w*7+6))]);
+      File.WriteAllText(calendarFile+".tmp",JsonSerializer.Serialize(calendar));
+      File.Move(calendarFile+".tmp",calendarFile,true);
+     }
+    }
+   }
 
   }
   if(seasons?.Perks!=null)SkillPresets.Load(seasons.Perks);
   if(rules.Season==2&&seasons?.Perks!=null)S2.Install(seasons.Perks);
   var odds=EventOdds.Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"events.json"));
   infection31=odds.EnableInfectedZone||odds.EnableHeavyInfectedZone;
-  Events(Calendar31.Index(Elapsed));
+  Events(Elapsed);
   rolls=new RaidEvents(odds,events,System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"rooms-s01.json"));rolls.Prune();
   Console.WriteLine($"[Resonance] Infected zone={odds.EnableInfectedZone}, heavy={odds.EnableHeavyInfectedZone}, manual={rolls.AllowSelection}");
   if(globals?.Configuration?.SeasonActivity?.InfectionHalloween?.Enabled==true)
@@ -341,8 +356,8 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
  State Read(MongoId id){
   var state=Stored(id);
   if(calendarFile==null)return state;
-  int index=Calendar31.Index(Elapsed);
-  return state.Advance(index,Events(index));
+  int days=Elapsed,index=Calendar31.Index(days);
+  return state.Advance(index,Events(days));
  }
  State Stored(MongoId id){
   var ext=saves.GetProfile(id).ExtensionData;
@@ -372,7 +387,8 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    var full=saves.GetProfile(id);
    var pmc=full.CharacterData.PmcData;
    var original31=Stored(id);
-   var s=calendarFile==null?original31:original31.Advance(Calendar31.Index(Elapsed),Events(Calendar31.Index(Elapsed)));
+   int eventDay=Elapsed;
+   var s=calendarFile==null?original31:original31.Advance(Calendar31.Index(eventDay),Events(eventDay));
    var priorSeason=original31;
    bool rollover=priorSeason.SeasonIndex<s.SeasonIndex;
    if(rollover&&raid==null&&req.Action!="view")return Error("新赛季，请刷新 / Refresh for new season");
@@ -705,7 +721,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     board.Add(new {Name=pair.Value.CharacterData?.PmcData?.Info?.Nickname,Rp=entry.Rp,entry.Title,entry.Level,entry.Wins,entry.Boss});
    }
    var contributions=Totals(records);
-   return JsonSerializer.Serialize(new {version=17,cards=s.Offer(id.ToString()),pmcId=pmc.Id.ToString(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),canRefresh=s.CanRefresh(id.ToString(),prices),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,supply32=Enumerable.Range(168,22).Select(i=>new{id=i,zh=Market.SupplyZh[i-168],en=Market.SupplyEn[i-168],ru=Market.SupplyRu[i-168],price=Market.SupplyPrices[i-168],units=i<183?Market.Packs[i-168]:1,parts=i is >=183 and <=186?Market.AidKits[i-183]:Array.Empty<int>(),gate=Market.Gate(i),cap=Market.Limit(i)}),weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
+   return JsonSerializer.Serialize(new {version=17,cards=s.Offer(id.ToString()),pmcId=pmc.Id.ToString(),eventRefresh=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays((Calendar31.EventWeek(Elapsed)+1)*7),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),canRefresh=s.CanRefresh(id.ToString(),prices),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,supply32=Enumerable.Range(168,22).Select(i=>new{id=i,zh=Market.SupplyZh[i-168],en=Market.SupplyEn[i-168],ru=Market.SupplyRu[i-168],price=Market.SupplyPrices[i-168],units=i<183?Market.Packs[i-168]:1,parts=i is >=183 and <=186?Market.AidKits[i-183]:Array.Empty<int>(),gate=Market.Gate(i),cap=Market.Limit(i)}),weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
   }finally{gate.Release();}
  }
  async Task Settle(MongoId user,State current,bool finishing){
