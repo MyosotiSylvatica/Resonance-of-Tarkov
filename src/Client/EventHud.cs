@@ -390,6 +390,7 @@ internal static class EventHud {
     lastRoom=h+c;refreshRoom=now+60;_=Send("lobby",h,c);
    }
    if(change==1){
+    UnityEngine.Debug.Log("[Resonance] Local raid detected");
     loadoutSync.Stop();loadout=null;
     Reset();lastRoom=h+c;
     if(scav?.GetValue(null) is true)return;
@@ -450,7 +451,7 @@ internal static class EventHud {
    _=>"普通战局 · 本局无特殊事件"
   };
   try{
-   NotificationManager.DisplayMessageNotification("S01  /  "+Language.Local(text),
+   NotificationManager.DisplayMessageNotification(CycleUI.Code+"  /  "+Language.Local(text),
     kind==0?ENotificationDurationType.Default:ENotificationDurationType.Long,
     kind switch{1 or 9 or 10=>ENotificationIconType.Alert,2=>ENotificationIconType.Achievement,_=>ENotificationIconType.Note});
   }catch(Exception e){UnityEngine.Debug.LogWarning("[Resonance] native notification: "+e.Message);}

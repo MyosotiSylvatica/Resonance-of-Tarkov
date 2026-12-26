@@ -8,7 +8,30 @@ using Echo;
 static class EventTests{
  sealed class NoRoll:Random{public override int Next(int maxValue)=>maxValue-1;}
  sealed class AllRoll:Random{public override int Next(int maxValue)=>0;}
+ sealed class Sequence(params int[] rolls):Random{
+  int index;
+  public override int Next(int maxValue){
+   int n=rolls[index++];
+   return n>=0&&n<maxValue?n:throw new Exception("Roll range");
+  }
+ }
  public static void Run(){
+  if(Fortune.Draw(1,"SURVIVED",new Sequence(14,3))!=(5,-1)||
+     Fortune.Draw(1,"DEAD",new Sequence(15,2,1))!=(0,Market.Boxes[3])||
+     Fortune.Draw(1,"KILLED",new Sequence(14,2,0))!=(5,Market.Boxes[0])||
+     Fortune.Draw(1,"SURVIVED",new Sequence(15,3))!=(0,-1))throw new Exception("Independent luck rolls");
+  if(Fortune.Modifier([26])!=1||Fortune.Modifier([27])!=-1||Fortune.Modifier([])!=0||
+     Fortune.Draw(1,"SURVIVED",new AllRoll())!=(5,Market.Boxes[0])||
+     Fortune.Draw(1,"KILLED",new AllRoll()).coins!=5||
+     Fortune.Draw(1,"RUNNER",new AllRoll())!=(0,-1)||Fortune.Draw(-1,"SURVIVED",new AllRoll())!=(0,-1)||
+     Fortune.Draw(1,"DEAD",new NoRoll())!=(0,-1))throw new Exception("Fortune eligibility");
+  foreach(int sign in new[]{-1,0,1})foreach(bool heavyTest in new[]{false,true}){
+   int endRoll=(heavyTest?1530:860)*(100+sign*15);
+   if(InfectionLoot.AdjustedTier(heavyTest,endRoll-1,sign)!=0||InfectionLoot.AdjustedTier(heavyTest,endRoll,sign)!=-1||
+      InfectionLoot.Roll(10,100,new NoRoll(),out _,sign).Count!=8||
+      InfectionLoot.Roll(10,100,new AllRoll(),out var black,sign).Count!=15||black[4]!=15)throw new Exception("Fortune thresholds");
+  }
+  Console.WriteLine("Fortune thresholds, eligibility, guarantees and cap passed");
   if(!HordePolicy.InRing(80)||HordePolicy.InRing(101)||HordePolicy.InRing(30)||
    HordePolicy.ZoneScore(55,60,80,6,true)>=HordePolicy.ZoneScore(105,110,115,0,false))throw new Exception("UAV zones");
   foreach(bool heavy287 in new[]{true,false}){

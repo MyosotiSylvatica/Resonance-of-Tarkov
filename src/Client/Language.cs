@@ -2,6 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 namespace Echo;
+static class CycleUI{
+ internal static int Index;
+ internal static string Code=>"S0"+(Index%4+1);
+ internal static string Name(int n)=>Language.Russian?new[]{"Весна · Блокада","Лето · Пепел","Осень · Полярная ночь","Зима · Финал"}[n%4]:Language.English?new[]{"Spring · Blockade","Summer · Aftermath","Autumn · Polar Night","Winter · Endgame Protocol"}[n%4]:new[]{"春季 · 封锁线","夏季 · 灰烬余温","秋季 · 极夜行动","冬季 · 终局协议"}[n%4];
+ internal static string Title=>Name(Index);
+}
 static class Language{
  public static bool English;
  public static bool Russian; public static Action<bool,bool> Persist {get;set;}

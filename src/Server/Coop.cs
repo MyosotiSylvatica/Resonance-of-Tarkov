@@ -9,6 +9,8 @@ public record SquadResult(string Group,int Size,int Kind,string Outcome,int Kill
  public int Rate{get;set;}
  public int PmcKills{get;set;}
  public int ScavKills{get;set;}
+ public bool Comeback{get;set;}
+ public bool BadLuck{get;set;}
  public int Wage{get;set;}
  public bool Closed{get;set;}
  public int HeavyStage{get;set;}

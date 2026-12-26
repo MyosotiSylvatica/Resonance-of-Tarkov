@@ -1,5 +1,24 @@
 # Changelog / 更新日志
 
+## 0.31.3 — Four seasons, global events and perk updates
+
+**SPT 5.0.x · Fika compatible**
+Back up profiles. Update SPT_Runtime on the server and BepInEx on every client, including the host. Restart both.
+
+- Spring, summer, autumn and winter now rotate with shared seasonal modifiers. Automation cuts the time for new standard hideout crafts by 75% while active. Existing queues keep their timers.
+- The merged perk pool offers 48 choices. Safecracker covers keys and keycards. Tap, Rack, Roll skips malfunction inspection. Three-Fingered adds a chance to drop the magazine on reload.
+- The weekly stipend now includes 150,000 RUB, 1,000 USD, 1,000 EUR and 10 TC. Comeback trades lower extraction pay for higher pay on death.
+- Updated Breacher carry limits, skill tooltips and infected loot modifiers. Clarified secure container restrictions and improved the pass banner, perk cards and medical kit previews.
+
+Automated tests passed. The new reload and malfunction changes still need live Fika testing.
+
+### 中文更新说明
+
+- 春夏秋冬轮换，全服共享赛季事件。自动化生产期间，新开普通制作耗时降低 75%，已有队列保持原计时。
+- 合并词条池开放 48 项，更新开锁大师、故障排除、三指、保护费与逆袭者。
+- 调整破障手负重、技能提示与感染者掉落修正，明确安全箱限制，优化通行证入口、词条卡片和组合包预览。
+- 更新前备份存档，服务端、房主和所有客户端同步更新并重启。新增换弹和排障机制仍待 Fika 实战验证。
+
 ## 0.30.2 — Specializations, skill perks and Tarcoin shop
 
 **SPT 5.0.x · Fika compatible**

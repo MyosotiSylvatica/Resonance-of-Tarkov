@@ -46,10 +46,10 @@ static class Banner {
    UI.RankIcon(rank,X+13,Y+10,39);
    Text(5,48,55,15,(Language.English?Market.English:Market.Titles)[rank].Split(' ')[0],Language.English?9:11,mint,1);
   }else Text(11,9,44,55,"—",16,mint,1);
-  Box(65,12,34,15,mint); Text(65,11,34,17,"S01",11,0x10211e,1);
-  Text(106,10,176,19,"Resonance of Tarkov",13,mint);
-  Text(64,29,220,34,"封锁线",23,0xf2eedc);
-  Text(Language.English?174:150,34,110,26,"战斗通行证",15,0xbdd2c9);
+  Box(65,12,34,15,mint); Text(65,11,34,17,CycleUI.Code,11,0x10211e,1);
+  Text(105,10,82,19,"RESONANCE",11,mint);
+  UI.Label(X+64,Y+29,214,34,CycleUI.Title,Language.English?14:19,0xf2eedc,0,true);
+  Text(189,10,89,19,"战斗通行证",11,0xbdd2c9,2);
   Plate(285,121,mint,"等级进度");
   Plate(412,97,gold,"赛季剩余");
   int level=0;

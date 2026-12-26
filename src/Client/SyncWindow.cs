@@ -5,6 +5,8 @@ internal static class RoleEffects {
   float factor=role==1?.92f:role==2?System.Math.Min(1.08f,1.15f/bonus):1f;
   return factor*(sprint&&heavy?.95f:1f);
  }
+ internal static int WeightDelta(int role,bool heavy,bool upper)=>
+  System.Math.Min(35,(role==1&&upper?20:0)+(heavy?(upper?30:5):0));
  internal static float Limit(float current,float previous,float delta)=>
   current<=0||current==previous?current:current+delta;
  internal static float Drill(float original)=>(1f+original)*1.15f-1f;

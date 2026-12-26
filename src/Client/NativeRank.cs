@@ -65,7 +65,7 @@ internal static class NativeRank {
  public static void Install(Action<string> warn){
   var patch=new Harmony("sptecho.seasons.rankview");
   foreach(var x in new[]{(typeof(SeasonsSeasonRewardsTab),"Show",nameof(SeasonOpen)),(typeof(SeasonsSeasonRewardsTab),"UpdateInfoCaption",nameof(Caption)),(typeof(SeasonalRewardDetailsView),"UpdateObtainButton",nameof(Detail)),(typeof(SeasonalRewardTileView),"Show",nameof(Tile))}){
-   try{patch.Patch(AccessTools.Method(x.Item1,x.Item2),postfix:new HarmonyMethod(typeof(NativeRank),x.Item3));}
+   try{patch.Patch(x.Item3==nameof(Tile)?AccessTools.GetDeclaredMethods(x.Item1).Find(m=>m.Name=="Show"&&m.GetParameters().Length==2&&m.GetParameters()[0].ParameterType==typeof(EFT.SeasonalRewards.SeasonalReward)):AccessTools.Method(x.Item1,x.Item2),postfix:new HarmonyMethod(typeof(NativeRank),x.Item3));}
    catch(Exception ex){warn("KORD "+x.Item3+": "+ex.Message);}
   }
   foreach(var pair in new[]{(typeof(SeasonsRanksTab),nameof(Opened)),(typeof(SeasonRankRewardView),nameof(Card))}){
@@ -121,7 +121,7 @@ internal static class NativeRank {
   UI.Fill(58,535,420,183,0x0a151b,.92f);
   UI.Fill(58,535,3,183,0x7ce1c0);
   UI.RankIcon(rank,75,547,77);
-  UI.Label(165,544,290,30,"RESONANCE    /    S01",14,0x7ce1c0);
+  UI.Label(165,544,290,30,"RESONANCE    /    "+CycleUI.Code,14,0x7ce1c0);
   UI.Label(165,572,288,44,Language.Local((en?Market.English:Market.Titles)[rank])+"    "+points+" RP",21,0xe6e6d9);
   UI.Label(77,629,118,36,Language.Russian?"Отправлено":en?"Items sent":"实物已发放",15,0xa1b3b6);
   UI.Label(77,666,375,34,(Language.Russian?"Открыто обликов   ":en?"Cosmetics unlocked   ":"已解锁外观   ")+owned.Count+" / 5",15,0x7ce1c0);

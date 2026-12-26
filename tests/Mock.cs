@@ -15,7 +15,7 @@ static class Mock{
  static bool Save(ref Task<long> __result){__result=Task.FromResult(1L);return false;}
  static bool No(){return false;}
  static bool Notify(ref Task __result){__result=Task.CompletedTask;return false;}
- static string rootTpl; static int stack,boxes; static int lootLetters,lootUnits; static bool Mail(string __1,System.Collections.Generic.List<SPTarkov.Server.Core.Models.Eft.Common.Tables.Item> __2){if(__2.Any(x=>x.SlotId!=null&&!__2.Any(y=>y.Id.Equals(x.ParentId)))||__2.Select(x=>x.Id).Distinct().Count()!=__2.Count)throw new Exception("attachment tree");if(__1.Contains("Infected loot")){lootLetters++;lootUnits+=__2.Count;return false;}sent20=__2.Select(x=>x.Template.ToString()).ToArray();rootTpl=__2[0].Template.ToString();var ammo=__2.Where(v=>v.SlotId=="cartridges").ToArray();boxes=__2.Count-ammo.Length;
+ static string rootTpl; static int stack,boxes; static int lootLetters,lootUnits; static bool Mail(string __1,System.Collections.Generic.List<SPTarkov.Server.Core.Models.Eft.Common.Tables.Item> __2){if(__2.Any(x=>x.SlotId!=null&&!__2.Any(y=>y.Id.Equals(x.ParentId)))||__2.Select(x=>x.Id).Distinct().Count()!=__2.Count)throw new Exception("attachment tree");if(__1.Contains("Infected loot")){lootLetters++;lootUnits+=__2.Count;return false;}if(__2[0].Upd?.StackObjectsCount==150000&&__2.Count(x=>(x.Template.ToString()=="5696686a4bdc2da3298b456a"||x.Template.ToString()=="569668774bdc2da2298b4568")&&x.Upd?.StackObjectsCount==1000)!=2)throw new Exception("stipend currencies");sent20=__2.Select(x=>x.Template.ToString()).ToArray();rootTpl=__2[0].Template.ToString();var ammo=__2.Where(v=>v.SlotId=="cartridges").ToArray();boxes=__2.Count-ammo.Length;
  if(ammo.Any(v=>!__2.Any(p=>p.Id.Equals(v.ParentId))))throw new Exception("parent");
  stack=ammo.Length==0?Convert.ToInt32(__2[0].Upd.StackObjectsCount):ammo.Sum(v=>Convert.ToInt32(v.Upd.StackObjectsCount));messages++;return false;}
  static T Empty<T>()=>(T)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(T));
@@ -38,6 +38,25 @@ static class Mock{
  var sessions=new RaidEvents(new EventOdds{DoubleXpPercent=100,InfectionPercent=0},null);
  AccessTools.Field(typeof(Engine),"rolls").SetValue(engine,sessions);
  loaded.SetValue(null,engine);
+ var field31=AccessTools.Field(typeof(Engine),"calendarFile");
+ var cal31=(System.Collections.Generic.List<int[]>)AccessTools.Field(typeof(Engine),"calendar").GetValue(engine);
+ field31.SetValue(engine,"test-no-write");cal31.Add([15,0,6]);
+ try{
+  var recipe31=new MongoId();
+  var req31=new SPTarkov.Server.Core.Models.Eft.Hideout.HideoutSingleProductionStartRequestData{RecipeId=recipe31};
+  foreach(int raw in new[]{3600,1200}){
+   var owner31=new SPTarkov.Server.Core.Models.Eft.Common.PmcData{Hideout=new(){Production=new()}};
+   object[] args31=[owner31,req31,null];
+   var begin31=AccessTools.Method(typeof(Engine),"BeforeCraft");
+   var end31=AccessTools.Method(typeof(Engine),"AfterCraft");
+   begin31.Invoke(null,args31);
+   owner31.Hideout.Production[recipe31]=new(){ProductionTime=raw};
+   end31.Invoke(null,args31);
+   begin31.Invoke(null,args31);end31.Invoke(null,args31);
+   if(owner31.Hideout.Production[recipe31].ProductionTime!=raw/4)throw new Exception("craft applied twice");
+  }
+  Console.WriteLine("Two PMC crafting and unchanged queue passed");
+ }finally{cal31.Clear();field31.SetValue(engine,null);}
  try{
   string uid=id.ToString();
   JsonElement Query(string action)=>JsonSerializer.Deserialize<JsonElement>(Engine.RouteRequest(id,new Input{Action=action,Host=uid,Room="ABC123"}).GetAwaiter().GetResult());
@@ -70,7 +89,7 @@ static class Mock{
  var rules=(PerkRules)AccessTools.Field(typeof(Engine),"rules").GetValue(engine);
  var snapshot=profile.ExtensionData["echoSeason01"];rules.Season=2;
  var view=JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="view"}));
- if(view.GetProperty("modifiers").GetArrayLength()!=56||profile.CharacterData.PmcData.SeasonalPerks.Count!=0)throw new Exception("S2 migration");
+ if(view.GetProperty("modifiers").GetArrayLength()!=57||profile.CharacterData.PmcData.SeasonalPerks.Count!=0)throw new Exception("S2 migration");
  System.IO.File.WriteAllText("artifacts/sample13.json",view.GetProperty("modifiers").GetRawText());
  if(!Call(new(){Action="perks",Picks=[43],Revision=5}).Contains("error"))throw new Exception("disabled");
  profile.CharacterData.PmcData.Skills=new(){Common=[new(){Id=SPTarkov.Server.Core.Models.Enums.SkillTypes.Crafting,Progress=55}]};
@@ -136,9 +155,20 @@ static class Mock{
  var table=Empty<SPTarkov.Server.Core.Models.Spt.Tables.TemplateTable>();
  table.GetType().GetProperty("Quests").SetValue(table,new System.Collections.Generic.Dictionary<MongoId,SPTarkov.Server.Core.Models.Eft.Common.Tables.Quest>());
  var loc=new SPTarkov.Server.Core.Models.Spt.Tables.LocaleTable{Global=new(),Menu=new(),Languages=new()};
- foreach(var lang in new[]{"en","ch"})loc.Global.Add(lang,new(()=>new(),true));
+ foreach(var lang in new[]{"en","ch","ru","fr"})loc.Global.Add(lang,new(()=>new(),true));
+ Chain.InstallSkillLabels(loc);
  var parser=new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]);
  if(Chain.Install(table,loc,parser)!=20||Chain.Install(table,loc,parser)!=0)throw new Exception("quest injection");
+ foreach(var key in new[]{"XpUpMultiplier","XpDownMultiplier","LevelCap"}){
+  string path="Perks/SkillTooltip/"+key+"{0}{1}";
+  if(loc.Global["fr"].Value.ContainsKey(path))throw new Exception("unrelated locale");
+  foreach(var lang in new[]{"ch","en","ru"}){
+   string value=key=="LevelCap"?"30":"30%";
+   string formatted=string.Format(loc.Global[lang].Value[path],"• A\n• B",value);
+   if(!formatted.EndsWith(value+"\n• A\n• B"))throw new Exception("skill tooltip format");
+  }
+ }
+ Console.WriteLine("Skill tooltip multiline layout passed");
  string prev=null;
  foreach(var pair in table.Quests){
   var quest=JsonDocument.Parse(parser.Serialize(pair.Value)).RootElement;
@@ -180,14 +210,14 @@ static class Mock{
  h.Patch(AccessTools.Method(typeof(SPTarkov.Server.Core.Helpers.Traders.BattlePassAssortHelper),"AppendClaimedOffers"),postfix:new HarmonyMethod(typeof(Engine),"Offers"));
  Console.WriteLine("5 KORD offer trees and Harmony patch passed");
  Console.WriteLine("cosmetic backfill + report ack + offer level gate passed");
- state=new State{Perks=[13,0,1,20,24]};state.Roll(0);
+ state=new State{Xp=30000,Perks=[13,0,1,20,24]};state.Roll(0);
  profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(state);
  if(!Call(new(){Action="rank",Choice=0}).Contains("error"))throw new Exception("rank gate");
  for(int j=0;j<2;j++){
   int idx=j==0?20:24,m=messages;
   Call(new(){Action="stipend",Choice=idx,Revision=j});
   Call(new(){Action="stipend",Choice=idx,Revision=j+1});
-  if(m+1!=messages||stack!=(j==0?25000:1)||j==1&&rootTpl!="5c093ca986f7740a1867ab12")throw new Exception("perk mail");
+  if(m+1!=messages||stack!=(j==0?150000:1)||j==1&&rootTpl!="5c093ca986f7740a1867ab12")throw new Exception("perk mail");
  }
  if(Season.Ids.Distinct().Count()!=34||Season.Costs.Length!=34||Season.Zh.Length!=34||Season.En.Length!=34||!State.Valid([13,0,1,20,24]))throw new Exception("perks metadata");
  foreach(var idx in Enumerable.Range(0,34))foreach(var j in Season.Exclusions[idx])if(!Season.Conflict(idx,j)||State.Valid([idx,j]))throw new Exception("perk conflict");
@@ -352,6 +382,11 @@ static class Mock{
  if(Submit19(order19.Need-1,1).Contains("error")||wallet.GetBalance(id)!=initial19+order19.Pay||p19.Inventory.Items.Count!=2||!Submit19(1,2).Contains("error"))throw new Exception("turn in");
  Call(new(){Action="medal",Choice=0,Revision=2});
  if(wallet.GetBalance(id)!=initial19+order19.Pay+5||!Call(new(){Action="medal",Choice=0,Revision=3}).Contains("error")||!Call(new(){Action="medal",Choice=1,Revision=3}).Contains("error"))throw new Exception("medals");
+ var pay31=new State();
+ var comeback31=new SquadResult("pay",1,0,"SURVIVED",5,0,0,1200,false,0,100){PayDay=2,PmcKills=5,Comeback=true};
+ if(Economy.Salary(pay31,comeback31,[comeback31],false)!=8||Economy.Salary(pay31,comeback31,[comeback31],false)!=0)throw new Exception("return wage");
+ var unlucky31=comeback31 with{BadLuck=true,Wage=0};
+ if(Economy.Salary(pay31,unlucky31,[unlucky31],false)!=3||Economy.Salary(pay31,unlucky31,[unlucky31],false)!=0)throw new Exception("unlucky wage");
  var a19=new SquadResult("x",2,0,"SURVIVED",0,0,0,1200,false,0,100){PayDay=2,Rate=50};
  var b19=a19 with{PmcKills=6,ScavKills=15,Boss=2};
  if(Economy.Salary(st19,a19,[a19],false)!=7||Economy.Salary(st19,a19,[a19,b19],true)!=15||Economy.Salary(st19,a19,[a19,b19],true)!=0)throw new Exception("team salary");

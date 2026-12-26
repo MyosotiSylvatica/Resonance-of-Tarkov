@@ -19,6 +19,10 @@ class Test{
   Check(RoleEffects.Movement(2,false,true,true,true)==1.08f&&RoleEffects.Movement(2,true,true,true,false)==1f,"Assault runner cap");
   Check(RoleEffects.Movement(2,true,true,false,false)==1.08f&&RoleEffects.Movement(3,true,false,false,false)==1f,"S1 sprint and scout");
   Check(RoleEffects.Movement(0,true,false,true,true)==.95f&&RoleEffects.Movement(1,true,false,true,true)==.92f*.95f,"Heavyweight sprint");
+  Check(RoleEffects.WeightDelta(1,false,false)==0&&RoleEffects.WeightDelta(1,false,true)==20,"Breacher thresholds");
+  Check(RoleEffects.WeightDelta(1,true,false)==5&&RoleEffects.WeightDelta(1,true,true)==35,"Heavyweight stack");
+  foreach(int r in new[]{0,2,3})Check(RoleEffects.WeightDelta(r,false,true)==0&&RoleEffects.WeightDelta(r,true,false)==5&&RoleEffects.WeightDelta(r,true,true)==30,"Other roles");
+  Check(RoleEffects.Limit(26,float.NaN,RoleEffects.WeightDelta(1,false,false))==26&&RoleEffects.Limit(78,float.NaN,RoleEffects.WeightDelta(1,false,true))==98&&RoleEffects.Limit(98,98,20)==98&&RoleEffects.Limit(78,98,20)==98,"Weight reapply");
   Check(RoleEffects.Limit(80,80,20)==80&&RoleEffects.Limit(65,80,20)==85,"Weight refresh");
   Check(Math.Abs(RoleEffects.Drill(.2f)-.38f)<.00001f,"Drills stacking");
  Language.Toggle();
@@ -70,11 +74,11 @@ class Test{
  Check(JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(a)).Raids.Count==3,"persistence");
  Check(State.Coins.Sum()==555,"coins");
  var p=new State{Perks=[1,4]};p.Roll(0);
- p.Apply(raid);Check(p.Xp==1390&&p.Rp==26,"debuff retained after spending");
+ p.Apply(raid);Check(p.Xp==1372&&p.Rp==26,"debuff retained after spending");
  p.Perks=[0,1,9,10];p.Apply(raid with{Id="mass",Kills=70,Boss=5});
- Check(p.Rp==86&&p.Summary.Contains("40%"),"both caps");
+ Check(p.Rp==86&&p.Summary.Contains("45%"),"both caps");
  p.Apply(raid with{Id="lost",Result="KILLED",Kills=4,Boss=1});
- Check(p.Rp==94&&p.Summary.Contains("+240"),"death credit");
+ Check(p.Rp==94&&p.Summary.Contains("+270"),"death credit");
  Check(!State.Valid([10,11])&&!State.Valid([10,12])&&State.Valid([0,1,12]),"new conflicts");
  var e=new Engine(null,null,null,null,null,null,null,null,null,null);
  e.OnLoadAsync(default).Wait();
@@ -125,12 +129,47 @@ class Test{
  Check(sniper.Progress==139.25&&craft.Progress==133.25&&state.SkillBackup.Count==0,"specialists restore");
  state.Perks=[31,36];Apply();Check(craft.Progress==4000&&state.SkillBackup["Crafting"].Frozen,"combined frozen craft");
  state.Perks=[];Apply();
+ state.PerkMode=2;state.Perks=[13];Apply();
+ double before31=str.Progress;str.Progress+=10;Apply();Check(str.Progress==before31,"no XP");
+ state.Perks=[];Apply();Check(state.SkillBackup.Count==0,"no XP restored");
  sniper.Progress=3900;state.PerkMode=1;state.Perks=[21];Apply();Check(sniper.Progress==3900,"preserve higher sniper");
  state.Perks=[];Apply();
  state.Perks=[30,31];Check(!SkillPresets.Plan(state,all,true,out _),"preset conflict");
  state.Perks=[30];Check(!SkillPresets.Plan(state,new[]{str},true,out _)&&str.Progress==140.75,"preset partial data");
  }
  S2.Install(db);
+ var keys312=db.Personal.Single(v=>v.Id.ToString()==S2.Id(28)).Effects.First();
+ Check(keys312.Multiplicator==.25&&keys312.KeyTypes.SequenceEqual(new[]{"mechanical","electronic"}),"key types");
+ Check(Calendar31.Craft(3600,[14])==2340&&Calendar31.Craft(3600,[15])==900&&Calendar31.Craft(10,[15])==5&&Calendar31.Craft(0,[15])==0&&Calendar31.Craft(3600,[16])==3600,"craft duration");
+ Check(new State{Scavs=10,Global=[21]}.Contribution[0]==13,"campaign bonus");
+ var random31=new Random(1234);int[] last31=[];
+ for(int epoch31=0;epoch31<10000;epoch31++){
+  var draw=Calendar31.Draw(random31,last31);
+  if(draw.Length!=3||draw.Intersect(last31).Any()||draw.Select(i=>Calendar31.Pool[i].group).Distinct().Count()!=3||Calendar31.Pool[draw[0]].tier==0||draw.Skip(1).Any(i=>Calendar31.Pool[i].tier==2))throw new Exception("invalid rotation");
+  if(Calendar31.Draw(random31,last31,false).Contains(23))throw new Exception("infection disabled");
+  last31=draw;
+ }
+ Check(Calendar31.Day(59)==59&&Calendar31.Day(60)==0&&Calendar31.Index(239)==3&&Calendar31.Index(240)==4,"season calendar 10000 draws");
+ var beforeCycle=new State{Xp=45000,Rp=2020,Wins=1,Title=0,Raids=["old"],Receipts=["c0-1","picked","medal-0"]};
+ var afterCycle=beforeCycle.Advance(1,[9,6,3]);
+ Check(afterCycle.History.Single().Xp==45000&&afterCycle.Title==0&&afterCycle.Honors[0]==1&&afterCycle.Xp==0&&afterCycle.Rp==0&&!afterCycle.Receipts.Contains("c0-1")&&afterCycle.Receipts.Contains("medal-0"),"season carry");
+ afterCycle.Roll(0);afterCycle.Apply(new Raid("first",1000,0,0,"SURVIVED","bigmap"));
+ Check(afterCycle.Report.EventCoins==30&&afterCycle.Rp==24,"global season events");
+ afterCycle.Apply(new Raid("second",1000,0,0,"SURVIVED","bigmap"));
+ Check(afterCycle.Report.EventCoins==0&&afterCycle.Advance(1,[9,6,3]).History.Count==1,"once per day");
+ var live31=Enumerable.Range(0,S2.Cost.Length).Where(i=>S2.Status(i)>0).ToArray();
+ Check(live31.Length==48&&S2.Zh.Length==57&&S2.En.Length==57,"merged catalog");
+ foreach(int i in live31){
+  Check(S2.Valid([i],20)&&!S2.Valid([i,i],40),"valid "+i);
+  if(S2.Id(i)!=null)Check(db.Personal.Single(v=>v.Id.ToString()==S2.Id(i)).Effects.Any(v=>v.EffectId!="stub"),"native "+i);
+  Check(live31.Where(j=>j!=i).All(j=>S2.Valid([i,j],40)==!S2.Conflict(i,j)&&S2.Conflict(i,j)==S2.Conflict(j,i)),"pairs "+i);
+ }
+ var old31=new State{Perks=[32,0,26],Receipts=["picked","kappa"],Resets=2};
+ old31.MergePerks();Check(old31.Perks.SequenceEqual(new[]{56,0,26})&&old31.ResetCost==0&&old31.Receipts.Contains("kappa"),"old S1");
+ var other31=new State{PerkMode=2,Perks=[32,36,31]};other31.MergePerks();
+ Check(other31.Perks.Contains(32)&&S2.Valid(other31.Perks)&&other31.ArchivedPerks.Length==3,"old S2");
+ old31.Receipts.Add("kappa-lock");Check(old31.Budget([])==-6&&old31.Budget([24])==0,"lock");
+ Check(Season.RiskXp(10)==40&&Season.RiskXp(12)==45&&Season.RiskXp(15)==50&&Season.RiskXp(30)==55,"risk curve");
  Check(db.Personal.Count==original+34&&S2.Valid([35,36])&&!S2.Valid([43])&&!S2.Valid([0,4])&&S2.Valid([32])&&!S2.Valid([32,34])&&S2.SoloRate([32])==-.3&&S2.SoloRate([34])==.3&&!S2.Valid([100]),"S2 native clones, validation");
  var temp=new State{Perks=[32]};temp.Switch(2);temp.Perks=[35,36];Check(temp.Risk==2,"S2 risk");temp.Switch(1);Check(temp.Perks.Single()==32,"S1 roundtrip");
  EventTests.Run();Mock.Run();Check(new Api(null).CanHandle("/echo/v17/pass",false),"Harmony and route");

@@ -50,9 +50,10 @@ public static class Economy{
   var loose=Loose(p);var reserved=Reserved(s);
   return new{medals=Medals,wage=s.Wages.GetValueOrDefault(s.Day),risk=Rate(s.Risk),reserved,
    zones=Maps(s.Day).Select(z=>new{z.Zh,z.En,z.Pay,done=s.Receipts.Contains($"zone-{s.Day}-{z.Id}")}),
-   orders=Orders(s.Week).Select(i=>{var a=Supplies[i];return new{i,a.Zh,a.En,a.Pay,a.Need,done=s.Delivered[i],
+   orders=Orders(s.Week).Select(i=>{var a=Supplies[i];return new{i,a.Zh,a.En,Pay=Payment(s,a.Pay),a.Need,done=s.Delivered[i],
     open=s.Delivered[i]>0||reserved+a.Pay<=100,stock=loose.Count(x=>x.Template.ToString()==a.Id)};})};
  }
+ static int Payment(State s,int amount)=>s.Global.Contains(22)?amount*3/2:amount;
  public static bool Deliver(State s,PmcData p,int i,int week,int amount,out int pay){
   pay=0;if(s.Week!=week||!Orders(week).Contains(i)||amount<=0)return false;
   var a=Supplies[i];
@@ -61,7 +62,7 @@ public static class Economy{
   if(take.Length!=amount)return false;
   foreach(var x in take)p.Inventory.Items.Remove(x);
   s.Delivered[i]+=amount;
-  if(s.Delivered[i]==a.Need)pay=a.Pay;
+  if(s.Delivered[i]==a.Need)pay=Payment(s,a.Pay);
   return true;
  }
  public static int Rate(int risk)=>Math.Min(5,(risk+1)/2)*10;
@@ -70,10 +71,10 @@ public static class Economy{
   int raw=(mine.Winner?3:0)+(mine.Seconds>=1200?2:0)+Math.Min(5,group.Sum(x=>x.PmcKills))+
    Math.Min(3,group.Sum(x=>x.ScavKills)/5)+Math.Min(6,3*group.Sum(x=>x.Boss))+
    (all&&group.Length>1&&group.All(x=>x.Winner)?3:0);
-  int basic=Math.Min(15,raw)/(mine.Dead?2:1);
+  int basic=Math.Min(15,raw)*(mine.Comeback?(mine.Dead?7:mine.Winner?8:10):mine.Dead?5:10)/10;
   int bonus=basic*mine.Rate/100;
   int used=s.Wages.GetValueOrDefault(mine.PayDay);
-  int diff=Math.Max(0,Math.Min(s.WageCap-used,basic+bonus-mine.Wage));
+  int diff=Math.Max(0,Math.Min(s.WageCap-used,basic+bonus-(mine.BadLuck?5:0)-mine.Wage));
   mine.Wage+=diff;s.Wages[mine.PayDay]=used+diff;
   if(s.LatestGroup==mine.Group&&s.Report is {} r){
    s.Report=r with{Salary=Math.Min(mine.Wage,basic),RiskTc=Math.Max(0,mine.Wage-basic),Coins=r.Coins+diff};

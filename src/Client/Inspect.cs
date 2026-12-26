@@ -61,7 +61,7 @@ static class Inspect{
     }
    }catch(Exception e){missing.Add(id);Warn(e);}
   }
-  string tag=id>=20000?"FIR":id==22?"TC":id==0?"RUB":id>=23&&id<=30?"DOC":fallback switch{1=>"MED",4=>"CASE",9 or 10 or 11=>"AMMO",_=>"S01"};
+  string tag=id>=20000?"FIR":id==22?"TC":id==0?"RUB":id>=23&&id<=30?"DOC":fallback switch{1=>"MED",4=>"CASE",9 or 10 or 11=>"AMMO",_=>CycleUI.Code};
   int mid=y+h/2;
   UI.Fill(x+w/4,mid-h/4,w/2,1,0x659084);
   UI.Fill(x+w/4,mid+h/4,w/2,1,0x659084);

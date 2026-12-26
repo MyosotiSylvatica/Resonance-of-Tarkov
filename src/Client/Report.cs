@@ -34,7 +34,7 @@ internal static class Report {
   UI.Fill(-3200,-1600,8000,4000,0x060d11);
   for(int y=0;y<810;y+=3)UI.Fill(0,y,1440,3,0x234452,.44f*(810-y)/810);
   UI.Fill(100,64,5,61,Teal);
-  UI.Label(124,53,Language.Russian?576:800,35,"RESONANCE OF TARKOV     /     S01     +     "+L("封锁线","BLOCKADE"),16,Teal);
+  UI.Label(124,53,Language.Russian?576:800,35,"RESONANCE     /     "+CycleUI.Code+"     "+CycleUI.Title,16,Teal);
   UI.Label(122,82,Language.Russian?578:700,Language.Russian?49:54,L("战局结算","Raid report")+(honor==""?"":"   /   "+honor),34,Paper);
   if(r.TryGetProperty("Loot",out var loot)&&loot.ValueKind==JsonValueKind.Array&&loot.GetArrayLength()==5){
    int sum=0;string detail="";
@@ -62,7 +62,7 @@ internal static class Report {
   Row(100,456,1,L("减益与转生","Risk + prestige")+"  "+V("Percent")+"%",V("Bonus"));
   Row(100,456,2,L("撤离奖励","Extraction"),V("Survival"));
   Row(100,456,3,L("任务完成","Missions"),V("Tasks"));
-  Row(100,456,4,V("Event")==10?L("重度感染 +50%","Infection +50%"):L("双倍事件","Double XP event"),V("EventXp"),Teal);
+  Row(100,456,4,L("战局与全服事件","Raid + global events"),V("EventXp"),Teal);
   if(V("TeamXp")>0)Row(100,456,5,V("Event")==10?L("清剿阶段","Milestones"):L("坚守阵地","Hold out"),V("TeamXp"),Teal);
   Card(576,372,L("段位分","Rank points")+"   /   RP",change,accent);
   Row(576,372,0,L("击杀得分","Combat"),V("Combat"));
@@ -88,8 +88,8 @@ internal static class Report {
   Row(968,372,0,L("战局薪酬","Raid pay"),V("Salary"));
   Row(968,372,1,L("风险津贴","Risk pay"),V("RiskTc"));
   Row(968,372,2,L("地图悬赏","Map bounty"),V("Bounty"));
-  Row(968,372,3,V("Event")==10?L("感染清剿","Infected bounty"):L("合作事件","Co-op event"),V("EventCoins"));
-  Row(968,372,4,L("首次晋升","Promotion"),tc-V("EventCoins")-V("Extra")-V("Salary")-V("RiskTc")-V("Bounty"));
+  Row(968,372,3,L("战局与全服事件","Raid + global events"),V("EventCoins"));
+  Row(968,372,4,L("首次晋升","Promotion"),tc-V("EventCoins")-V("Extra")-V("Salary")-V("RiskTc")-V("Bounty")-V("LuckyTc"));
   Row(968,372,5,L("满级奖励","Max level"),V("Extra"));
   int status=V("TeamStatus");
   if(status>0){
@@ -98,7 +98,12 @@ internal static class Report {
    string unit=V("Event")==7?L(" 秒"," sec"):"";
    UI.Label(994,545,320,24,L("团队进度  ","Progress  ")+V("Progress")+" / "+V("Target")+unit,14,Muted);
   }
-  UI.Label(994,577,320,35,L("角色经验  ","Character XP  ")+V("RaidXp")+" XP",16,Muted);
+  bool luckyBox=r.TryGetProperty("LuckyCrate",out var lucky)&&lucky.GetBoolean();
+  if(luckyBox||V("LuckyTc")>0){
+   string reward=(Language.Russian?"Удача":L("幸运之人","Lucky"))+(V("LuckyTc")>0?"  +5 TC":"")+(luckyBox?(Language.Russian?"  Ящик на почте":L("  补给箱已邮寄","  Crate mailed")):"");
+   UI.Label(994,569,320,24,reward,15,Gold);
+  }
+  UI.Label(994,593,320,27,L("角色经验  ","Character XP  ")+V("RaidXp")+" XP",16,Muted);
   int progress=shownXp>=100000?1000:shownXp%1000;
   UI.Label(100,655,480,42,"LV  "+Math.Min(100,(xp-earned)/1000)+"   →   "+Math.Min(100,shownXp/1000),22,Paper);
   UI.Label(560,655,388,42,shownXp>=100000?"MAX":progress+" / 1000 XP",16,Muted,2);

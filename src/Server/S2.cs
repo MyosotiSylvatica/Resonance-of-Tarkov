@@ -7,6 +7,7 @@ using SPTarkov.Server.Core.Models.Eft.Seasons;
 namespace Echo;
 public class PerkRules {
  public int Season{get;set;}=1;
+ [System.Text.Json.Serialization.JsonIgnore] public bool Unified{get;set;}
  public bool DisableInsurance{get;set;}
  public bool SkillBoost{get;set;}
  public static PerkRules Load(string dir){
@@ -14,22 +15,24 @@ public class PerkRules {
   if(!File.Exists(path))File.WriteAllText(path,JsonSerializer.Serialize(new PerkRules()));
   var r=JsonSerializer.Deserialize<PerkRules>(File.ReadAllText(path));
   if(r?.Season is not (1 or 2))throw new InvalidDataException(path);
+  r.Season=2;r.Unified=true;
   return r;
  }
 }
 public static class S2 {
- public static readonly int[] Cost=[2,2,1,1,-6,-2,-2,-2,-4,1,5,-5,-6,8,6,2,2,8,-4,-1,-2,-2,-1,1,-8,-4,-1,1,-4,-2,-6,-8,3,6,-1,2,-2,-2,-1,2,2,2,2,2,3,3,4,3,-1,-2,-2,-2,-2,-4,-4,-4];
+ public static readonly string[] Keys=["5780cf692459777de4559321","591382d986f774465a6413a7","591383f186f7744a4c5edcf3","59148c8a86f774197930e983","5938504186f7740991483f30","5938994586f774523a425196"];
+ public static readonly int[] Cost=[2,2,1,1,-6,-2,-2,-2,-4,1,5,-5,-6,6,6,2,2,5,-4,-1,-1,-3,-1,1,-12,-4,-2,1,-3,-2,-5,-9,1,5,-1,2,-2,-2,-1,2,2,2,2,2,3,3,4,3,-1,-2,-2,-2,-2,-4,-4,-4,2];
  public static bool Conflict(int a,int b){
   int x=Math.Min(a,b),y=Math.Max(a,b);
-  return y<34&&Season.Conflict(x,y)||(x,y) is (32,34) or (31,37) or (31,38) or (13,36) or (13,37) or (4,47);
+  return y<34&&Season.Conflict(x,y)||(x,y) is (32,34) or (31,36) or (13,34) or (13,32) or (13,21) or (31,32) or (31,34) or (31,37) or (31,38) or (13,36) or (13,37) or (4,47);
  }
  public static double SoloRate(int[] picks)=>picks.Contains(32)?-.30:picks.Contains(34)?.30:0;
- public static int Status(int i)=>i switch{20 or 24 or 32 or 34 or 35 or 42=>2,39 or 40 or 44 or 45 or 47 or 52=>4,18 or 28 or 33 or 38=>3,>=0 and <32 or 36 or 37=>1,_=>0};
+ public static int Status(int i)=>i switch{20 or 24 or 32 or 34 or 35 or 42 or 56=>2,39 or 40 or 41 or 44 or 45 or 47 or 52=>4,18 or 28 or 33 or 38=>3,>=0 and <32 or 36 or 37=>1,_=>0};
  public static bool Valid(int[] ids,int extra=0)=>ids!=null&&ids.All(i=>Status(i)>0)&&ids.Distinct().Count()==ids.Length&&!ids.Any(i=>ids.Any(j=>Conflict(i,j)))&&ids.Sum(i=>Cost[i])+extra>=0;
  public static string Id(int i)=>Status(i) is 1 or 3?"7ec4020000000000000000"+i.ToString("D2"):null;
  public static string[] Native(int mode,int[] picks)=>picks.Select(i=>mode==2?Id(i):Season.Ids[i]).Where(x=>x!=null).ToArray();
- public static readonly string[] Zh="出血概率 +70%|骨折与摔伤 +50%|耗水 +25%|能耗 +20%|出血概率 −100%|骨折 −50% · 摔伤 −30%|耗水 −50%|能耗 −45%|冲刺速度 +15%|医疗消耗 +33%|四肢耐力 −20|耐力消耗 −25%|耐力 +25 · 能耗 −20%|停止技能经验增长|魅力冻结 · 交易涨价 50%|新伤口持续整局|随机 4 项过敏|跳蚤市场仅限 NPC|降低植被阻力和噪音|果汁镇痛 240 秒|每周领取 25000 卢布|栓动步枪预设 51 级|饮食消耗减半|冲刺 −2% · 医疗商九五折|领取一次 Kappa|技能经验 +20%|幸运|厄运|机械钥匙损耗倍率 0.5|鱼罐头回血 +1 持续 600 秒|力量和耐力预设 20 级|技能固定 30 级|外向·单排技能经验 −30%|沿用 S1 安全箱限制|内向·单排技能经验 +30%|禁止维修·关闭商人维修|快速制作·制作 40 级，经验翻倍|顺手牵羊·搜索 40 级，经验翻倍|故障排除·预设 40 级，仍需检查|幻听·每 45–100 秒随机听见装备声|口无遮拦·每 60–120 秒随机喊话|三指·换弹可能掉弹匣|失宠·Fence 声望暂设为 −7，取消恢复|白手起家·清空仓库（禁用）|手抖·瞄准超过 3 秒后颤抖、疼痛、视野收窄|独行·禁止 Scav 出击|期限·限时重置（禁用）|凝血障碍·出血转为重伤|开锁匠·工具开锁|强化安全箱·保留战局标记|裁判施工队·代币建设|好友撤离·使用 Scav 出口|重量级·负重上限 +30 kg，阈值 +5 kg，冲刺 −5%|冷血·降低体温|高级藏身处·预建设施|维和保险·欧元投保".Split('|');
- public static readonly string[] En="Bleed +70%|Fracture and fall +50%|Thirst +25%|Hunger +20%|Bleed −100%|Fracture −50%, fall −30%|Thirst −50%|Energy drain −45%|Sprint +15%|Med use +33%|Limb stamina −20|Stamina use −25%|Stamina +25, hunger −20%|No skill XP|No charisma XP, prices +50%|Persistent fresh wounds|4 random allergies|NPC flea only|Reduced bush noise and drag|Juice pain relief 240s|Claim 25k RUB weekly|Bolt-action preset 51|Half provision use|Sprint −2%, Therapist −5%|Claim Kappa once|Skill XP +20%|Lucky|Unlucky|Mechanical key wear ×0.5|Fish healing +1 for 600s|Strength and endurance 20|Fixed skills 30|Extrovert·Solo skill XP −30%|S1 container limits|Introvert·Solo skill XP +30%|No Repairs·Trader repairs blocked|Fast Crafting·Crafting 40, double XP|Kleptomaniac·Search 40, double XP|Tap, Rack, Roll·Troubleshooting 40, inspect required|Schizo·Gear sounds every 45–100s|Loose Tongue·Voice lines every 60–120s|Three-Fingered·Magazine drops|No Love From Fence·Rep set to −7 until removed|Zero to Hero·Empty stash (disabled)|Shaky Aim·After 3s ADS: tremor, pain, tunnel vision|No Scav Runs·PMC only|Deadline·Timed reset (disabled)|Coagulopathy·Heavy bleeds|Lockpicker·Multitool entry|Enhanced Container·Keep FIR|Ref's Builders·Token builds|Friend's Extract·Scav exits|Heavyweight·+30 kg max, +5 kg threshold, sprint −5%|Cold-Blooded·Lower temperature|Advanced Hideout·Prebuilt facilities|Peacekeeper's Insurance·Euro cover".Split('|');
+ public static readonly string[] Zh="出血概率 +70%|骨折与摔伤 +50%|耗水 +25%|能耗 +20%|出血概率 −100%|骨折 −50% · 摔伤 −30%|耗水 −50%|能耗 −45%|冲刺速度 +15%|医疗消耗 +33%|四肢耐力 −20，恢复 −20%|耐力消耗 −25%|耐力 +25 · 能耗 −20%|停止技能经验增长|魅力冻结 · 交易涨价 50%|新伤口持续整局|随机 4 项过敏|跳蚤市场仅限 NPC|降低植被阻力和噪音|果汁镇痛 240 秒|每周 15 万卢布、1000 美元、1000 欧元和 10 TC|栓动步枪 51 级，经验翻倍|饮食消耗减半|冲刺 −2% · 医疗商九五折|30 级领 Kappa，卸下保留 6 点占用|技能经验 +30%|幸运|厄运|机械钥匙和门卡损耗 ×0.25，撤离 5% 得钥匙|鱼罐头回血 +2 持续 600 秒，水分 +15|力量和耐力预设 20 级|技能固定 30 级|外向·单排技能经验 −30%|安全箱仅可放入现金、钥匙、狗牌、特殊装备、指定容器和战斗通行证文件。|内向·单排技能经验 +30%|禁止维修·关闭商人维修|快速制作·制作 40 级，经验翻倍|顺手牵羊·搜索 40 级，经验翻倍|故障排除·故障排除 40 级，排障前无需检查|幻听·每 45–100 秒随机听见装备声|口无遮拦·每 60–120 秒随机喊话|三指·换弹时有 15% 概率丢下弹匣|失宠·Fence 声望暂设为 −7，取消恢复|白手起家·清空仓库（禁用）|手抖·瞄准超过 3 秒后颤抖、疼痛、视野收窄|独行·禁止 Scav 出击|期限·限时重置（禁用）|凝血障碍·出血转为重伤|开锁匠·工具开锁|强化安全箱·保留战局标记|裁判施工队·代币建设|好友撤离·使用 Scav 出口|重量级·负重上限 +30 kg，阈值 +5 kg，冲刺 −5%|冷血·降低体温|高级藏身处·预建设施|维和保险·欧元投保|逆袭者·撤离基础薪资 80%，阵亡保留 70%".Split('|');
+ public static readonly string[] En="Bleed +70%|Fracture and fall +50%|Thirst +25%|Hunger +20%|Bleed −100%|Fracture −50%, fall −30%|Thirst −50%|Energy drain −45%|Sprint +15%|Med use +33%|Limb stamina −20, regen −20%|Stamina use −25%|Stamina +25, hunger −20%|No skill XP|No charisma XP, prices +50%|Persistent fresh wounds|4 random allergies|NPC flea only|Reduced bush noise and drag|Juice pain relief 240s|Weekly 150k RUB, 1k USD, 1k EUR and 10 TC|Bolt-action 51, double XP|Half provision use|Sprint −2%, Therapist −5%|Lv30 Kappa, 6 pts held if removed|Skill XP +30%|Lucky|Unlucky|Key and keycard wear ×0.25, 5% key on survival|Fish +2 HP for 600s, +15 hydration|Strength and endurance 20|Fixed skills 30|Extrovert·Solo skill XP −30%|Only cash, keys, dogtags, special equipment, select containers and Battle Pass documents fit in the secure container.|Introvert·Solo skill XP +30%|No Repairs·Trader repairs blocked|Fast Crafting·Crafting 40, double XP|Kleptomaniac·Search 40, double XP|Tap, Rack, Roll·Troubleshooting 40, skip malfunction inspection|Schizo·Gear sounds every 45–100s|Loose Tongue·Voice lines every 60–120s|Three-Fingered·15% chance to drop the magazine on reload|No Love From Fence·Rep set to −7 until removed|Zero to Hero·Empty stash (disabled)|Shaky Aim·After 3s ADS: tremor, pain, tunnel vision|No Scav Runs·PMC only|Deadline·Timed reset (disabled)|Coagulopathy·Heavy bleeds|Lockpicker·Multitool entry|Enhanced Container·Keep FIR|Ref's Builders·Token builds|Friend's Extract·Scav exits|Heavyweight·+30 kg max, +5 kg threshold, sprint −5%|Cold-Blooded·Lower temperature|Advanced Hideout·Prebuilt facilities|Peacekeeper's Insurance·Euro cover|Comeback·Base pay 80% on extraction, 70% on death".Split('|');
  public static readonly object Rows=Cost.Select((cost,i)=>new{cost,zh=Zh[i],en=En[i],status=Status(i),conf=Enumerable.Range(0,Cost.Length).Where(j=>Conflict(i,j)).ToArray()}).ToArray();
  public static void Install(SeasonalPerksResponse db){
   var src=Season.Ids.Select(id=>db.Personal.Single(p=>p.Id.ToString()==id)).ToArray();
@@ -41,13 +44,13 @@ public static class S2 {
     case 0:Mult(1.7);break;case 1:Mult(1.5);Mult(1.5,1);break;
     case 2:Mult(1.25);break;case 4:Mult(0);break;case 5:Mult(.5);Mult(.7,1);break;
     case 6:Mult(.5);break;case 7:Mult(.55);break;case 8:Mult(1.15);break;case 9:Mult(1.33);break;
-    case 10:e.RemoveAt(0);e[0].IntValue=-20;break;case 11:Mult(.75);break;case 12:e[0].IntValue=25;break;
+    case 10:e[1].IntValue=-20;break;case 11:Mult(.75);break;case 12:e[0].IntValue=25;break;
     case 13:e.RemoveAt(1);Mult(0);e[0].SkillIds=src[25].Effects[0].SkillIds;break;
     case 14:Mult(1.5,1);break;case 16:e[0].RandomSlotCount=4;break;
     case 19:var a=e[0].SubEffects;e[0].SubEffects=a with{OnPainkillers=a.OnPainkillers with{DurationSeconds=240}};break;
-    case 21:e.RemoveAt(1);e[0].IntValue=51;break;case 23:Mult(.98);break;case 25:Mult(1.2);break;
-    case 28:Mult(.5);break;
-    case 29:var b=e[0].SubEffects;e[0].SubEffects=b with{HealthRegeneration=b.HealthRegeneration with{Amount=1,DurationSeconds=600}};break;
+    case 21:e[0].IntValue=51;break;case 23:Mult(.98);break;case 25:Mult(1.3);break;
+    case 28:Mult(.25);e[0].KeyTypes=["mechanical","electronic"];break;
+    case 29:var b=e[0].SubEffects;e[0].SubEffects=b with{HydrationRecovery=b.HydrationRecovery with{Enabled=true,Amount=15,DurationSeconds=1},HealthRegeneration=b.HealthRegeneration with{Amount=2,DurationSeconds=600}};break;
     case 30:e[0].IntValue=20;break;case 31:e[1].IntValue=30;break;
     case 36:case 37:case 38:e[0].IntValue=40;if(i==38)e.RemoveAt(1);foreach(var v in e)v.SkillIds=[i==36?"Crafting":i==37?"Search":"TroubleShooting"];break;
    }

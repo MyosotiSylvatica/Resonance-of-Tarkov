@@ -3,8 +3,75 @@ using System.Linq;
 using System.Collections.Generic;
 namespace Echo;
 public record Raid(string Id,int Xp,int Kills,int Boss,string Result,string Map,int Event=0,int Infected=0,int Seconds=0,int Pmc=0,int Scav=0);
-public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null);
+public record RaidReport(string Map,string Result,int Event,int Kills,int Boss,int Infected,int RaidXp,int Baseline,int Percent,int Bonus,int Survival,int Tasks,int EventXp,int Earned,int Combat,int Outcome,int Delta,int Rp,int EventCoins,int Extra,int Coins,int Xp,int TeamXp=0,int Assist=0,bool Crate=false,int TeamStatus=0,int Members=1,int Returned=1,int Progress=0,int Target=0,int Salary=0,int RiskTc=0,int Bounty=0,int[] Loot=null,int LuckyTc=0,bool LuckyCrate=false);
+public record SeasonRecord(int Index,int Xp,int Rp,int Peak,int Raids,int Wins,int Kills,int[] Contribution);
+public static class Calendar31 {
+ // 0 normal, 1 rare, 2 legendary. Stable IDs stored in calendar.
+ public static readonly (int group,int tier,string zh,string en,string ru)[] Pool=[
+ (0,0,"强化训练 · 战局技能经验 +20%","Training · raid skill XP +20%","Тренировка · опыт навыков в рейде +20%"),
+ (0,0,"精英培养 · 战局力量、耐力经验 +35%","Athletics · raid strength & endurance XP +35%","Атлетика · сила и выносливость в рейде +35% опыта"),
+ (0,2,"战斗学院 · 战局技能经验 +50%","Academy · raid skill XP +50%","Академия · опыт навыков в рейде +50%"),
+ (1,0,"轻装上阵 · 移速 +5%","Light step · movement +5%","Налегке · скорость +5%"),
+ (1,0,"负重训练 · 最大负重 +10 kg","Pack training · max weight +10 kg","Подготовка · макс. вес +10 кг"),
+ (1,1,"快速反应 · 人机功效 +15","Quick response · ergonomics +15","Реакция · эргономика +15"),
+ (2,0,"荣誉行动 · 正段位分 +20%，单局仍限 60","Honor · positive raid RP +20%, cap 60","Честь · положительные RP +20%, до 60"),
+ (2,1,"赛季冲刺 · 战局基础通行证经验 +30%","Sprint · base raid pass XP +30%","Рывок · базовый опыт пропуска +30%"),
+ (3,1,"无限制行动 · 每日薪资上限翻倍","Overtime · daily wage cap ×2","Сверхурочные · лимит оплаты ×2"),
+ (3,2,"全民补贴 · 每日首次撤离 +30 TC","Subsidy · first daily extraction +30 TC","Субсидия · первый выход за день +30 TC"),
+ (4,1,"黄金猎场 · 每个首领 +10 TC，单局最多 30","Hunt · +10 TC per boss, max 30","Охота · +10 TC за босса, до 30"),
+ (4,0,"战斗津贴 · 成功撤离 +5 TC","Field pay · extraction +5 TC","Выплата · выход +5 TC"),
+ (3,0,"后勤津贴 · 首次成功撤离 +10 TC / 天","Support · first daily extraction +10 TC","Поддержка · первый выход за день +10 TC"),
+ (2,1,"任务激励 · 战局任务经验 +30%","Objectives · raid task XP +30%","Задания · опыт задач рейда +30%"),
+ (5,0,"工业复苏 · 新开普通制作时间 −35%","Industry · new standard crafts −35% time","Промышленность · новые рецепты −35% времени"),
+ (5,1,"自动化生产 · 新开普通制作时间 −75%","Automation · new standard crafts −75% time","Автоматизация · новые рецепты −75% времени"),
+ (5,1,"情报网络 · Scav 宝箱派遣时间 −60%","Intel · Scav case time −60%","Разведка · ящик Диких −60% времени"),
+ (5,0,"基建计划 · 手动建设时间 −50%","Infrastructure · manual upgrades −50% time","Стройка · ручные улучшения −50% времени"),
+ (0,0,"战术研修 · 搜索、感知、注意力战局经验 +50%","Field study · search, perception & attention XP +50%","Практика · поиск, восприятие, внимание +50%"),
+ (1,2,"钢铁意志 · 直接伤害 −10%","Iron will · direct damage −10%","Стальная воля · прямой урон −10%"),
+ (1,1,"稳定射击 · 后坐力 −10%","Steady aim · recoil −10%","Стабильность · отдача −10%"),
+ (2,0,"联合作战 · 全服战役贡献 +30%","Joint ops · campaign contribution +30%","Операция · вклад в кампанию +30%"),
+ (3,1,"委托热潮 · 委托奖励 +50%","Orders · delivery rewards +50%","Заказы · выплаты +50%"),
+ (4,1,"感染悬赏 · 感染者随机掉率 +50%","Bounty · random infected drops +50%","Охота · случайная добыча заражённых +50%")];
+ public static int Craft(int seconds,int[] events){
+  int rate=events.Contains(15)?25:events.Contains(14)?65:100;
+  return seconds<=5||rate==100?seconds:Math.Max(5,(int)Math.Ceiling(seconds*rate/100d));
+ }
+ public static int[] Draw(Random rng,int[] previous,bool infection=true){
+  var result=new List<int>();
+  for(int k=0;k<3;k++){
+   int tier=(k==0?1:0)+(rng.Next(100)<20?1:0);
+   var available=Enumerable.Range(0,Pool.Length).Where(i=>(infection||i!=23)&&!previous.Contains(i)&&!result.Any(j=>Pool[j].group==Pool[i].group)).ToArray();
+   // Never let a scarce category force a legendary secondary.
+   var options=available.Where(i=>Pool[i].tier==tier).ToArray();
+   if(options.Length==0)options=available.Where(i=>Pool[i].tier==(k==0?1:0)).ToArray();
+   if(options.Length==0)options=available.Where(i=>Pool[i].tier==1).ToArray();
+   result.Add(options[rng.Next(options.Length)]);
+  }
+  return result.ToArray();
+ }
+ public static int Index(int days)=>Math.Max(0,days/60);
+ public static int Day(int days)=>days<0?days:days%60;
+}
 public class State {
+ public int SeasonIndex{get;set;}
+ public List<SeasonRecord> History{get;set;}=new();
+ public int[] Permanent{get;set;}=new int[18];
+ public int LegacyStars{get;set;}
+ public int TitleStars=>Math.Max(LegacyStars,HonorStars);
+ public int[] Global{get;set;}=[];
+ public HashSet<string> PreviousRaids{get;set;}=new();
+ public State Advance(int index,int[] events){
+  if(index<SeasonIndex)throw new InvalidOperationException("Season clock moved backwards. Check start.txt");
+  if(index==SeasonIndex){Global=events;return this;}
+  var h=Honors;
+  var next=new State{SeasonIndex=index,Global=events,History=new(History),Permanent=h.Select((v,i)=>v>=Threshold[i]?Threshold[i]:0).ToArray(),
+   LegacyStars=TitleStars,Title=Title,Rebirth=Rebirth,RebirthGifts=RebirthGifts,Revision=Revision+1,
+   Perks=Perks,OtherPicks=OtherPicks,PerkMode=PerkMode,SkillBackup=SkillBackup,FenceBackup=FenceBackup,
+   PreviousRaids=new(Raids),TeamLog=TeamLog,FreeRespec=true,Receipts=new(Receipts.Where(x=>x is "picked" or "merged31"||x.StartsWith("prestige-")||x.StartsWith("medal-")))};
+  next.History.Add(new(SeasonIndex,Xp,Rp,Peak,Raids.Count,Wins,Kills,Contribution));
+  if(PerkMode==2&&!S2.Valid(Perks,next.Budget(Perks)))next.MergePerks();
+  return next;
+ }
  public Dictionary<string,SkillLease> SkillBackup{get;set;}=new();
  public List<SquadResult> TeamLog{get;set;}=new();
  public string LatestGroup{get;set;}="";
@@ -64,10 +131,10 @@ public class State {
  public int BestStreak{get;set;}
  public int Missions{get;set;}
  public int Title{get;set;}=-1;
- public int[] Contribution=>[Scavs,Wins,Boss,Zombies,Missions];
+ public int[] Contribution=>new[]{Scavs,Wins,Boss,Zombies,Missions}.Select(v=>Global.Contains(21)?v*13/10:v).ToArray();
  public int Rebirth{get;set;}
  public int Boost=>Math.Clamp(Rebirth,0,5);
- public int WageCap=>50+Boost*5;
+ public int WageCap=>(50+Boost*5)*(Global.Contains(8)?2:1);
  public Dictionary<int,int> RebirthGifts{get;set;}=new();
  public int CampaignCrates=>Receipts.Count(x=>x.StartsWith("cycle-crate-"));
  public int OpDay{get;set;}=-1;
@@ -78,7 +145,7 @@ public class State {
  public int HeavyKills{get;set;}
  public int HeavyClears{get;set;}
  public int HeavySolo{get;set;}
- public int[] Honors=>[Wins,Scavs,Boss,Zombies,BestStreak,Missions,Maps.Count,PmcKills,CampaignCrates,CampaignCrates,CampaignCrates,Rebirth,Rebirth,Rebirth,HeavyWins,HeavyKills,HeavyClears,HeavySolo];
+ public int[] Honors=>new int[]{Wins,Scavs,Boss,Zombies,BestStreak,Missions,Maps.Count,PmcKills,CampaignCrates,CampaignCrates,CampaignCrates,Rebirth,Rebirth,Rebirth,HeavyWins,HeavyKills,HeavyClears,HeavySolo}.Select((v,i)=>Math.Max(v,Permanent[i])).ToArray();
  public static readonly int[] Threshold=[1,1000,30,500,10,20,7,100,1,3,5,1,3,5,1,300,10,1];
  public int Wins{get;set;}
  public int Kills{get;set;}
@@ -119,7 +186,22 @@ public class State {
  public static int[] Bonuses=[300,400,300,2000,2000,1500,2500,1500,1500,1500];
  public static int[] Coins=[10,15,10,25,15,20,15,30,20,25,20,35,25,30,25,40,30,35,30,100];
  public bool[] Contracts=>[Level>=10,Wins>=10,Kills>=60,Boss>=2,Maps.Count>=4,Stars>=15];
- public int ResetCost=>Resets==0?0:Resets==1?30:Resets==2?60:100;
+ public bool FreeRespec{get;set;}
+ public int[] ArchivedPerks{get;set;}=[];
+ public int Budget(int[] picks)=>Boost-(Receipts.Contains("kappa-lock")&&!picks.Contains(24)?6:0);
+ public void MergePerks(){
+  ArchivedPerks=Perks;
+  var next=Perks.Select(i=>PerkMode==1&&i==32?56:i).Distinct().ToList();
+  PerkMode=2;
+  while(!S2.Valid(next.ToArray(),Budget(next.ToArray()))&&next.Count>0){
+   int k=next.FindLastIndex(i=>S2.Status(i)==0||next.Any(j=>S2.Conflict(i,j)));
+   if(k<0)k=next.FindLastIndex(i=>S2.Cost[i]<0);
+   if(k<0)break;
+   next.RemoveAt(k);
+  }
+  Perks=next.ToArray();FreeRespec=Receipts.Contains("picked");Receipts.Add("merged31");
+ }
+ public int ResetCost=>FreeRespec?0:Resets==0?0:Resets==1?30:Resets==2?60:100;
  public static bool Valid(int[] ids,int extra=0)=>ids!=null&&ids.All(i=>i>=0&&i<Cost.Length)&&ids.Distinct().Count()==ids.Length&&!ids.Any(i=>ids.Any(j=>Season.Conflict(i,j)))&&ids.Sum(i=>Cost[i])+extra>=0;
  public void Roll(int day){
   UpdateHonor();
@@ -127,12 +209,13 @@ public class State {
   if(day/7!=Week){Week=day/7;Weekly=new int[7];Delivered=new int[8];Resets=0;}
  }
  public int Apply(Raid raid){
-  if(!Raids.Add(raid.Id))return 0;
+  if(PreviousRaids.Contains(raid.Id)||!Raids.Add(raid.Id))return 0;
   bool win=raid.Result=="SURVIVED";
   int kills=raid.Kills,boss=raid.Boss,xp=raid.Xp;
-  int percent=Math.Min(40,Risk*5)+Boost*3;
+  int percent=Season.RiskXp(Risk)+Boost*3;
   int baseline=xp/10;
   int bonus=baseline*percent/100;
+  bool firstWin=win&&Daily[1]==0;
   int survival=win?100+(Daily[1]==0?300:0):0;
   int earned=baseline+bonus+survival;
   if(win){Wins++;Maps.Add(raid.Map);}
@@ -148,17 +231,20 @@ public class State {
    if(counters[j]==Goals[i]){earned+=Bonuses[i];if(i<3)Stars++;}
   }
   int tasks=earned-baseline-bonus-survival;
+  if(Global.Contains(13)){earned+=tasks*30/100;tasks+=tasks*30/100;}
   bool severe=raid.Event==10&&(win||raid.Result is "KILLED" or "DEAD");
   if(severe){if(win)HeavyWins++;HeavyKills+=Math.Max(0,raid.Infected);}
   int eventXp=raid.Event==2?baseline+bonus+survival:severe?(baseline+bonus+survival)/2:0;
+  if(Global.Contains(7))eventXp+=baseline*30/100;
   earned+=eventXp;
   int rank=Math.Min(6,Rp/500);
   int raw=(kills-boss)*2+boss*10;
   int combat=win?Math.Min(40,raw):raid.Result is "KILLED" or "DEAD"?Math.Min(20,raw/2):0;
   int outcome=win?20:raid.Result switch{"RUNNER"=>-5,"MISSINGINACTION"=>-30,"LEFT"=>-40,_=>-new[]{0,5,12,20,30,40,40}[rank]};
   int points=Math.Min(60,combat+outcome);
+  if(points>0&&Global.Contains(6))points=Math.Min(60,points*120/100);
   int old=Rp;Rp=Math.Max(0,Rp+points);UpdateHonor();
-  int eventCoins=0;
+  int eventCoins=(Global.Contains(10)?Math.Clamp(boss,0,3)*10:0)+(win&&Global.Contains(11)?5:0)+(firstWin?(Global.Contains(9)?30:Global.Contains(12)?10:0):0);
   int coins=eventCoins;
   while(Peak<Math.Min(6,Rp/500))coins+=new[]{30,50,80,120,200,200}[Peak++];
   int before=Math.Max(0,Xp-100000)/2000;
@@ -177,6 +263,15 @@ public class State {
 }
 
 
+public static class Fortune {
+ public static int Modifier(int[] picks)=> (picks.Contains(26)?1:0)-(picks.Contains(27)?1:0);
+ public static (int coins,int box) Draw(int modifier,string outcome,Random rng){
+  if(modifier!=1||outcome is not ("SURVIVED" or "DEAD" or "KILLED"))return (0,-1);
+  int coins=rng.Next(100)<15?5:0;
+  int box=rng.Next(100)<3?Market.Boxes[rng.Next(2)==0?0:3]:-1;
+  return (coins,box);
+ }
+}
 public static class InfectionLoot {
  static readonly string[][] pool=[
   ["5448fee04bdc2dbc018b4567","57347d7224597744596b4e72","5755356824597772cb798962"],
@@ -188,12 +283,14 @@ public static class InfectionLoot {
  public static int Tier(bool heavy,int roll)=>heavy
   ?roll<30?3:roll<130?2:roll<530?1:roll<1530?0:-1
   :roll<10?3:roll<60?2:roll<260?1:roll<860?0:-1;
- public static List<string> Roll(int kind,int kills,Random rng,out int[] counts){
+ // One million equally likely outcomes preserve the relative weights of all four tiers.
+ public static int AdjustedTier(bool heavy,int roll,int modifier)=>Tier(heavy,roll/(100+15*Math.Clamp(modifier,-1,1)));
+ public static List<string> Roll(int kind,int kills,Random rng,out int[] counts,int modifier=0,bool bounty=false){
   var result=new List<string>();counts=new int[5];
   if(kind is not (1 or 10)||kills<=0)return result;
   bool heavy=kind==10;
   for(int i=1;i<=Math.Min(10000,kills);i++){
-   int tier=Tier(heavy,rng.Next(10000));
+   int tier=bounty?Tier(heavy,rng.Next(2000000)/(300+45*Math.Clamp(modifier,-1,1))):modifier==0?Tier(heavy,rng.Next(10000)):AdjustedTier(heavy,rng.Next(1000000),modifier);
    if(tier>=0)counts[tier]++;
    if(heavy&&rng.Next(10000)<5)counts[4]++;
    foreach(int step in steps)if(i%step==0){
@@ -240,6 +337,7 @@ public static class SkillPresets {
    foreach(var id in fixedIds)targets[id]=s.PerkMode==2?3000:2500;
    if(craft)targets["Crafting"]=4000;
   }
+  if(active&&s2&&s.Perks.Contains(13))foreach(var id in frozenIds)targets.TryAdd(id,-1);
   if(active&&s.Perks.Contains(14))targets.TryAdd("Charisma",-1);
   if(targets.Count==0&&s.SkillBackup.Count==0)return true;
   if(skills==null)return false;
@@ -257,7 +355,7 @@ public static class SkillPresets {
    double value=real;
    if(wanted){
     value=equal&&target>=0&&id!="Crafting"?target:Math.Max(real,target);
-    bool frozen=equal||target<0;
+    bool frozen=equal||target<0||s2&&s.Perks.Contains(13);
     if(!frozen&&leased&&!saved.Frozen&&(saved.Floor==target||saved.Floor==0&&saved.Applied==target))
      value=Math.Max(value,Math.Max(saved.Applied,skill.Progress));
     next[id]=new(real,value,frozen,target);

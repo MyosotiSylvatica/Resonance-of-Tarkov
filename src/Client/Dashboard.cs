@@ -15,7 +15,8 @@ internal sealed class Dashboard {
  static string[] ranks=>Language.Russian?ruRanks:Language.English?Market.English:Market.Titles;
  bool Got(string key)=>s.GetProperty("Receipts").EnumerateArray().Any(x=>x.GetString()==key);
  bool gear,details;int qty=1,lootPage;
- public void Reset(){qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
+ bool calendarOpen;
+ public void Reset(){calendarOpen=false;qty=1;details=false;lootPage=0;confirm=-1;option=-1;}
  void Locate(){int n=Math.Max(0,level-1);page=n/5;slot=n%5;lane=0;Reset();}
  string Amount(int n,int t){
   var v=Route.At(n,t);
@@ -29,7 +30,7 @@ internal sealed class Dashboard {
   void Caption(int x,int y,int w,string text,int size,int col)=>UI.Label(x,y,w,38,text,size,col);
   UI.Fill(46,152,790,565,Ink,.88f);UI.Fill(854,152,540,565,Ink,.92f);
   UI.Fill(46,152,5,565,Gold);UI.Fill(854,152,540,3,queued?Sea:Edge);
-  Caption(82,183,716,"S01    /    "+L("特殊行动    ·    高风险","SPECIAL OPERATIONS    /    HIGH RISK"),16,Gold);
+  Caption(82,183,716,CycleUI.Code+"    /    "+L("特殊行动    ·    高风险","SPECIAL OPERATIONS    /    HIGH RISK"),16,Gold);
   Caption(82,244,716,L("重度感染区","HEAVY INFECTION"),32,Text);
   Caption(82,300,716,L("雾天    /    仅感染者    /    通行证经验 +50%","Fog   /   Infected only   /   +50% pass XP"),19,Sea);
   UI.Fill(82,363,714,1,Edge);
@@ -64,7 +65,7 @@ internal sealed class Dashboard {
   UI.Image(12,0,0,1440,810);
   for(int k=0;k<3;k++)UI.Fill(46+k*8,34+k*4,5,28-k*8,Sea);
   UI.Label(82,17,175,36,"RESONANCE",18,Text);
-  UI.Label(82,39,180,36,"S01   /   封锁线",14,Sea);
+  UI.Label(82,39,180,36,CycleUI.Code+"  "+CycleUI.Title,Language.English?11:14,Sea);
   string[] tabs=["通行证","商店","段位","任务","词条",L("战役","Campaign"),L("档案","Dossier"),L("委托","Orders"),L("特殊行动","Special Ops")];
   bool showOps=json.ValueKind==JsonValueKind.Object&&json.TryGetProperty("operation",out var opEnabled)&&opEnabled.ValueKind==JsonValueKind.True;
   if(!showOps&&tab==8){tab=0;Reset();}
@@ -101,6 +102,43 @@ internal sealed class Dashboard {
   UI.Fill(sep,108,1,27,Edge);
   Inspect.Icon(22,3,bx-43,104,35,35);Number(bx,121-5*step/2,balance,step,Gold);
   UI.Label(1358,103,40,36,"TC",16,Gold);
+  if(data.TryGetProperty("seasonEvents",out var effects)&&effects.GetArrayLength()>0){
+   string label=Language.Russian?"События":L("全服事件","Global events");
+   bool over31=UI.Hover(760,102,180,36);
+   int tint31=calendarOpen||over31?Sea:0x9aafaf;
+   UI.Fill(760,102,180,36,calendarOpen?0x21413f:over31?0x253d40:0x18292e);
+   UI.Fill(760,136,180,2,tint31);
+   UI.Symbol(124,770,108,24,tint31);
+   UI.Label(796,102,112,35,label,14,calendarOpen?Sea:Text,1);
+   for(int d=0;d<6;d++)UI.Fill(921-d,117+(calendarOpen?-1:1)*(5-d),2*d+1,1,tint31);
+   if(UI.Hit(760,102,180,36))calendarOpen=!calendarOpen;
+   if(calendarOpen){
+    void Caption(int x,int y,int w,string str,int size,int col)=>UI.Label(x,y,w,38,str,size,col);
+    Board(44,160,1352,565);
+    Caption(82,184,1220,CycleUI.Code+"   /   "+CycleUI.Title+"      ·      "+label,25,Text);
+    int row=0;
+    foreach(var f in effects.EnumerateArray()){
+     int yy=254+row*86;
+     int tier=f.GetProperty("tier").GetInt32();
+     UI.Fill(78,yy,1278,74,0x19282d);
+     UI.Fill(78,yy,4,74,tier==2?Gold:tier==1?Sea:Dim);
+     int hue=tier==2?Gold:tier==1?Sea:0xadc1c5;
+     UI.Fill(93,yy+9,56,56,0x0f1c20);
+     UI.Symbol(f.TryGetProperty("id",out var evId)?100+evId.GetInt32():100,99,yy+15,44,hue);
+     for(int d=0;d<=tier;d++)UI.Fill(171+14*d,yy+56,10,2,hue);
+     Caption(170,yy+11,148,(row==0?(Language.Russian?"Основное":L("主要事件","Primary")):(Language.Russian?"Доп.":L("次要事件","Secondary"))),17,row==0?Gold:Dim);
+     Caption(322,yy+16,1010,f.GetProperty(Language.Russian?"ru":Language.English?"en":"zh").GetString(),20,Text);
+     row++;
+    }
+    Caption(82,533,1100,Language.Russian?"Архив сезонов":L("往季档案","Season history"),17,Sea);
+    int y=575;
+    foreach(var rec in s.GetProperty("History").EnumerateArray().Reverse().Take(3)){
+     Caption(82,y,1220,CycleUI.Name(rec.GetProperty("Index").GetInt32())+"     /     "+rec.GetProperty("Xp")+" XP      "+rec.GetProperty("Rp")+" RP      "+rec.GetProperty("Wins")+" / "+rec.GetProperty("Raids")+L(" 撤离"," extracts"),16,Dim);
+     y+=40;
+    }
+    return;
+   }
+  }
   if(tab==8){Operations();return;}
   if(tab==7){
    if(data.TryGetProperty("economy",out var eco))Desk(eco);
@@ -452,7 +490,7 @@ internal sealed class Dashboard {
   int group=focus switch{156 or 158=>0,159 or 19=>1,157 or 160=>2,161=>3,_=>-1};
   bool drug=focus is >=140 and <=152;
   if(drug||group>=0){
-   if(UI.Small(kit?780:603,kit?200:651,kit?175:234,details?L("返回模型","Back to model"):drug?L("查看效果","Effects"):L("预览奖池","Loot pool"))){details=!details;lootPage=0;Inspect.Close();}
+   if(UI.Small(kit?843:603,667,kit?123:234,details?L("返回模型","Back to model"):drug?L("查看效果","Effects"):L("预览奖池","Loot pool"))){details=!details;lootPage=0;Inspect.Close();}
   }
   if(!details){Inspect.Hero(focus,focus>=140?1:Icon(focus));return;}
   if(drug){
@@ -485,10 +523,23 @@ internal sealed class Dashboard {
   int[] ids=category==1?[156,157,158,159,160,161]:offer?deals:category==6?[153,154,155]:Enumerable.Range(140+drugPage*8,drugPage==0?8:5).ToArray();
   if(!ids.Contains(product)||week!=shopWeek){product=ids[0];shopWeek=week;Reset();kitPart=0;}
   for(int k=0;k<ids.Length;k++){
-   int id=ids[k],x=60+k%2*182,y=(category is 1 or 5?285:251)+k/2*110;
+   int id=ids[k],x=category==6?60:60+k%2*182,y=category==6?251+k*151:(category is 1 or 5?285:251)+k/2*110;
    int price=Fee(id);bool sold=offer||id>=156?Used(id)>0:id==150&&Used(id)>=5;
    string badge=sold?L("已兑换","Sold"):offer?price+" → "+Market.Sale(price)+" TC":price+" TC";
    if(id is >=153 and <=155){
+    if(category==6){
+     UI.Fill(x,y,358,141,id==product?Sea:Edge);
+     UI.Fill(x+1,y+1,356,139,id==product?0x203738:Ink);
+     UI.Label(x+12,y+4,222,29,MedName(id),16,Text,0,true);
+     UI.Label(x+236,y+4,110,29,badge,15,Gold,2);
+     for(int z=0;z<3;z++){
+      int part=Market.Kits[id-153][z];
+      Inspect.Icon(part,1,x+19+z*118,y+34,84,76);
+      UI.Label(x+3+z*118,y+110,116,25,Market.DrugNames[part-140],13,Dim,1,true);
+     }
+     if(UI.Hit(x,y,358,141)){product=id;Reset();kitPart=0;}
+     continue;
+    }
     UI.Fill(x,y,175,104,id==product?Sea:Edge);UI.Fill(x+1,y+1,173,102,Ink);
     for(int z=0;z<3;z++)Inspect.Icon(Market.Kits[id-153][z],1,x+5+z*55,y+23,54,48);
     UI.Label(x+5,y+2,162,22,badge,13,Gold,2);UI.Label(x,y+75,175,26,MedName(id),15,Text,1);
@@ -500,11 +551,11 @@ internal sealed class Dashboard {
   bool gated=j==161&&level<60,kit=j is >=153 and <=155,empty=cap>0&&Used(j)>=cap;
   int[] contents=Market.Shipment(j);
   int focus=kit?contents[kitPart]:j;
-  UI.Label(470,200,kit?300:500,32,categoryName+"   /   "+(kit?Market.DrugNames[focus-140]:MedName(j)),16,Sea,1);
+  UI.Label(470,207,500,26,categoryName+"   /   "+(kit?Market.DrugNames[focus-140]:MedName(j)),16,Sea,1);
   Showcase(focus,kit);
-  UI.Label(466,589,506,55,MedName(j),24,Text,1);
-  if(kit)for(int z=0;z<3;z++)if(UI.Small(474+z*165,652,159,Market.DrugNames[contents[z]-140],kitPart==z))kitPart=z;
-  UI.Label(1032,180,336,38,offer?L("每周特供","Weekly specials"):L("兑换详情","Details"),18,Gold);
+  UI.Label(466,587,506,44,MedName(j),24,Text,1);
+  if(kit)for(int z=0;z<3;z++)if(UI.Small(474+z*121,667,116,Market.DrugNames[contents[z]-140],kitPart==z))kitPart=z;
+  UI.Label(1032,162,336,38,offer?L("每周特供","Weekly specials"):L("兑换详情","Details"),18,Gold);
   UI.Label(1032,225,336,56,MedName(j),22,Text);
   string desc=j>=158?L("仓库直接开启 · 随机获得 ","Open in stash · Random items ×")+new[]{2,4,8,5}[j-158]+(j==161?L("\n60 级解锁 · 与特供共用额度","\nLV 60 · Shared weekly limit"):L("\n含防具、头盔、胸挂等","\nArmor, helmets, rigs and more")):j>=156?L("藏身处解锁后开启","Unlock at hideout first"):kit?string.Join("  +  ",contents.Select(n=>Market.DrugNames[n-140]))+L("\n每种一支，同封邮件发放","\nOne each, one mail"):j<23?L("上锁箱，需藏身处配方解锁","Locked case. Requires hideout craft."):L("通过系统邮件发放，七天内领取。","Collect by mail within seven days.");
   UI.Label(1032,290,336,88,desc,16,Dim);
@@ -538,7 +589,7 @@ internal sealed class Dashboard {
   int n=product-162,cost=Market.StorageCost[n],need=Market.StorageLevel[n];
   bool got=Got("storage-"+product);
   Hero(5,L("补给   /   收纳容器","Supply   /   Storage"),names[n],Gold);
-  UI.Label(1032,180,336,38,L("兑换详情","Details"),18,Gold);
+  UI.Label(1032,162,336,38,L("兑换详情","Details"),18,Gold);
   UI.Label(1032,246,336,80,names[n],23,Text);
   UI.Label(1032,330,336,68,L("每赛季限购一次，系统邮件发放。请在 7 天内领取。","Once per season. Collect by mail within seven days."),16,Dim);
   UI.Label(1032,426,336,40,L("通行证等级 ","Pass level ")+level+" / "+need,17,level>=need?Sea:Dim);
@@ -678,7 +729,7 @@ internal sealed class Dashboard {
   bool limited=product>=2&&product<=5;
   bool sold=ammo?false:limited?s.GetProperty("Receipts").EnumerateArray().Any(x=>x.GetString().StartsWith("b")&&x.GetString().EndsWith("-"+product)):Got((product==13?"pack":"b")+s.GetProperty("Week")+"-"+product);
   if(product==19&&category==1){Showcase(product,false);UI.Label(467,591,506,52,Catalog.Names[product],25,Text,1);}else Hero(Icon(product),"TC   /   "+cats[category],Catalog.Names[product],Gold);
-  UI.Label(1032,180,336,38,"兑换详情",18,Gold);
+  UI.Label(1032,162,336,38,"兑换详情",18,Gold);
   UI.Label(1032,246,336,80,Catalog.Names[product],22,Text);
   UI.Label(1032,330,336,68,category==4?L("裁判配件 · 邮件领取。FC1 需配基座，Y 为黄色，R 为红色。","Ref parts by mail. FC1 needs its base. Y = yellow, R = red."):ammo?L("每盒发数 × 盒数，邮箱取件。","Rounds per pack × packs. Collect by mail."):category==3?"通行证 100 级解锁。邮件取件后，前往官方通行证上交文件。":category==1?"通过系统邮件发放。需在藏身处使用对应配方解锁。":"通过系统邮件发放，请在七天内领取。",16,Dim);
   UI.Label(1032,439,336,36,ammo?L("不限购","Unlimited"):(limited?"本赛季剩余    ":"本周剩余    ")+(sold?"0":"1")+" / 1",17,Text);
@@ -726,7 +777,7 @@ internal sealed class Dashboard {
   }
   LineText(660,180,736,L("每日任务   ","Daily   ")+daily+" / 3     ·     "+L("每周任务   ","Weekly   ")+weekly+" / 7",Sea,16,2);
   UI.Image(41,45,471,645,88);
-  LineText(65,498,590,L("封锁线   /   赛季任务","Blockade   /   Season quests"),Text,19);
+  LineText(65,498,590,CycleUI.Title+L("   /   赛季任务","   /   Season quests"),Text,19);
   LineText(65,532,590,L("前往 Prapor 接取   ·   共 20 节","Visit Prapor   ·   20 quests"),Text,14);
   LineText(64,592,205,L("精英合约","Elite contracts"),Gold,18);
   int total=0;
@@ -769,10 +820,10 @@ internal sealed class Dashboard {
    }
    string note;
    if(i==0){
-    Stat(0,L("负重上限","Carry capacity"),"+20 kg",c);
+    Stat(0,L("最大负重","Maximum carry weight"),"+20 kg",c);
     Stat(1,L("全部位直接伤害","Direct damage taken"),"−15%",c);
     Stat(2,L("移动速度","Movement speed"),"−8%",0xfa876f);
-    note=L("减伤不适用于出血、饥饿和脱水。","Excludes bleeding, starvation and dehydration.");
+    note=L("仅提高战局最大负重，超重起点不变。与重量级合计最高 +35 kg。","In raid only. Overweight starts as usual. Max +35 kg with Heavyweight.");
    }else if(i==1){
     Stat(0,L("压弹与卸弹速度","Magazine packing / unpacking"),"+15%",c);
     Stat(1,L("水平与垂直后座","Horizontal and vertical recoil"),"−15%",c);
@@ -818,25 +869,25 @@ internal sealed class Dashboard {
   var perks=second?rows.Select(r=>Language.Local(r.GetProperty(Language.English?"en":"zh").GetString())).ToArray():Language.English?Season.En:Season.Zh;
   bool Custom(int i)=>second&&(i==32||i>=34);
   string Name(int i)=>Custom(i)?perks[i].Split('·')[0]:PerkBook.Get(i,Language.English)?.Name??perks[i];
-  string Summary(int i)=>Custom(i)?perks[i].Split('·').Last():Language.Local(perks[i]);
+  string Summary(int i)=>i is 26 or 27?(Language.Russian?"Добыча с заражённых":L("感染者随机掉落","Infected drops"))+(i==26?" +15%":" −15%"):Custom(i)?perks[i].Split('·').Last():Language.Local(perks[i]);
   bool Conflict(int i,int j)=>second?rows[i].GetProperty("conf").EnumerateArray().Any(t=>t.GetInt32()==j):Season.Conflict(i,j);
   int Status(int i)=>second?rows[i].GetProperty("status").GetInt32():i==20||i==24||i==32?2:1;
-  string Badge(int i)=>i is 14 or 21 or 30 or 31 or 36 or 37 or 38?L("重登生效","Relog required"):Status(i) switch{0=>L("未开放","Unavailable"),1=>L("原生待验证","Native, unverified"),2=>L("服务端","Server"),4=>L("客户端待验证","Client, unverified"),_=>L("部分待验证","Partial, unverified")};
+
   void Icon(int i,int x,int y,int size){
    if(!Custom(i))UI.PerkIcon(i,x,y,size);
-   else UI.Label(x,y,size,size,Status(i)==0?"—":costs[i]>0?"+":"−",24,costs[i]>0?Gold:Sea,1);
+   else UI.Symbol(i,x+3,y+3,size-6,0xa9b2b0);
   }
   if(lastMode!=(second?2:1)){lastMode=second?2:1;pinned=-1;perkPage[0]=perkPage[1]=0;revision=-1;}
   var current=s.GetProperty("Perks").EnumerateArray().Select(v=>v.GetInt32()).Order().ToArray();
   int rev=s.GetProperty("Revision").GetInt32();
   if(revision!=rev){revision=rev;Picks=current;confirm=-1;}
   int price=Got("picked")?s.GetProperty("ResetCost").GetInt32():0;
-  int points=Boost26+Picks.Sum(i=>costs[i]);
+  int points=Boost26-(Got("kappa-lock")&&!Picks.Contains(24)?6:0)+Picks.Sum(i=>costs[i]);
   for(int k=0;k<2;k++){
    int x=48+k*458;
    Board(x,210,442,523);
    UI.Label(x+20,211,246,42,k==0?"减益    /    获得点数":"增益    /    消耗点数",21,k==0?Gold:Sea);
-   var list=Enumerable.Range(0,costs.Length).Where(i=>i!=43&&i!=46&&(costs[i]<0)==(k==1)).ToArray();
+   var list=Enumerable.Range(0,costs.Length).Where(i=>Status(i)>0&&(costs[i]<0)==(k==1)).ToArray();
    int pages=(list.Length+6)/7;
    if(UI.Small(x+273,214,36,"<"))perkPage[k]=(perkPage[k]+pages-1)%pages;
    if(UI.Small(x+388,214,36,">"))perkPage[k]=(perkPage[k]+1)%pages;
@@ -851,8 +902,13 @@ internal sealed class Dashboard {
     UI.Fill(x+23,y+6,52,52,pinned==i?Sea:Edge);
     UI.Fill(x+24,y+7,50,50,0x0d191b);
     Icon(i,x+26,y+9,46);
-    UI.Label(x+85,y+1,269,33,Name(i),16,blocked?Dim:Text);
-    UI.Label(x+85,y+31,275,29,Summary(i),13,blocked?Dim:has?Sea:0xabbebf);
+    string brief=i switch{
+     20=>Language.Russian?"Еженедельно: ₽, $, € и 10 TC":L("每周领取三种货币和 10 TC","Weekly RUB, USD, EUR and 10 TC"),
+     33=>Language.Russian?"Только разрешённые предметы":L("安全箱仅可放指定物品","Restricted secure container"),
+     _=>Summary(i)
+    };
+    UI.Label(x+85,y+1,266,30,Name(i),16,blocked?Dim:Text,0,true);
+    UI.Label(x+85,y+28,266,36,brief,13,blocked?Dim:has?Sea:0xabbebf,0,false,true);
     UI.Label(x+356,y,65,64,Status(i)==0?(L("锁","Off")):blocked?"×":(has?"✓ ":"")+(k==0?"+":"")+costs[i],17,blocked?Dim:k==0?Gold:Sea,1);
     if(UI.Hit(x+80,y,346,64)&&!busy&&!blocked){
      Picks=has?Picks.Where(j=>j!=i).ToArray():Picks.Append(i).Order().ToArray();confirm=-1;return;
@@ -867,17 +923,22 @@ internal sealed class Dashboard {
   UI.Label(1050,236,320,32,Name(focus),20,Text);
   UI.Label(1050,266,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts"),15,costs[focus]>0?Gold:Sea);
   int extraHeight=Language.Russian?30:0;
-  UI.Label(985,291,384,72+extraHeight,"S"+lastMode+" · "+Badge(focus)+" / "+(info?.Detail??Summary(focus)),15,Text);
+  string details=focus switch{
+   26=>Language.Russian?"Шанс добычи с заражённых ×1,15. Выход или гибель: 15% на 5 TC и отдельно 3% на ящик по почте.":L("感染者随机掉率 ×1.15。成功撤离或阵亡时独立抽取：15% 获得 5 TC，3% 邮寄随机补给箱。","Infected drop chance ×1.15. Survive or die: 15% for 5 TC and a separate 3% for a mailed supply crate."),
+   27=>Language.Russian?"Шанс добычи с заражённых ×0,85. Шанс 15% потерять до 5 TC из оплаты рейда. Гарантированные награды и шанс ящика Black Division не меняются.":L("感染者随机掉率 ×0.85。15% 概率本局薪资减少最多 5 TC。保底奖励与黑色军团箱概率不变。","Infected drop chance ×0.85. 15% chance to lose up to 5 TC from raid pay. Guaranteed rewards and Black Division odds stay the same."),
+   _=>info?.Detail??Summary(focus)
+  };
+  UI.Label(985,291,384,72+extraHeight,details,15,Text);
   var conflicts=Enumerable.Range(0,costs.Length).Where(j=>Conflict(focus,j)).Select(j=>Name(j)).ToArray();
   UI.Label(985,364+extraHeight,384,58,conflicts.Length==0?L("无互斥词条","No conflicts"):L("互斥 · ","Conflicts · ")+string.Join(" / ",conflicts),14,Gold);
   UI.Fill(986,429+extraHeight,382,1,Edge);
-  UI.Label(990,434+extraHeight,380,34,L("剩余点数  ","Points left  ")+points+"     /     XP +"+(Boost26*3+Math.Min(40,Picks.Sum(i=>Math.Max(0,costs[i]))*5))+"%",18,points<0?Gold:Sea);
+  UI.Label(990,434+extraHeight,380,34,L("剩余点数  ","Points left  ")+points+"     /     XP +"+(Boost26*3+Season.RiskXp(Picks.Sum(i=>Math.Max(0,costs[i]))))+"%",18,points<0?Gold:Sea);
   UI.Label(990,470+extraHeight,370,34,"保存费用    "+price+" TC",18,Gold);
   if(!busy&&UI.Small(990,538,172,"还原已保存")){Picks=current;confirm=-1;return;}
   if(!busy&&UI.Small(1175,538,184,"清空选择")){Picks=[];confirm=-1;return;}
   foreach(int idx in new[]{20,24}){
-   bool weekly=idx==20,eligible=current.Contains(idx)&&!Got(weekly?"stipend-"+s.GetProperty("Week"):"kappa");
-   if(eligible&&UI.Small(weekly?990:1175,588,172,weekly?L("每周 2.5 万卢布","Weekly 25k RUB"):L("赛季 Kappa","Season Kappa"))&&!busy)send("stipend",idx,0,0);
+   bool weekly=idx==20,eligible=(weekly||s.GetProperty("Level").GetInt32()>=30)&&current.Contains(idx)&&!Got(weekly?"stipend-"+s.GetProperty("Week"):"kappa");
+   if(eligible&&UI.Small(weekly?990:1175,588,172,weekly?(Language.Russian?"Забрать":L("领取保护费","Claim stipend")):L("赛季 Kappa","Season Kappa"))&&!busy)send("stipend",idx,0,0);
   }
   bool same=current.SequenceEqual(Picks);
   ActionButton(990,639,369,same?"已保存":points<0?"点数不足":balance<price?"余额不足":confirm==42?"确认保存   /   "+price+" TC":"保存配点",!same&&points>=0&&balance>=price,()=>{if(confirm==42){send("perks",-1,0,0);confirm=-1;}else confirm=42;});
@@ -888,6 +949,7 @@ internal sealed class Dashboard {
   int rp=s.GetProperty("Rp").GetInt32(),r=Math.Clamp(rp/500,0,6),peak=Math.Clamp(s.GetProperty("Peak").GetInt32(),0,6);
   bool has=s.TryGetProperty("HonorStars",out var earned);
   int stars=has?earned.GetInt32():0;
+  int titleStars31=s.TryGetProperty("TitleStars",out var permanent31)?permanent31.GetInt32():stars;
   if(!has&&rankSection==1)rankSection=0;
   UI.Fill(44,163,1352,43,0x152126);
   for(int i=0;i<3;i++){
@@ -901,7 +963,7 @@ internal sealed class Dashboard {
   }
   UI.Label(978,163,397,43,L("最高段位     /     ","Peak rank     /     ")+ranks[peak],15,Sea,2);
   UI.Image(37,44,223,872,497);UI.Image(38,932,223,464,497);UI.Image(39,933,224,462,48);
-  UI.Label(79,249,325,30,"S01    /    SEASON RANK",13,Dim);
+  UI.Label(79,249,325,30,CycleUI.Code+"    /    SEASON RANK",13,Dim);
   UI.Label(614,249,265,30,L("当前段位","Current rank"),14,Dim,2);
   int[] centers=[121,218,317,480,643,743,839];
   for(int i=0;i<7;i++){
@@ -937,8 +999,8 @@ internal sealed class Dashboard {
     bool worn=s.GetProperty("Title").GetInt32()==id;
     UI.Label(1105,y,140,47,"★   "+need+L("  解锁","  required"),14,Dim);
     bool hot=UI.Hover(1240,y,131,47);
-    UI.Label(1240,y,117,47,worn?(hot?L("卸下","Unequip"):L("已佩戴","Equipped")):stars>=need?L("佩戴","Equip"):L("未解锁","Locked"),14,stars>=need?Sea:Dim,2);
-    if(stars>=need&&!busy&&UI.Hit(1240,y,131,47))send("title",worn?-1:id,0,0);
+    UI.Label(1240,y,117,47,worn?(hot?L("卸下","Unequip"):L("已佩戴","Equipped")):titleStars31>=need?L("佩戴","Equip"):L("未解锁","Locked"),14,titleStars31>=need?Sea:Dim,2);
+    if(titleStars31>=need&&!busy&&UI.Hit(1240,y,131,47))send("title",worn?-1:id,0,0);
    }
    UI.Label(956,674,415,33,L("达到 3,000 RP 后，每增加 2,000 RP 获得一颗星。","Earn a star per 2,000 RP beyond 3,000 RP."),13,Dim);return;
   }

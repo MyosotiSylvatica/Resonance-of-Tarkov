@@ -1,8 +1,8 @@
 # Resonance of Tarkov
 
-**S01 · Blockade / 封锁线** · v0.30.2 · SPT 5.0.x · Solo PvE & Fika
+**S01 · Blockade / 封锁线** · v0.31.3 · SPT 5.0.x · Solo PvE & Fika
 
-Client 0.30.2 · Server 0.30.2 / 客户端 0.30.2 · 服务端 0.30.2
+Client 0.31.3 · Server 0.31.3 / 客户端 0.31.3 · 服务端 0.31.3
 
 [English](#english) · [简体中文](#中文) · [Releases](../../releases) · [Changelog / 更新日志](CHANGELOG.md) · [Build / 编译](docs/BUILD.md)
 
@@ -10,7 +10,7 @@ Client 0.30.2 · Server 0.30.2 / 客户端 0.30.2 · 服务端 0.30.2
 
 ## English
 
-[0.30.2 release notes](CHANGELOG.md) · Fika compatible · Chinese, English and Russian (中 / EN / RU).
+[0.31.3 release notes](CHANGELOG.md) · Fika compatible · Chinese, English and Russian (中 / EN / RU).
 
 Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a personal battle pass and contribute to a campaign shared by the whole server. Play solo or work with a Fika squad, even if you extract at different times.
 
@@ -47,7 +47,7 @@ Built against SPT 5.0.0 and Fika.Core 3.0.0 on Windows. The declared SPT range i
 
 ## 中文
 
-[0.30.2 更新日志](CHANGELOG.md) · 兼容 Fika · 支持中文、英文及俄语。
+[0.31.3 更新日志](CHANGELOG.md) · 兼容 Fika · 支持中文、英文及俄语。
 
 Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能推进个人通行证，并为全服战役贡献进度。支持单人 PvE 和 Fika 小队，队友可以分批撤离。
 

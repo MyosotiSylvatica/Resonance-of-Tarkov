@@ -41,7 +41,75 @@ internal static class UI{
    }catch(Exception ex){Console.WriteLine("[RoT] perk icon "+ex.Message);}
   }
   if(icons[i])GUI.DrawTexture(new Rect(x,y,size,size),icons[i],ScaleMode.ScaleToFit,true);
-  else Label(x,y,size,size,"i",18,0x80dcc4,1);
+  else Symbol(i,x,y,size,0xadbcbc);
+ }
+ static readonly Texture2D[] glyphs=new Texture2D[125];
+ public static void Symbol(int id,int x,int y,int size,int color){
+  if(Event.current.type!=EventType.Repaint)return;
+  if(!glyphs[id]){
+   string paths=id switch{41=>"5,5 17,5 17,12 20,24 10,27 6,15 5,5|6,9 17,9|10,13 13,22|14,13 16,21|25,6 25,19|21,15 25,19 29,15",32=>"9,4 23,4 23,28 9,28 9,4|3,16 18,16 13,11|18,16 13,21|24,10 29,6|24,22 29,26",
+34=>"10,5 22,5 26,9 26,24 21,28 10,28 6,24 6,9 10,5|16,9 20,12 19,17 16,19 13,17 12,12 16,9|10,25 12,21 20,21 22,25",
+35=>"4,8 10,14 14,10 8,4 15,4 19,8 18,14 28,24 24,28 14,18 8,19 4,15 4,8|4,28 28,4",
+36=>"6,5 25,5 25,10 17,10 17,19 13,22 13,10 6,10 6,5|4,17 9,17|2,22 8,22|5,27 19,27 28,17 22,17 26,12",
+37=>"5,17 5,7 27,7 27,14|3,17 10,17 14,21 19,21 23,17 29,17 27,27 5,27 3,17|16,3 16,16 12,12|16,16 20,12",
+38=>"4,9 19,9 28,13 19,17 4,17 4,9|8,9 8,17|15,4 13,12 18,12 13,22|21,22 24,26 30,19",
+39=>"6,16 6,10 11,5 19,5 23,9 23,15 19,20 17,26 12,28 8,24|11,14 12,10 17,10 18,14 14,17 14,21|26,8 29,12 29,17 26,21",
+40=>"4,10 9,5 23,5 28,10 28,20 23,23 16,23 10,28 10,23 4,20 4,10|9,15 12,15 14,10 17,19 20,13 23,13",
+42=>"5,5 27,5 27,16 23,23 16,28 9,23 5,16 5,5|11,10 16,15 21,10|11,16 16,21 21,16",
+44=>"4,14 7,8 12,6|20,6 25,8 28,14|5,21 9,25 13,26|19,26 24,25 27,21|2,17 10,17 13,12 17,22 20,15 22,17 30,17|16,2 16,8|16,25 16,30",
+45=>"7,11 11,5 22,5 26,11 24,22 16,28 8,22 7,11|8,12 23,12|10,16 14,17|19,17 22,16|4,28 28,4",
+47=>"16,3 26,17 26,22 21,28 11,28 6,22 6,17 16,3|12,20 20,20|16,16 16,24",
+52=>"6,12 26,12 29,27 3,27 6,12|12,12 11,8 13,4 19,4 21,8 20,12|16,15 16,24|12,19 20,19",
+56=>"25,9 17,4 9,6 4,13 5,21 11,27 21,27 27,21|26,3 26,10 19,10|11,18 16,13 21,18|16,14 16,23",
+100=>"4,13 9,13 16,5 23,13 28,13|4,20 10,20 16,13 22,20 28,20|10,27 16,21 22,27",
+101=>"4,10 8,10 8,22 4,22 4,10|24,10 28,10 28,22 24,22 24,10|8,16 24,16|2,16 4,16|28,16 30,16|12,9 16,5 20,9",
+102=>"3,12 16,5 29,12 16,19 3,12|8,15 8,22 16,26 24,22 24,15|29,12 29,22",
+103=>"3,8 12,8 20,17 28,19 28,24 11,24 6,18 13,18|5,28 26,28|2,13 8,13",
+104=>"6,12 26,12 29,27 3,27 6,12|12,12 11,8 13,4 19,4 21,8 20,12|16,15 16,24|12,19 20,19",
+105=>"4,13 4,6 12,6|20,6 28,6 28,13|4,20 4,27 12,27|20,27 28,27 28,20|17,8 11,17 16,17 14,24 22,14 17,14 17,8",
+106=>"5,6 16,11 27,6|5,13 16,18 27,13|5,20 16,26 27,20",
+107=>"5,26 5,20|11,26 11,16|17,26 17,12|23,26 23,8|17,5 24,5 28,10",
+108=>"16,5 24,8 28,16 24,24 16,28 8,24 4,16 8,8 16,5|16,10 16,17 22,20|24,4 28,4 28,9",
+109=>"4,11 28,11 28,17 4,17 4,11|6,17 6,27 26,27 26,17|16,11 9,9 9,5 13,5 16,11 19,5 23,5 23,9 16,11 16,27",
+110=>"5,7 10,12 16,5 22,12 27,7 24,19 8,19 5,7|9,24 23,24|16,19 16,28",
+111=>"3,16 16,3 29,16 16,29 3,16|10,12 22,12|16,12 16,22",
+112=>"4,10 16,4 28,10 28,23 16,29 4,23 4,10 16,16 28,10|16,16 16,29|10,7 22,13 22,18",
+113=>"6,5 26,5 26,28 6,28 6,5|11,12 15,16 21,10|11,22 21,22",
+114=>"4,27 4,14 12,9 12,14 20,9 20,15 24,15 24,4 28,4 28,27 4,27|9,21 13,21|18,21 22,21",
+115=>"3,25 28,25 28,29 3,29 3,25|9,25 9,21 12,21 5,10 10,5 23,5 26,9 23,13 13,13 18,21 20,21 20,25|23,14 23,18 19,21|23,18 27,21|9,9 10,9",
+116=>"5,5 9,9 9,14 5,18|27,5 23,9 23,14 27,18|14,12 16,10 18,12 16,15 14,12|16,15 16,26|9,28 23,28",
+117=>"5,27 5,5 26,5 26,27 5,27|5,13 15,13 15,5|15,20 26,20|12,23 8,23",
+118=>"3,16 10,9 16,7 22,9 29,16 22,23 16,25 10,23 3,16|12,16 16,12 20,16 16,20 12,16",
+119=>"5,6 16,3 27,6 26,18 22,24 16,29 10,24 6,18 5,6|16,8 16,23|10,12 22,12",
+120=>"3,12 28,12 28,16 13,16 10,24 5,24 8,16 3,16 3,12|17,4 17,9|13,6 17,10 21,6|16,24 27,24",
+121=>"13,6 19,6 19,13 13,13 13,6|5,10 9,10 9,15 5,15 5,10|23,10 27,10 27,15 23,15 23,10|9,26 9,20 13,17 19,17 23,20 23,26|3,24 3,19 6,18|29,24 29,19 26,18",
+122=>"4,7 21,7 21,11|4,7 4,24 14,24|4,8 14,16 21,11|16,21 21,26 29,16",
+123=>"5,11 9,5 23,5 27,11 26,19 21,22 21,27 11,27 11,22 6,19 5,11|10,13 14,15|22,13 18,15|16,22 16,27|3,28 29,3",
+124=>"16,3 16,10|16,22 16,29|3,16 10,16|22,16 29,16|6,11 11,6|21,6 26,11|26,21 21,26|11,26 6,21|15,16 17,16",_=>"5,16 16,5 27,16 16,27 5,16|12,16 20,16|16,12 16,20"};
+   var tex=new Texture2D(96,96,TextureFormat.RGBA32,false);
+   tex.hideFlags=HideFlags.HideAndDontSave;
+   var pixels=new float[96*96];
+   foreach(var line in paths.Split('|')){
+    int ax=-1,ay=0;
+    foreach(var point in line.Split(' ')){
+     var xy=point.Split(',');int bx=int.Parse(xy[0])*3,by=int.Parse(xy[1])*3;
+     if(ax>=0){
+      int dx=bx-ax,dy=by-ay;
+      for(int v=Math.Max(0,Math.Min(ay,by)-4);v<=Math.Min(95,Math.Max(ay,by)+4);v++)
+       for(int u=Math.Max(0,Math.Min(ax,bx)-4);u<=Math.Min(95,Math.Max(ax,bx)+4);u++){
+        float t=Mathf.Clamp01(((u-ax)*dx+(v-ay)*dy)/(float)Math.Max(1,dx*dx+dy*dy));
+        float a=u-ax-dx*t,b=v-ay-dy*t;
+        int k=v*96+u;pixels[k]=Math.Max(pixels[k],Mathf.Clamp01(3.15f-Mathf.Sqrt(a*a+b*b)));
+       }
+     }
+     ax=bx;ay=by;
+    }
+   }
+   var rgba=new Color[96*96];
+   for(int i=0;i<pixels.Length;i++)rgba[(95-i/96)*96+i%96]=new Color(1,1,1,pixels[i]);
+   tex.SetPixels(rgba);tex.Apply(false,true);glyphs[id]=tex;
+  }
+  var saved=GUI.color;GUI.color=Tint(color);GUI.DrawTexture(new Rect(x,y,size,size),glyphs[id]);GUI.color=saved;
  }
  static readonly Texture2D[] bands=new Texture2D[20];
  public static void Band(int i,int x,int y,int w,int a,int b){
@@ -124,13 +192,13 @@ internal static class UI{
    GUI.DrawTextureWithTexCoords(new Rect(x,y,w,h),art[i],new Rect(0,(2-role)/3f+inset,1,1f/3f-2*inset));
   }
  }
- public static void Label(int x,int y,int w,int h,string label,int size,int c,int align=0){
+ public static void Label(int x,int y,int w,int h,string label,int size,int c,int align=0,bool fitLine=false,bool fitBlock=false){
   if(Event.current.type!=EventType.Repaint)return;
   if(!(x==725||x==869||x==671||x==535||x==65&&y==207))label=Language.Text(label);
   if(Language.English&&!Language.Russian&&label!=null&&label.Length*size*0.54>w&&h<2.4*size)size=Math.Max(11,(int)(w/(label.Length*0.54)));
   style??=new GUIStyle(GUI.skin.label);
-  style.richText=false;style.wordWrap=true;style.clipping=TextClipping.Clip;
-  style.fontSize=Language.Russian?FitRussian(style,label,w,h,size):size;
+  style.richText=false;style.wordWrap=!fitLine;style.clipping=TextClipping.Clip;
+  style.fontSize=fitLine||fitBlock||Language.Russian?FitRussian(style,label,w,h,size,fitLine):size;
   style.alignment=align==0?TextAnchor.MiddleLeft:align==1?TextAnchor.MiddleCenter:TextAnchor.MiddleRight;
   style.normal.textColor=Tint(c);
   GUI.Label(new Rect(x,y,w,h),label,style);
