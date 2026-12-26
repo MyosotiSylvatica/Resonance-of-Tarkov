@@ -532,6 +532,30 @@ static class Mock{
  if(!Call(new(){Action="buy",Level=6,Choice=6,Revision=revision20}).Contains("error"))throw new Exception("bulk cap");
  Console.WriteLine("021 migration, gear, level gate, duplicate, bulk ammo and stims passed");
  p19.TarCoinBalance=0;Purchase20(141,false,false,w20);
+ void Supply32(int code,int week,bool valid){
+  var order=new Input{Action="supply32",Level=1,Track=week,Choice=code,Revision=revision20};
+  int prior=wallet.GetBalance(id),m=messages;
+  var reply=Call(order);
+  if(!valid){
+   if(!reply.Contains("error")||messages!=m||prior!=wallet.GetBalance(id))throw new Exception("invalid supply "+code);
+   return;
+  }
+  if(reply.Contains("error")||messages!=m+1||prior-wallet.GetBalance(id)!=Market.SupplyPrices[code-168])throw new Exception("supply price "+code+" "+reply.Substring(0,Math.Min(100,reply.Length)));
+  if(Market.Twitch(code)){
+   if(boxes!=1||!Enumerable.Range(112+(code-187)*8,code==189?4:8).Select(Market.TemplateFor).Contains(rootTpl))throw new Exception("crate tier");
+  }else if(!sent20.SequenceEqual(Market.Shipment(code).Select(Market.TemplateFor)))throw new Exception("pack contents "+code);
+  if(!Call(order).Contains("error")||messages!=m+1)throw new Exception("replay");
+  revision20++;
+ }
+ Supply32(189,w20,false);
+ p19.TarCoinBalance=3000;
+ Supply32(167,w20,false);Supply32(190,w20,false);Supply32(188,w20-1,false);
+ for(int sku=168;sku<=186;sku++)Supply32(sku,w20,true);
+ for(int sku=187;sku<=189;sku++){
+  for(int n=0;n<Market.Limit(sku);n++)Supply32(sku,w20,true);
+  Supply32(sku,w20,false);
+ }
+ Console.WriteLine("0.32 medical packs, kits, Twitch tiers, caps, funds and replay passed");
  Console.WriteLine("13 stims, 3 kits, 6 specials: mail, prices, caps, insufficient balance and rollover passed");
 
  Console.WriteLine("Early survivor +15, dead +7, shared infection and duplicate submissions passed");

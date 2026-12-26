@@ -55,6 +55,19 @@ class Test{
 
  var market29=new State();market29.Roll(21);
  var fees29=Enumerable.Repeat(80,168).ToArray();
+ for(int sku=187;sku<=189;sku++){
+  var buyer=new State{Peak=6,Xp=Market.Gate(sku)*1000-1};buyer.Roll(0);
+  Check(!buyer.ReserveBox(sku),"crate below gate "+sku);
+  buyer.Xp++;
+  while(buyer.BazaarRoll<500&&!buyer.Bazaar("owner",fees29).Contains(sku))buyer.BazaarRoll++;
+  int roll32=buyer.BazaarRoll;
+  Check(roll32<500&&buyer.TradeDaily("owner",fees29,0,roll32,sku,out int fee32)&&fee32>0&&fee32<Market.Price(sku,fees29),"daily crate "+sku);
+  Check(!buyer.TradeDaily("owner",fees29,0,roll32,sku,out _),"daily duplicate "+sku);
+  buyer=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(buyer));buyer.Roll(1);
+  for(int n=1;n<Market.Limit(sku);n++)Check(buyer.ReserveBox(sku),"shared remaining");
+  Check(!buyer.ReserveBox(sku)&&new State{Xp=100000,Week=0}.ReserveBox(sku),"weekly isolation");
+  buyer.Roll(7);Check(buyer.ReserveBox(sku),"new week");
+ }
  Check(!market29.TradeDaily("p",fees29,21,0,-1,out _),"market locked");
  market29.Peak=6;market29.Xp=100000;
  for(int day29=21;day29<121;day29++){
@@ -213,7 +226,7 @@ class Test{
  }
  // Freeze the 0.31.4 schedule so any regression in either column fails the build.
  int[] old315=[2,2,1,1,-6,-2,-2,-2,-4,1,5,-5,-6,6,6,2,2,5,-4,-1,-1,-3,-1,1,-12,-4,-2,1,-3,-2,-5,-9,1,5,-1,2,-2,-2,-1,2,2,2,2,2,3,3,4,3,-1,-2,-2,-2,-2,-4,-4,-4,2];
- var raises315=new System.Collections.Generic.Dictionary<int,int>{[0]=3,[1]=3,[2]=2,[3]=2,[9]=2,[13]=8,[14]=7,[41]=3,[42]=4,[44]=5,[47]=4};
+ var raises315=new System.Collections.Generic.Dictionary<int,int>{[0]=3,[1]=3,[2]=2,[3]=2,[9]=2,[13]=8,[14]=7,[41]=3,[42]=6,[44]=5,[47]=4};
  var payload315=JsonSerializer.SerializeToElement(S2.Rows);
  Check(S2.Cost.Length==old315.Length&&S2.RiskWeights.Length==old315.Length,"schedule length");
  foreach(int i in live31){
@@ -228,7 +241,9 @@ class Test{
  Check(S2.Valid([0,28])&&S2.Valid([1,28])&&S2.Valid([2,7])&&S2.Valid([3,6])&&!S2.Valid([2,6])&&!S2.Valid([3,7]),"new combinations and exclusions");
  var host315=new State{PerkMode=2,Perks=[44,28],Receipts=["picked","merged31"],Resets=2};
  var peer315=new State{PerkMode=2,Perks=[41,5],Receipts=["picked","merged31"],Resets=1,FreeRespec=true};
- foreach(var prior in new[]{host315,peer315}){
+ var fence317=new State{PerkMode=2,Perks=[42,25],FenceBackup=1,Receipts=["picked","merged31"],Resets=1};
+ Check(S2.Valid([42,4])&&fence317.Perks.Sum(i=>S2.Cost[i])==2&&fence317.Risk==2&&Economy.Rate(fence317.Risk)==10,"Fence +6, old build +2 spare, risk 2, pay 10%");
+ foreach(var prior in new[]{host315,peer315,fence317}){
   var loaded315=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(prior));
   var chosen=loaded315.Perks;
   int oldRisk=chosen.Sum(i=>Math.Max(0,old315[i]));

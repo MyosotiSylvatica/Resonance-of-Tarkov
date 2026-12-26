@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.31.6",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.32.0",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -447,6 +447,10 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       else{credit=Cycle.Reward(round,j);if(j==1||j==3)item=Market.Boxes[j==1?0:2];}
       msg=$"战役第 {round} 轮 / Round {round}  +{credit} TC";break;
      }
+     case "supply32":
+      if(t!=s.Week||j is <168 or >189||l!=1)return Error("商品已更新，请刷新 / Refresh shop");
+      if(Market.Twitch(j)&&!s.ReserveBox(j))return Error("等级不足或已达周限购 / Locked or weekly limit reached");
+      cost=Market.Price(j,prices);item=j;break;
      case "storage":
       if(j<162||j>167||s.Level<Market.StorageLevel[j-162]||!s.Receipts.Add("storage-"+j))return Error("等级不足或已兑换 / Locked or claimed");
       cost=Market.StorageCost[j-162];item=j;break;
@@ -510,7 +514,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       item=j;break;
      case "buy":
       if(j>=2&&j<=5&&s.Receipts.Any(r=>r.StartsWith("b")&&r.EndsWith("-"+j)))return Error("本赛季已兑换");
-      if(j is 14 or 15)return Error("商品已下架");
+      if(j is 1 or 14 or 15)return Error("商品已下架");
       if(Market.Ammo(j)){if(l<0||l>5)return Error("Invalid quantity");item=j;count=Market.Get(j).Count*Math.Max(1,l);cost=prices[j]*Math.Max(1,l);break;}
       if(Market.Part(j)){
        if(!s.Receipts.Add($"b{s.Week}-{j}"))return Error("本周已兑换");
@@ -615,7 +619,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     }
     if(item>=140){
      var meds=Enumerable.Range(0,units21).SelectMany(_=>Market.Shipment(item)).Select(code=>new Item{Id=new MongoId(),Template=new MongoId(Market.TemplateFor(code)),Upd=new Upd{StackObjectsCount=1}}).ToList();
-     mail.SendSystemMessageToPlayer(id,item>=156?"Resonance / Equipment":"Resonance / Medical supplies",meds,604800);
+     mail.SendSystemMessageToPlayer(id,Market.Twitch(item)?"Resonance / Twitch":item is >=156 and <=167?"Resonance / Equipment":"Resonance / Medical supplies",meds,604800);
      msg="物资已邮寄 / Supplies mailed ×"+meds.Count;
     }else if(item>=0){
      var gifts=new List<Item>();
@@ -668,7 +672,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     board.Add(new {Name=pair.Value.CharacterData?.PmcData?.Info?.Nickname,Rp=entry.Rp,entry.Title,entry.Level,entry.Wins,entry.Boss});
    }
    var contributions=Totals(records);
-   return JsonSerializer.Serialize(new {version=17,pmcId=pmc.Id.ToString(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
+   return JsonSerializer.Serialize(new {version=17,pmcId=pmc.Id.ToString(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,supply32=Enumerable.Range(168,22).Select(i=>new{id=i,zh=Market.SupplyZh[i-168],en=Market.SupplyEn[i-168],ru=Market.SupplyRu[i-168],price=Market.SupplyPrices[i-168],units=i<183?Market.Packs[i-168]:1,parts=i is >=183 and <=186?Market.AidKits[i-183]:Array.Empty<int>(),gate=Market.Gate(i),cap=Market.Limit(i)}),weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
   }finally{gate.Release();}
  }
  async Task Settle(MongoId user,State current,bool finishing){

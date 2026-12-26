@@ -92,12 +92,20 @@ public class State {
   if(star!=HonorClaimed+1||star>HonorStars)return false;
   HonorClaimed=star;return true;
  }
+ public bool ReserveBox(int id){
+  if(!Market.Twitch(id)||Level<Market.Gate(id))return false;
+  string prefix=Market.BoxKey(Week,id);
+  for(int n=0;n<Market.Limit(id);n++)if(Receipts.Add(prefix+n))return true;
+  return false;
+ }
  public int[] Bazaar(string account,int[] prices){
   // Stable per account across server restarts. Each triple is item, discount, final TC.
   int seed=17;
   foreach(char c in account)seed=unchecked(seed*31+c);
   var rng=new Random(unchecked((seed*397+Day)*397+BazaarRoll));
   var pool=new List<int>{140,141,142,143,144,145,146,147,148,149,151,152,16,18,19,20};
+  pool.AddRange(Enumerable.Range(168,15));
+  for(int box=187;box<=189;box++)if(Level>=Market.Gate(box))pool.Add(box);
   if(Peak>=2)pool.AddRange(new[]{153,154,155});
   if(Peak>=3)pool.AddRange(Enumerable.Range(132,8));
   if(Peak>=4)pool.AddRange(new[]{156,158,159});
@@ -119,7 +127,7 @@ public class State {
    cost=roll==0?0:15;BazaarRoll++;return true;
   }
   var rows=Bazaar(account,prices);
-  for(int i=0;i<18;i+=3)if(rows[i]==id&&BazaarSold.Add(id)){cost=rows[i+2];return true;}
+  for(int i=0;i<18;i+=3)if(rows[i]==id&&!BazaarSold.Contains(id)&&(!Market.Twitch(id)||ReserveBox(id))&&BazaarSold.Add(id)){cost=rows[i+2];return true;}
   return false;
  }
  public int Peak{get;set;}

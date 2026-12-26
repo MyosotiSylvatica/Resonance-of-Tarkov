@@ -22,7 +22,7 @@ public class PerkRules {
 }
 public static class S2 {
  public static readonly string[] Keys=["5780cf692459777de4559321","591382d986f774465a6413a7","591383f186f7744a4c5edcf3","59148c8a86f774197930e983","5938504186f7740991483f30","5938994586f774523a425196"];
- public static readonly int[] Cost=[3,3,2,2,-6,-2,-2,-2,-4,2,5,-5,-6,8,7,2,2,5,-4,-1,-1,-3,-1,1,-12,-4,-2,1,-3,-2,-5,-9,1,5,-1,2,-2,-2,-1,2,2,3,4,2,5,3,4,4,-1,-2,-2,-2,-2,-4,-4,-4,2];
+ public static readonly int[] Cost=[3,3,2,2,-6,-2,-2,-2,-4,2,5,-5,-6,8,7,2,2,5,-4,-1,-1,-3,-1,1,-12,-4,-2,1,-3,-2,-5,-9,1,5,-1,2,-2,-2,-1,2,2,3,6,2,5,3,4,4,-1,-2,-2,-2,-2,-4,-4,-4,2];
  // Stable per-perk reward weights. Changing allocation points never changes pay or XP.
  public static readonly int[] RiskWeights=[2,2,1,1,0,0,0,0,0,1,5,0,0,6,6,2,2,5,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,5,0,2,0,0,0,2,2,2,2,2,3,3,4,3,0,0,0,0,0,0,0,0,2];
  public static bool Conflict(int a,int b){

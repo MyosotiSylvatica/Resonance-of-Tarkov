@@ -10,10 +10,23 @@ public static class Market {
  public static readonly int[] StorageLevel=[15,25,35,45,60,80],StorageCost=[45,75,95,110,160,250];
  public static readonly string[] Gear=["66588b514de4820934746dc6","6658285190486915542256c4","6658876e146af22739040fad","665730fa4de4820934746c48","6658291eefd94e2d665b14a4",Black100];
  public static readonly int[] GearPrices=[35,150,50,105,170,180];
- public static int[] Shipment(int id)=>id>=156?[id]:id>=153?Kits[id-153]:id<140?[id]:System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(id,Units[id-140]));
- public static string TemplateFor(int id)=>id>=162?Storage[id-162]:id>=156?Gear[id-156]:id>=140?Drugs[id-140]:Catalog.Templates[id];
+ // 168–182 medical packs, 183–186 one of each component, 187–189 Twitch tiers.
+ public static readonly string[] Medical=["5755356824597772cb798962","590c661e86f7741e566b646a","590c678286f77426c9660122","544fb45d4bdc2dee738b4568","60098ad7c2240c0fe85c570a","590c657e86f77412b013051d","5751a25924597722c463c472","60098af40accd37ef2175f27","5e8488fa988a8701445df1e4","5af0454c86f7746bf20992e8","5d02778e86f774203e7dedbe","5d02797c86f774203f38e30a","5755383e24597772cb798966","5751a89d24597722aa0e8db0","5af0548586f7743a532b7e99"];
+ public static readonly int[] Packs=[5,3,1,2,2,1,5,5,3,2,1,1,1,1,1];
+ public static readonly int[][] AidKits=[[171,174,175,177],[172,176,178,180],[173,179,181,142],[171,144,142,143,176]];
+ public static readonly int[] SupplyPrices=[3,4,5,8,10,15,2,3,5,4,8,18,5,10,8,6,16,38,21,35,75,150];
+ public static readonly string[] SupplyZh="AI-2|汽车急救包|IFAK|Salewa|AFAK|Grizzly|军用绷带|CAT 止血带|CALOK-B|铝制夹板|CMS|Surv12|凡士林|金星膏|布洛芬|新兵急救包|标准作战包|重装救援包|感染区生存包|Twitch 普通箱|Twitch 稀有箱|Twitch 史诗箱".Split('|');
+ public static readonly string[] SupplyEn="AI-2|Car kit|IFAK|Salewa|AFAK|Grizzly|Army bandage|CAT|CALOK-B|Alu splint|CMS|Surv12|Vaseline|Golden Star|Ibuprofen|Recruit kit|Combat kit|Rescue kit|Infection kit|Twitch Common|Twitch Rare|Twitch Epic".Split('|');
+ public static readonly string[] SupplyRu="АИ-2|Автоаптечка|IFAK|Salewa|AFAK|Grizzly|Арм. бинт|CAT|CALOK-B|Ал. шина|CMS|Surv12|Вазелин|Звёздочка|Ибупрофен|Набор новичка|Боевой набор|Спасатель|Зона заражения|Twitch обычный|Twitch редкий|Twitch эпический".Split('|');
+ public static bool Twitch(int id)=>id is >=187 and <=189;
+ public static int Gate(int id)=>id switch{187=>10,188=>30,189=>60,_=>0};
+ public static int Limit(int id)=>id switch{187=>5,188=>3,189=>1,_=>0};
+ public static string BoxKey(int week,int id)=>"twitch:"+week+":"+id+":";
+ public static int DrawBox(int id,System.Random random)=>id switch{187=>random.Next(112,120),188=>random.Next(120,128),189=>random.Next(128,132),_=>throw new System.ArgumentOutOfRangeException(nameof(id))};
+ public static int[] Shipment(int id)=>Twitch(id)?[DrawBox(id,System.Random.Shared)]:id>=183?AidKits[id-183]:id>=168?System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(id,Packs[id-168])):id>=156?[id]:id>=153?Kits[id-153]:id<140?[id]:System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(id,Units[id-140]));
+ public static string TemplateFor(int id)=>Twitch(id)?Catalog.Templates[112+(id-187)*8]:id>=183?TemplateFor(AidKits[id-183][0]):id>=168?Medical[id-168]:id>=162?Storage[id-162]:id>=156?Gear[id-156]:id>=140?Drugs[id-140]:Catalog.Templates[id];
  public static string Ticket(int week,int id)=>"special:"+week+":"+id;
- public static int Price(int id,int[] prices)=>id>=162?StorageCost[id-162]:id>=156?GearPrices[id-156]:id>=140?Fees[id-140]:prices[id];
+ public static int Price(int id,int[] prices)=>id>=168?SupplyPrices[id-168]:id>=162?StorageCost[id-162]:id>=156?GearPrices[id-156]:id>=140?Fees[id-140]:prices[id];
  public static int Sale(int price)=>(price*3+2)/4;
  public static int[] Deals(int week){
   var rng=new System.Random(19337+week);

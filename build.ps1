@@ -58,7 +58,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='0.31.6'
+  $version='0.32.0'
   $zip="artifacts/Resonance-of-Tarkov-$version.zip"
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $archive=[IO.Compression.ZipFile]::Open((Join-Path $PSScriptRoot "$zip.tmp"),'Create')

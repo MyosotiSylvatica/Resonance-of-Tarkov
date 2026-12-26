@@ -132,6 +132,7 @@ internal static class EventHud {
   }
   static int goal,total,shown;
   static bool authority,heavy,stopped;
+  static int stopAttempts;
   internal static bool Heavy=>heavy;
   static IWeatherDebug fog;
   static bool enabledBefore;
@@ -144,17 +145,21 @@ internal static class EventHud {
   static void HeavyMap(float now){
    if(!heavy||now<nextFog)return;
    nextFog=now+4;
-   if(authority&&hooked&&!stopped){
+   if(authority&&hooked&&!stopped&&stopAttempts<12){
+    stopAttempts++;
     try{
      object[] args={null};
      if(findCoop?.Invoke(null,args) is true){
       var game=args[0].GetType().GetProperty("LocalGameInstance")?.GetValue(args[0]);
       var controller=game?.GetType().GetProperty("GameController")?.GetValue(game);
       var routine=controller?.GetType().GetField("_nonWavesSpawnScenario",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(controller);
-      if(routine is EFT.NonWavesSpawnScenario routineImpl&&routineImpl)routineImpl.Stop();
-      stopped=controller!=null;
+      if(routine is EFT.NonWavesSpawnScenario routineImpl&&routineImpl){
+       routineImpl.Stop();stopped=true;
+       UnityEngine.Debug.Log("[Resonance] heavy host non-wave spawning stopped");
+      }
      }
-    }catch(Exception e){stopped=true;UnityEngine.Debug.LogWarning("[Resonance] non-wave stop "+e.Message);}
+    }catch(Exception e){if(stopAttempts==1)UnityEngine.Debug.LogWarning("[Resonance] non-wave stop "+e.Message);}
+    if(!stopped&&stopAttempts==12)UnityEngine.Debug.LogWarning("[Resonance] no confirmed non-wave stop; scenario may be absent");
    }
    try{
     var weather=WeatherController.Instance;
@@ -170,7 +175,7 @@ internal static class EventHud {
   static Task<string> request;
   static Il2CppSystem.Threading.Tasks.Task spawning;
   static readonly System.Random rng=new();
-  public static void Reset(){Pulse.Reset();RestoreWeather();heavy=stopped=false;token="";request=null;spawning=null;total=shown=0;}
+  public static void Reset(){Pulse.Reset();RestoreWeather();stopAttempts=0;authority=heavy=stopped=false;token="";request=null;spawning=null;total=shown=0;}
   public static void Begin(string id,float now,bool severe){
    if(string.IsNullOrEmpty(id))return;
    watch.Clear();cursor=walkLogs=0;nextWalk=now+2;turn=remaining=0;lastZone="";nextBatch=0;targets.Clear();heavy=severe;nextFog=0;waveStarted=false;token=id;poll=now+2;wave=now+12;goal=Humans()>1?(heavy?60:30):(heavy?30:10);

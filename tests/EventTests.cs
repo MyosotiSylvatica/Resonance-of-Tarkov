@@ -187,6 +187,29 @@ static class EventTests{
   var two=Start("guest","B");
   if(events.Sync("guest",host,"ABCDEF",false)!=1||events.Lookup("guest","B")!=1||events.Lookup("guest","x")!=0)throw new Exception("room");
   if(two.LocationLoot.Events.Halloween2024.InfectionPercentage!=22||one.LocationLoot.BossLocationSpawn.Count<=loc.BossLocationSpawn.Count||loc.Events.Halloween2024.InfectionPercentage>0)throw new Exception("location isolation");
+  {
+   var raw=loc.BossLocationSpawn.First();
+   var baseline318=loc with{BossLocationSpawn=[
+    raw with{BossName="bossBully",BossChance=75},raw with{BossName="bossPartisan",BossChance=25},
+    raw with{BossName="bossZryachiy",BossChance=55},raw with{BossName="infectedCivil",BossChance=80}]};
+   var sim318=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=100},config);
+   var copy=new StartLocalRaidResponseData{ServerId="test318",LocationLoot=baseline318};
+   sim318.Start("test318","test318",request,copy,true);
+   var result318=copy.LocationLoot;
+   if(!result318.BossLocationSpawn.Take(4).Select(x=>x.BossChance).SequenceEqual(new double?[]{59,0,55,80})||
+      baseline318.BossLocationSpawn[0].BossChance!=75||baseline318.BossLocationSpawn[1].BossChance!=25)
+    throw new Exception("Halloween scaling or exclusions");
+   var relations=result318.BotLocationModifier.AdditionalHostilitySettings;
+   if(relations.Single(x=>x.BotRole=="infectedScreamer").AlwaysEnemies.Contains("assault")||
+      !loc.BotLocationModifier.AdditionalHostilitySettings.Single(x=>x.BotRole=="infectedScreamer").AlwaysEnemies.Contains("assault")||
+      !relations.Any(x=>x.BotRole=="pmcBEAR"))throw new Exception("Halloween hostility isolation");
+   sim318.Start("test318","test318",request,copy,true);
+   if(!ReferenceEquals(result318,copy.LocationLoot)||result318.BossLocationSpawn[0].BossChance!=59)
+    throw new Exception("Halloween repeat scaling");
+   if(!one.LocationLoot.BossLocationSpawn.Select(x=>x.BossChance).SequenceEqual(two.LocationLoot.BossLocationSpawn.Select(x=>x.BossChance)))
+    throw new Exception("Fika host and guest wave mismatch");
+   Console.WriteLine("Halloween scaling, exclusions, hostility isolation, repeat start and Fika parity passed");
+  }
   events.Sync(host,host,"ABCDEF",false);
   if(events.Solo(host,"A")||events.Solo("guest","B"))throw new Exception("group marked solo");
   var token22=events.Token(host);

@@ -1,5 +1,33 @@
 # Changelog / 更新日志
 
+## 0.32.0 — Medical supplies and Twitch crates
+
+- Medical replaces Stims. Browse 6 first aid items, 9 trauma and pain relief items, and all 13 existing stimulants. IFAK moves here from Supplies at 5 TC with no weekly cap.
+- Four new kits arrive by mail. Recruit costs 6 TC, Combat 16 TC, Rescue 38 TC and Infection 21 TC. Select individual kit items to preview them in game.
+- In Cases, choose a tier and receive a random Twitch crate to open in your stash. Common unlocks at pass level 10 (35 TC, 5 per week), Rare at 30 (75 TC, 3 per week) and Epic at 60 (150 TC, 1 per week). The pools contain 8, 8 and 4 crate variants respectively.
+- The daily black market can discount 15 medical items and all three crate tiers. Shop and market purchases share each player's weekly limits, including after rerolls. Updated the Chinese, English and Russian web shops.
+
+### 0.31.8 — Infection zones
+
+- Ordinary zones scale boss and AI wave chances once using infection intensity and SPT Halloween rules. Boss exemptions and zero chances are respected. Map hostility settings apply only to the current raid.
+- In heavy infection zones, the Fika host retries disabling the regular non-wave AI spawner up to 12 times if it starts late.
+
+### 0.31.7 — No Love From Fence
+
+- Allocation increases from 4 to 6 points. Existing builds gain 2 spare points automatically. Risk stays at 2, keeping XP and TC bonuses unchanged.
+- In-game and web descriptions explain the penalties at −7 Fence standing. Removing the trait restores the previous standing.
+
+Back up your profiles, update the server and all Fika clients together, then restart. Offline tests passed. The new UI and Fika co-op have not been tested in a live raid.
+
+### 中文更新说明
+
+- **0.32.0** 「医疗」取代「针剂」，收录 6 种急救用品、9 种创伤与镇痛用品及原有 13 种针剂。IFAK 从补给移入医疗，仍为 5 TC，不限购。新增新兵、战斗、救援、感染四款组合包，分别为 6、16、38、21 TC，可逐件预览，邮件发放。
+- **0.32.0** 「箱子」新增 20 款 Twitch 物资箱，按档随机发放，在仓库开启。普通、稀有、史诗分别在通行证 10、30、60 级解锁，售价 35、75、150 TC，每周限购 5、3、1 个。每日黑市可刷出三档箱子和 15 种医疗用品，刷新后仍与商店共享个人周限额。同步更新中英俄网页商店。
+- **0.31.8** 普通感染区按感染强度和 SPT 万圣节规则调整首领及 AI 波次刷新概率，保留豁免和零概率规则，避免重复计算。地图敌对关系仅影响当前战局。重度感染区由 Fika 房主处理延迟初始化的常规非波次 AI 刷新器，最多重试 12 次。
+- **0.31.7** 「失宠」配点由 4 提至 6，已有配置自动多出 2 点。风险值仍为 2，经验和 TC 加成不变。游戏和网页补充 Fence 声望 −7 的惩罚说明，卸下后恢复原声望。
+
+请备份存档，服务端和所有 Fika 客户端同步更新并重启。离线测试已通过，新界面与 Fika 联机尚未实机验证。
+
 ## 0.31.6 — Juice and canned fish perk fixes
 
 Both perks now check the item your PMC consumes in a raid directly. Existing selections carry over.

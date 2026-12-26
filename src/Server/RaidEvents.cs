@@ -211,7 +211,30 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
       Waves=[],BossLocationSpawn=[],MinMaxBots=[],OldSpawn=false,NewSpawn=false,OfflineOldSpawn=false,OfflineNewSpawn=false,
       BotMarksman=0,BotAssault=0
      }:loc with{};
+     // Follow SPT's Halloween rules on the raid copy only. Do not activate global events.
+     var intensity=Math.Min(odds.InfectionIntensity,odds.InfectionCap);
+     var settings=config.Events?.FirstOrDefault(e=>string.Equals(e.Name,"halloween",StringComparison.OrdinalIgnoreCase))?.Settings;
+     var rules=settings?.LocationOverrides?.GetValueOrDefault(map);
+     var exempt=settings?.ZombieSettings?.UnscaledBosses;
      var existing=loc.BossLocationSpawn??new();
+     if(!heavy&&settings?.ZombieSettings!=null){
+      existing=existing.Select(b=>{
+       if(string.IsNullOrEmpty(b.BossName)||b.BossName.StartsWith("infected",StringComparison.OrdinalIgnoreCase))return b;
+       if(rules?.ZeroChanceBosses?.Contains(b.BossName)==true)return b with{BossChance=0};
+       if(exempt?.Contains(b.BossName)==true||b.BossChance==null)return b;
+       return b with{BossChance=Math.Ceiling(b.BossChance.Value*(100-intensity)/100d)};
+      }).ToList();
+     }
+     // Keep the non-infected factions and other mods' custom roles intact.
+     if(loc.BotLocationModifier is {} modifier&&rules?.AdditionalHostilitySettings is {} overrides){
+      var rows=modifier.AdditionalHostilitySettings?.ToList()??new List<AdditionalHostilitySettings>();
+      foreach(var rule in overrides){
+       if(rule.BotRole?.StartsWith("infected",StringComparison.OrdinalIgnoreCase)!=true)continue;
+       rows.RemoveAll(r=>string.Equals(r.BotRole,rule.BotRole,StringComparison.OrdinalIgnoreCase));
+       rows.Add(rule with{});
+      }
+      loc.BotLocationModifier=modifier with{AdditionalHostilitySettings=rows};
+     }
      var unique=existing.Select(b=>b.BossName).ToHashSet();
      // The seasonal table contains screamers and Tagilla, not ordinary infected.
      var added=new List<BossLocationSpawn>();
@@ -227,7 +250,7 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
      }
      loc.BossLocationSpawn=existing.Concat(added).ToList();
      Console.WriteLine($"[Resonance] infection map={map} heavy={heavy} intensity={Math.Min(odds.InfectionIntensity,odds.InfectionCap)} scheduled="+string.Join(",",added.Select(b=>$"{b.BossName}+{b.BossEscortAmount}@{b.BossChance}%")));
-     loc.Events=loc.Events with{Halloween2024=halloween with{InfectionPercentage=Math.Min(odds.InfectionIntensity,odds.InfectionCap)}};
+     loc.Events=loc.Events with{Halloween2024=halloween with{InfectionPercentage=intensity}};
     }
    }
    var ticket=new Ticket(response.ServerId,map,profile,kind){Room=room};

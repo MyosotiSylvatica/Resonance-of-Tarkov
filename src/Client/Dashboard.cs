@@ -470,7 +470,65 @@ internal sealed class Dashboard {
  int ammoPage;
  int Icon(int j)=>Market.Part(j)?6:Market.Ammo(j)?9:j>=23?5:j==1?1:j<6?4:j<13?9+j%2:j<16?11:j==17?7:j==21?8:5+j%2;
  int drugPage,shopWeek=-1,kitPart;
+ int aidPage;bool aidBundle,twitchPage;
+ string Tr32(string zh,string en,string ru)=>Language.Russian?ru:L(zh,en);
+ string SupplyName(int id,bool pack=true){
+  if(id<168)return Market.DrugNames[id-140];
+  var name=(Language.Russian?Market.SupplyRu:Language.English?Market.SupplyEn:Market.SupplyZh)[id-168];
+  return name+(pack&&id<183&&Market.Packs[id-168]>1?" ×"+Market.Packs[id-168]:"");
+ }
+ int BoxLeft(int id){
+  string key=Market.BoxKey(s.GetProperty("Week").GetInt32(),id);
+  int left=Market.Limit(id);
+  for(int n=0;n<Market.Limit(id);n++)if(Got(key+n))left--;
+  return left;
+ }
+ void Supplies(int start,int size){
+  if(product<start||product>=start+size){Reset();product=start;kitPart=0;}
+  bool box=start==187,bundle=start==183;
+  int stride=size>8?86:108;
+  for(int k=0;k<size;k++){
+   int id=start+k,x=60+k%2*182,y=285+k/2*stride;
+   bool active=id==product;
+   int tint=box?(id==187?Sea:id==188?0x7dcafa:0xcd98ff):Gold;
+   UI.Fill(x,y,176,stride-4,active?Sea:Edge);
+   UI.Fill(x+1,y+1,174,stride-6,active?0x214139:UI.Hover(x,y,176,stride-4)?0x233237:Ink);
+   if(bundle){
+    var parts=Market.AidKits[id-183];
+    for(int a=0;a<parts.Length;a++)Inspect.Icon(parts[a],1,x+5+a*(166/parts.Length),y+24,166/parts.Length,50);
+   }else Inspect.Icon(id,box?7:1,x+4,y+3,90,stride-32);
+   UI.Label(x+52,y+2,117,24,Market.SupplyPrices[id-168]+" TC",14,tint,2);
+   if(box)UI.Label(x+92,y+32,77,25,level<Market.Gate(id)?"LV "+Market.Gate(id):BoxLeft(id)+" / "+Market.Limit(id),13,Dim,2);
+   UI.Label(x+3,y+stride-32,170,26,SupplyName(id),14,Text,1,true);
+   if(UI.Hit(x,y,176,stride-4)&&!busy){Reset();product=id;kitPart=0;}
+  }
+  int j=product,cost=Market.SupplyPrices[j-168],gate=Market.Gate(j);
+  var contents=bundle?Market.AidKits[j-183]:new[]{j};
+  if(kitPart>=contents.Length)kitPart=0;
+  int focus=contents[kitPart];
+  UI.Label(470,210,500,30,box?Tr32("外观示例 · 随机同品质","Sample • Random within tier","Пример • Случайный набор"):SupplyName(focus,false),16,Sea,1);
+  Inspect.Hero(focus,box?7:1);
+  UI.Label(466,587,506,44,SupplyName(j),23,Text,1);
+  UI.Label(1032,162,336,38,L("兑换详情","Details"),18,Gold);
+  UI.Label(1032,225,336,54,SupplyName(j),21,Text);
+  if(bundle){
+   int step=490/contents.Length;
+   for(int a=0;a<contents.Length;a++){
+    string name=SupplyName(contents[a],false);
+    if(UI.Small(475+a*step,667,step-4,name,kitPart==a))kitPart=a;
+    UI.Label(1032,281+27*a,335,26,name+" ×1",15,Dim);
+   }
+  }else UI.Label(1032,286,336,124,box?"LV "+gate+"   /   1 "+Tr32("箱，同品质随机抽取。仓库直接开启。与每日黑市共用周限购。","random crate. Open in stash. Weekly limit shared with daily market.","случайный ящик. Открыть в схроне. Общий недельный лимит с рынком."):Tr32("整组通过系统邮件发放，七天内领取。","Collect the full pack by mail within seven days.","Заберите набор по почте в течение семи дней."),16,Dim,0,false,true);
+  bool sold=box&&BoxLeft(j)==0;
+  UI.Label(1032,438,336,40,box?L("本周剩余  ","Weekly remaining  ")+BoxLeft(j)+" / "+Market.Limit(j):L("不限购","Unlimited"),17,Text);
+  UI.Fill(1032,490,336,1,Edge);Number(1032,518,cost,6,Gold);UI.Label(1040+cost.ToString().Length*24,506,80,55,"TC",18,Gold);
+  UI.Label(1032,563,336,50,(balance>=cost?L("兑换后余额  ","Balance after  "):L("还差 ","Short by "))+Math.Abs(balance-cost)+" TC",16,Dim);
+  ActionButton(1032,650,336,level<gate?"LV "+gate:sold?L("已售出","Sold"):balance<cost?L("余额不足","Insufficient"):confirm==j?L("确认扣除 ","Confirm ")+cost+" TC":L("兑换商品","Redeem"),level>=gate&&!sold&&balance>=cost,()=>{
+   if(confirm!=j){confirm=j;return;}Reset();send("supply32",j,1,s.GetProperty("Week").GetInt32());
+  });
+ }
  string MedName(int j){
+  if(j>=168)return SupplyName(j);
   if(j>=16&&j<=21)return j switch{16=>L("稀有物资箱","Rare supplies"),17=>L("特等物资箱","Epic supplies"),18=>L("稀有武器箱","Rare weapons"),19=>L("稀有装备箱","Rare gear"),20=>L("稀有贵重物品箱","Rare valuables"),_=>L("装备箱（S0）","S0 gear")};
   if(j<140)return Catalog.Names[j].Replace("上锁的","").Replace("通行证 0 赛季","S0");
   if(j>=156)return j switch{156=>L("普通 · 上锁","Common · Locked"),157=>L("特等 · 上锁","Epic · Locked"),158=>L("普通 · 已解锁","Common · Open"),159=>L("稀有 · 已解锁","Rare · Open"),160=>L("特等 · 已解锁","Epic · Open"),_=>L("黑色军团","Black Division")};
@@ -517,13 +575,13 @@ internal sealed class Dashboard {
   int week=s.GetProperty("Week").GetInt32();
   int Fee(int n)=>n>=156?Market.GearPrices[n-156]:n>=140?Market.Fees[n-140]:data.GetProperty("prices")[n].GetInt32();
   int Used(int n)=>offer||n>=156?(Got(Market.Ticket(week,n))?1:0):n==150?s.GetProperty("Receipts").EnumerateArray().Count(v=>v.GetString().StartsWith("obd:"+week+":")):0;
-  if(category==5)for(int k=0;k<2;k++){
+  if(category==5&&!data.TryGetProperty("supply32",out _))for(int k=0;k<2;k++){
    if(UI.Small(60+k*181,241,178,k==0?"01  /  02":"02  /  02",drugPage==k)){drugPage=k;Reset();product=140+k*8;}
   }
   int[] ids=category==1?[156,157,158,159,160,161]:offer?deals:category==6?[153,154,155]:Enumerable.Range(140+drugPage*8,drugPage==0?8:5).ToArray();
   if(!ids.Contains(product)||week!=shopWeek){product=ids[0];shopWeek=week;Reset();kitPart=0;}
   for(int k=0;k<ids.Length;k++){
-   int id=ids[k],x=category==6?60:60+k%2*182,y=category==6?251+k*151:(category is 1 or 5?285:251)+k/2*110;
+   int id=ids[k],x=category==6?60:60+k%2*182,y=category==6?282+k*145:(category is 1 or 5?285:251)+k/2*110;
    int price=Fee(id);bool sold=offer||id>=156?Used(id)>0:id==150&&Used(id)>=5;
    string badge=sold?L("已兑换","Sold"):offer?price+" → "+Market.Sale(price)+" TC":price+" TC";
    if(id is >=153 and <=155){
@@ -614,7 +672,7 @@ internal sealed class Dashboard {
    UI.Label(1067,294,307,60,L("在段位页查看黑市权益","See Rank for market perks"),16,Dim);return;
   }
   var sold=s.GetProperty("BazaarSold");
-  bool Taken(int id)=>sold.EnumerateArray().Any(v=>v.GetInt32()==id);
+  bool Taken(int id)=>Market.Twitch(id)&&BoxLeft(id)==0||sold.EnumerateArray().Any(v=>v.GetInt32()==id);
   int selectedDay=-1,remaining=0;
   for(int i=0;i<18;i+=3){
    int id=offers[i].GetInt32();
@@ -649,7 +707,8 @@ internal sealed class Dashboard {
   UI.Label(1069,285,302,58,MedName(product),22,Text);
   UI.Label(1069,342,302,29,L("个人黑市   /   ","Daily market   /   ")+ranks[Math.Min(6,peak)],14,Sea);
   UI.Fill(1069,384,302,1,Edge);
-  if(product is >=153 and <=155){
+  if(Market.Twitch(product))UI.Label(1069,397,302,83,Tr32("随机同品质 · 共享周额度 ","Random crate • Weekly left ","Случайный ящик • На неделе ")+BoxLeft(product)+" / "+Market.Limit(product),14,Dim,0,false,true);
+  else if(product is >=153 and <=155){
    var bundle=Market.Kits[product-153];
    for(int i=0;i<bundle.Length;i++)UI.Label(1069,395+i*26,302,25,Market.DrugNames[bundle[i]-140]+" ×1",14,Sea);
   }else UI.Label(1069,397,302,83,L("通过系统邮件发放，请在 7 天内领取。\n每种商品每日限购一次。\n刷新货架不会重置限购。","Collect by mail within 7 days. Each item is limited to one per day, including rerolls."),14,Dim);
@@ -669,8 +728,9 @@ internal sealed class Dashboard {
   });
  }
  void Shop(){
-  int[] first=[6,16,1,23,132],end=[14,22,6,31,140];
-  string[] cats=[L("弹药","Ammo"),L("箱子","Cases"),L("补给","Supply"),L("文件","Docs"),L("配件","Mods"),L("针剂","Stims"),L("组合包","Kits"),L("特供","Deals"),L("每日黑市","Market")];
+  bool modern=data.TryGetProperty("supply32",out _);
+  int[] first=[6,16,modern?2:1,23,132],end=[14,22,6,31,140];
+  string[] cats=[L("弹药","Ammo"),L("箱子","Cases"),L("补给","Supply"),L("文件","Docs"),L("配件","Mods"),modern?Tr32("医疗","Medical","Медицина"):L("针剂","Stims"),L("组合包","Kits"),L("特供","Deals"),L("每日黑市","Market")];
   bool supported=data.TryGetProperty("deals",out var specials)&&specials.GetArrayLength()==6;
   bool daily=data.TryGetProperty("bazaar",out var offers)&&offers.GetArrayLength()==18;
   if(!daily&&category==8||!supported&&category>=5){category=0;product=31;Reset();}
@@ -694,11 +754,29 @@ internal sealed class Dashboard {
   UI.Label(213,201,205,37,L("可用  ","Available  ")+balance+" TC",16,Gold,2);
   UI.Fill(60,237,360,1,Edge);
   if(category==2&&data.TryGetProperty("campaign",out var campaign23)&&campaign23.TryGetProperty("completed",out _)){
-   if(UI.Small(60,241,178,L("常规补给","Standard"),!storage)){storage=false;product=1;Reset();}
+   if(UI.Small(60,241,178,L("常规补给","Standard"),!storage)){storage=false;product=first[2];Reset();}
    if(UI.Small(241,241,178,L("收纳容器","Storage"),storage)){storage=true;product=162;Reset();}
    if(storage){Storage();return;}
   }
-  if(category==1&&store21){
+  if(modern&&category==5){
+   if(UI.Small(60,241,113,Tr32("基础医疗","First aid","Аптечки"),aidPage==0)){aidPage=0;Reset();}
+   if(UI.Small(177,241,113,Tr32("创伤处理","Trauma","Травмы"),aidPage==1)){aidPage=1;Reset();}
+   if(UI.Small(294,241,125,L("针剂","Stims")+" "+(drugPage+1)+"/2",aidPage==2)){
+    if(aidPage==2)drugPage=1-drugPage;aidPage=2;Reset();
+   }
+   if(aidPage!=2){if(aidPage==0)Supplies(168,6);else Supplies(174,9);return;}
+  }
+  if(modern&&category==6){
+   if(UI.Small(60,241,178,Tr32("针剂组合","Stim kits","Стимуляторы"),!aidBundle)){aidBundle=false;Reset();}
+   if(UI.Small(241,241,178,Tr32("医疗组合","Medical kits","Меднаборы"),aidBundle)){aidBundle=true;Reset();}
+   if(aidBundle){Supplies(183,4);return;}
+  }
+  if(category==1&&modern){
+   if(UI.Small(60,241,116,L("上锁箱","Locked"),!twitchPage&&!gear)){gear=twitchPage=false;product=16;Reset();}
+   if(UI.Small(180,241,116,Tr32("防具军需","Equipment","Броня"),gear)){gear=true;twitchPage=false;product=156;Reset();}
+   if(UI.Small(300,241,119,"Twitch",twitchPage)){gear=false;twitchPage=true;Reset();}
+   if(twitchPage){Supplies(187,3);return;}
+  }else if(category==1&&store21){
    if(UI.Small(60,241,178,L("上锁箱","Locked"),!gear)){gear=false;product=16;Reset();}
    if(UI.Small(241,241,178,L("防具军需","Equipment"),gear)){gear=true;product=156;Reset();}
   }
@@ -925,13 +1003,14 @@ internal sealed class Dashboard {
   Icon(focus,984,242,48);
   UI.Label(1050,236,320,32,Name(focus),20,Text);
   UI.Label(1050,266,320,24,(costs[focus]>0?L("减益  +","Debuff  +"):L("增益  ","Buff  "))+costs[focus]+L(" 点"," pts")+(costs[focus]>0?"    /    "+riskName+" "+WeightOf(focus):""),15,costs[focus]>0?Gold:Sea,0,true);
-  int extraHeight=Language.Russian?30:0;
+  int extraHeight=focus==42||Language.Russian?30:0;
   string details=focus switch{
+   42=>Language.Russian?"Скупщик −7. Снятие вернёт репутацию.\nЗа Дикого другие Дикие враждебны.\nХуже снаряжение, 1 выход, ожидание ×6.\nЯщик Диких ×9 по времени. Выходы за плату ×4.\nЦены Скупщика ×1,2. БТР недоступен.":L("Fence 声望设为 −7，卸下恢复原值。\nScav 遭同阵营攻击，仅 1 个撤离点，装备变差。\n出击冷却 ×6，Scav 宝箱耗时 ×9。\n付费撤离 ×4，黑商价格 ×1.2，无法使用 BTR。","Fence rep −7. Removing restores prior rep.\nScav AI attacks you as a Scav. Worse kit, 1 exit.\nScav cooldown ×6. Scav Case time ×9.\nPaid exits ×4. Fence prices ×1.2. No BTR."),
    26=>Language.Russian?"Шанс добычи с заражённых ×1,15. Выход или гибель: 15% на 5 TC и отдельно 3% на ящик по почте.":L("感染者随机掉率 ×1.15。成功撤离或阵亡时独立抽取：15% 获得 5 TC，3% 邮寄随机补给箱。","Infected drop chance ×1.15. Survive or die: 15% for 5 TC and a separate 3% for a mailed supply crate."),
    27=>Language.Russian?"Шанс добычи с заражённых ×0,85. Шанс 15% потерять до 5 TC из оплаты рейда. Гарантированные награды и шанс ящика Black Division не меняются.":L("感染者随机掉率 ×0.85。15% 概率本局薪资减少最多 5 TC。保底奖励与黑色军团箱概率不变。","Infected drop chance ×0.85. 15% chance to lose up to 5 TC from raid pay. Guaranteed rewards and Black Division odds stay the same."),
    _=>info?.Detail??Summary(focus)
   };
-  UI.Label(985,291,384,72+extraHeight,details,15,Text,0,false,true);
+  UI.Label(985,291,384,72+extraHeight,details,focus==42?13:15,Text,0,false,true);
   var conflicts=Enumerable.Range(0,costs.Length).Where(j=>Conflict(focus,j)).Select(j=>Name(j)).ToArray();
   UI.Label(985,364+extraHeight,384,58,conflicts.Length==0?L("无互斥词条","No conflicts"):L("互斥 · ","Conflicts · ")+string.Join(" / ",conflicts),14,Gold);
   UI.Fill(986,429+extraHeight,382,1,Edge);
