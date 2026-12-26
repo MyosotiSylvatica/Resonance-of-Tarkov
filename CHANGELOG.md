@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## 0.35.4 — Seasonal perk startup fix / 赛季词条启动修复
+
+- Fixed a server startup crash when another mod replaces seasonal perks or leaves missing or duplicate IDs. Thanks to the player for reporting this with Seasonal Character.
+- Resonance now reads stock SPT templates separately, preserves other mods’ entries and skips duplicate registrations. If a template is unavailable, the server logs a warning and skips the affected perk.
+
+Update the server and all clients together. Automated tests covered modified perk tables. Seasonal Character and Fika have not been tested together in-game.
+
+Please share your suggestions in the comments. If you still see a startup error, include your mod versions and the first exception from the server log.
+
+- 修复其他模组替换赛季词条表、导致原始 ID 缺失或重复时的服务端启动崩溃。感谢玩家反馈 Seasonal Character 冲突。
+- 独立读取 SPT 原始模板，保留其他模组的词条并避免重复注册。找不到模板时记录警告并跳过受影响的词条。
+
+请同步更新服务端和所有客户端。已用模拟改表数据通过自动化测试，尚未进行 Seasonal Character 和 Fika 联机实测。
+
+欢迎在评论区留下建议。如仍遇到启动报错，请附上模组版本及服务端日志中的首条异常。
+
 ## 0.35.3 — Weekly Global Events / 全服事件周更
 
 - All players on the server share one primary and two secondary events. They rotate every seven days, even across season changes. The Global Events panel now shows the time until the next rotation. Upgrading keeps your current events until then.

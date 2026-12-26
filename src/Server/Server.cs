@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.35.3",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.35.4",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -225,8 +225,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    }
 
   }
-  if(seasons?.Perks!=null)SkillPresets.Load(seasons.Perks);
-  if(rules.Season==2&&seasons?.Perks!=null)S2.Install(seasons.Perks);
+  if(seasons?.Perks!=null)S2.Initialize(seasons.Perks,json,rules.Season==2);
   var odds=EventOdds.Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),"events.json"));
   infection31=odds.EnableInfectedZone||odds.EnableHeavyInfectedZone;
   Events(Elapsed);

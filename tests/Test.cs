@@ -252,6 +252,22 @@ class Test{
  state.Perks=[30,31];Check(!SkillPresets.Plan(state,all,true,out _),"preset conflict");
  state.Perks=[30];Check(!SkillPresets.Plan(state,new[]{str},true,out _)&&str.Progress==140.75,"preset partial data");
  }
+ {
+  var changed=db with{Personal=db.Personal.Where(p=>p.Id.ToString()!=Season.Ids[31]).ToList()};
+  changed.Personal.Add(changed.Personal[0]);
+  SkillPresets.Load(changed);
+  S2.Install(changed);
+  Check(!S2.Native(2,[31]).Any(),"no dangling ID on missing live template");
+  var replaced=db with{Personal=[db.Personal[0],db.Personal[0]]};
+  var before=replaced.Personal.ToArray();
+  S2.Initialize(replaced,parser,true);
+  Check(replaced.Personal.Count==36&&replaced.Personal.Take(2).SequenceEqual(before)&&S2.Native(2,[31]).Length==1,"replaced seasonal table preserves foreign entries and restores 34 templates");
+  S2.Initialize(replaced,parser,true);
+  Check(replaced.Personal.Count==36,"seasonal registration is idempotent");
+  var empty=db with{Personal=[]};
+  S2.Initialize(empty,parser,true);
+  Check(empty.Personal.Count==34,"empty live seasonal table");
+ }
  S2.Install(db);
  {
   var trader=new State{PerkMode=2,Perks=[14]};

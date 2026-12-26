@@ -484,9 +484,16 @@ public sealed record SkillLease(double Original,double Applied,bool Frozen,doubl
 public static class SkillPresets {
  static string[] fixedIds=Array.Empty<string>(), frozenIds=Array.Empty<string>();
  public static void Load(SPTarkov.Server.Core.Models.Eft.Seasons.SeasonalPerksResponse db){
-  var effects=db.Personal.Single(p=>p.Id.ToString()==Season.Ids[31]).Effects;
-  fixedIds=effects.Single(e=>e.EffectId=="skill_level_preset").SkillIds.ToArray();
-  frozenIds=effects.Single(e=>e.EffectId=="skill_not_growing").SkillIds.ToArray();
+  fixedIds=frozenIds=Array.Empty<string>();
+  var effects=db?.Personal?.FirstOrDefault(p=>p!=null&&p.Id.ToString()==Season.Ids[31])?.Effects;
+  var levels=effects?.FirstOrDefault(e=>e?.EffectId=="skill_level_preset")?.SkillIds;
+  var frozen=effects?.FirstOrDefault(e=>e?.EffectId=="skill_not_growing")?.SkillIds;
+  if(levels==null||frozen==null){
+   Console.Error.WriteLine("[Resonance] Equalizer preset missing. Skill changes will be refused for Equalizer.");
+   return;
+  }
+  fixedIds=levels.ToArray();
+  frozenIds=frozen.ToArray();
  }
  public static bool Plan(State s,IEnumerable<SPTarkov.Server.Core.Models.Eft.Common.Tables.CommonSkill> skills,bool active,out Action commit){
   commit=null;
