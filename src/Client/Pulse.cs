@@ -99,7 +99,8 @@ internal static class Pulse {
     if(!shader||!shader.isSupported||!WorldCamera())throw new InvalidOperationException("camera or color shader unavailable");
     edge=Ink(shader,Color.white);center=Ink(shader,Color.clear);
     cmd=new CommandBuffer();
-    mask=new RenderTexture(Math.Max(1,Screen.width/2),Math.Max(1,Screen.height/2),0,RenderTextureFormat.ARGB32);
+    mask=new RenderTexture(Math.Max(1,Screen.width),Math.Max(1,Screen.height),0,RenderTextureFormat.ARGB32);
+    mask.filterMode=FilterMode.Point;
     if(!mask.Create())throw new InvalidOperationException("mask allocation");
     started=now;visible=true;frame=-1;
    }
@@ -118,7 +119,7 @@ internal static class Pulse {
    var cam=WorldCamera();if(!cam)return;
    var rect=OutputRect(cam,Screen.width,Screen.height);
    if(rect.width<=0||rect.height<=0)return;
-   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} viewport={cam.rect} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
+   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} viewport={cam.rect} mask={mask.width}x{mask.height} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
    float age=Time.unscaledTime-started;
    if(age>=duration)return;
    if(frame!=Time.frameCount){
@@ -136,11 +137,12 @@ internal static class Pulse {
      if(renderer&&renderer.enabled&&renderer.gameObject.activeInHierarchy)active.Add(part);
     }
     // Eight neighbouring pixels form the outside edge. Clear the shared interior last.
+    float step=mask.height>=1800?4f:2f;
     for(int pass=0;pass<9;pass++){
      var shift=Matrix4x4.identity;
      int cell=pass==8?4:pass<4?pass:pass+1;
-     shift.m03=(cell%3-1)*2f/mask.width;
-     shift.m13=(cell/3-1)*2f/mask.height;
+     shift.m03=(cell%3-1)*step/mask.width;
+     shift.m13=(cell/3-1)*step/mask.height;
      cmd.SetViewProjectionMatrices(view,shift*proj);
      foreach(var part in active)
       for(int sub=0;sub<part.count;sub++)cmd.DrawRenderer(part.renderer,pass==8?center:edge,sub,0);

@@ -1,5 +1,16 @@
 # Changelog / 更新日志
 
+## 0.35.5 — Sharper UAV outlines / UAV 轮廓清晰度优化
+
+- Infected-zone UAV scans and the Recon specialization now draw outlines at full display resolution. Distant targets should look clearer, especially at 1440p and above.
+- Kept the existing scan range, timing, target selection and fade. Full-resolution outlines may increase GPU load while a scan is visible.
+- Update the server and all clients together. Automated viewport tests passed. Live DLSS and Fika checks are still pending.
+
+感染区 UAV 与侦查手扫描改用屏幕原生分辨率绘制轮廓，改善远距离目标模糊。扫描范围、频率、目标和淡出时间不变。扫描期间显卡负载可能增加。请同步更新服务端及所有客户端。
+
+Please share suggestions in the comments. If an outline looks blurry or offset, please include a screenshot, display resolution and upscaling settings.
+欢迎在评论区提出建议。如遇轮廓模糊或偏移，请附截图、分辨率和超分辨率设置。
+
 ## 0.35.4 — Seasonal perk startup fix / 赛季词条启动修复
 
 - Fixed a server startup crash when another mod replaces seasonal perks or leaves missing or duplicate IDs. Thanks to the player for reporting this with Seasonal Character.
