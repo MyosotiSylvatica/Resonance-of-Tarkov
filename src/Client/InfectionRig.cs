@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -10,20 +11,58 @@ using Diz.Skinning;
 using System.Collections.Generic;
 namespace Echo;
 internal static class RigPlugin{
- static Harmony patch=new("sptecho.seasons.rig");
+ sealed class AmbientHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static bool Prefix(){
+   try{return AllowAmbient();}
+   catch(System.Exception ex){HookErrors.Report(nameof(AmbientHook),ex);return true;}
+  }
+ }
+ sealed class OverlayHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(ref float __0){
+   try{LimitVision(ref __0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(OverlayHook),ex);}
+  }
+ }
+ sealed class SkinApplyHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(Skin __instance,out Transform __state){
+   try{Check(__instance,out __state);}
+   catch(System.Exception ex){__state=null;HookErrors.Report(nameof(SkinApplyHook),ex);}
+  }
+  [PatchPostfix] private static void Postfix(Skin __instance,Transform __state){
+   try{Verify(__instance,__state);}
+   catch(System.Exception ex){HookErrors.Report(nameof(SkinApplyHook),ex);}
+  }
+ }
+ sealed class ReceiveHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(Profile profile,bool isAI,ref bool isZombie){
+   try{Received(profile,isAI,ref isZombie);}
+   catch(System.Exception ex){HookErrors.Report(nameof(ReceiveHook),ex);}
+  }
+ }
+ sealed class SpawnHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(Profile profile){
+   try{Prepare(profile);}
+   catch(System.Exception ex){HookErrors.Report(nameof(SpawnHook),ex);}
+  }
+ }
  static int count,logged,seen,failures,verified;
  static bool AllowAmbient()=>!EventHud.Horde.Scheduling;
  public static void Install(Client client){
   foreach(var pair in new[]{(typeof(BotHalloweenCrowdSpawn),"DoSpawn"),(typeof(BotHalloweenWithZombies),"SpawnAction"),(typeof(BotHalloweenWithZombies),"CheckMidSessionTriggerBotsSpawn")}){
-   try{patch.Patch(AccessTools.Method(pair.Item1,pair.Item2),prefix:new HarmonyMethod(typeof(RigPlugin),nameof(AllowAmbient)));}
+   try{new AmbientHook(AccessTools.DeclaredMethod(pair.Item1,pair.Item2)).Enable();}
    catch(Exception ex){Debug.LogWarning("[Resonance] ambient spawn hook "+pair.Item2+" "+ex.Message);}
   }
-  try{patch.Patch(AccessTools.PropertySetter(typeof(InfectionEffect),"EffectValue"),prefix:new HarmonyMethod(typeof(RigPlugin),nameof(LimitVision)));}
+  try{new OverlayHook(AccessTools.PropertySetter(typeof(InfectionEffect),"EffectValue")).Enable();}
   catch(Exception e){Debug.LogWarning("[Rig] infection overlay "+e.Message);}
   if(BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey("sptecho.infectedrig")){
    Debug.LogWarning("[Rig] standalone installed, using external rig");return;
   }
-  try{patch.Patch(AccessTools.Method(typeof(Skin),"ApplySkin",Type.EmptyTypes),prefix:new HarmonyMethod(typeof(RigPlugin),nameof(Check)),postfix:new HarmonyMethod(typeof(RigPlugin),nameof(Verify)));Debug.Log("[Rig] ApplySkin attached");}catch(Exception e){Debug.LogWarning("[Rig] ApplySkin unavailable "+e.Message);}
+  try{new SkinApplyHook(AccessTools.DeclaredMethod(typeof(Skin),"ApplySkin",Type.EmptyTypes)).Enable();Debug.Log("[Rig] ApplySkin attached");}catch(Exception e){Debug.LogWarning("[Rig] ApplySkin unavailable "+e.Message);}
   client.AddComponent<WaitFika>();
  }
  static void LimitVision(ref float __0){
@@ -40,12 +79,12 @@ internal static class RigPlugin{
      try{
       var reader=t.Assembly.GetType("Fika.Core.Main.Components.CoopHandler",true);
       var queue=reader.GetMethods(AccessTools.all).Single(x=>x.Name=="QueueProfile"&&x.GetParameters().Any(p=>p.Name=="isZombie"&&p.ParameterType==typeof(bool)));
-      patch.Patch(queue,prefix:new HarmonyMethod(typeof(RigPlugin),nameof(Received)));
+      new ReceiveHook(queue).Enable();
       Debug.Log("[Rig] Fika receive attached");
      }catch(Exception e){Debug.LogWarning("[Rig] receive "+e.Message);}
     }
     var m=t?.GetMethods(AccessTools.all).FirstOrDefault(m=>m.Name=="CreateBot"&&m.GetParameters().Any(p=>p.Name=="profile"&&p.ParameterType==typeof(Profile)));
-    if(m!=null){patch.Patch(m,prefix:new HarmonyMethod(typeof(RigPlugin),nameof(Prepare)));Debug.Log("[Rig] Fika pre-sync attached");enabled=false;}
+    if(m!=null){new SpawnHook(m).Enable();Debug.Log("[Rig] Fika pre-sync attached");enabled=false;}
     else if(++tries>=30){Debug.LogWarning("[Rig] Fika host hook unavailable");enabled=false;}
    }catch(Exception e){Debug.LogWarning("[Rig] "+e.Message);enabled=false;}
   }

@@ -7,6 +7,41 @@ using EFT.UI;
 using SPTushonka.Common.Http;
 using Il2CppInterop.Runtime.Attributes;
 namespace Echo;
+internal sealed class PassSample(string label){
+ readonly string stage=label;
+ internal static BepInEx.Configuration.ConfigEntry<bool> Enabled;
+ internal static readonly PassSample Logic=new("Update"),Gui=new("OnGUI"),Scan=new("UAV capture");
+ int calls;
+ long ticks,peak,bytes;
+ internal Sample Start()=>Enabled?.Value==true?new Sample(this):default;
+ internal readonly struct Sample:IDisposable{
+  readonly PassSample owner;
+  readonly long start,allocated;
+  internal Sample(PassSample owner){
+   this.owner=owner;allocated=GC.GetAllocatedBytesForCurrentThread();start=System.Diagnostics.Stopwatch.GetTimestamp();
+  }
+  public void Dispose(){
+   if(owner==null)return;
+   try{
+    long elapsed=System.Diagnostics.Stopwatch.GetTimestamp()-start;
+    owner.bytes+=GC.GetAllocatedBytesForCurrentThread()-allocated;
+    owner.ticks+=elapsed;owner.peak=Math.Max(owner.peak,elapsed);
+    if(++owner.calls<300)return;
+    double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
+    string line=$"[Resonance] {owner.stage} n={owner.calls} avg={owner.ticks*ms/owner.calls:F3}ms peak={owner.peak*ms:F3}ms managed={owner.bytes/owner.calls}B/call";
+    owner.calls=0;owner.bytes=owner.ticks=owner.peak=0;
+    Debug.Log(line);
+   }catch(Exception ex){HookErrors.Report("sample",ex);}
+  }
+ }
+}
+internal static class HookErrors{
+ static readonly System.Collections.Generic.HashSet<string> seen=new();
+ internal static void Report(string name,Exception ex){
+  try{lock(seen){if(!seen.Add(name))return;}System.Console.WriteLine("[Resonance] "+name+" "+ex);}
+  catch{}
+ }
+}
 public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
  MenuScreen menu;
  float next,refreshAt;
@@ -49,8 +84,13 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
  string status="Resonance of Tarkov";
  Task<string> pending;
  JsonElement root;
- public void LateUpdate(){RaidPerks.LateWeight();RigPlugin.DrawArms();}
- public void Update(){
+ public void LateUpdate(){
+  try{RaidPerks.LateWeight();}catch(Exception ex){HookErrors.Report("weight",ex);}
+  try{RigPlugin.DrawArms();}catch(Exception ex){HookErrors.Report("arms",ex);}
+ }
+ public void Update(){try{TickMenu();}catch(Exception ex){HookErrors.Report("update",ex);}}
+ [HideFromIl2Cpp] void TickMenu(){
+  using var sample=PassSample.Logic.Start();
   EventHud.Tick();RaidPerks.Tick();RigPlugin.Tick();
   if((menu||shown||reporting||shopWasOpen||ModalInput.Blocked)&&ShopOpen()){
    shopWasOpen=true;
@@ -144,8 +184,15 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
   status="SYNC ...";
  }
 
- public void OnDisable(){shopWasOpen=false;reporting=false;ModalInput.Restore();Inspect.Clear();shown=false;}
- public void OnGUI(){
+ public void OnDisable(){
+  shopWasOpen=reporting=shown=false;
+  try{ModalInput.Restore();}catch(Exception ex){HookErrors.Report("restore",ex);}
+  try{Inspect.Clear();}catch(Exception ex){HookErrors.Report("inspect",ex);}
+  try{Pulse.Reset();}catch(Exception ex){HookErrors.Report("pulse",ex);}
+ }
+ public void OnGUI(){try{DrawMenu();}catch(Exception ex){HookErrors.Report("gui",ex);}}
+ [HideFromIl2Cpp] void DrawMenu(){
+  using var sample=PassSample.Gui.Start();
   Pulse.Draw();
   RaidPerks.DrawProvisionTimers();
   if(!NativeRank.Visible&&!reporting&&!onResults&&(!menu||!menu.isActiveAndEnabled||!menu._playButton||!menu._playButton.gameObject.activeInHierarchy))return;
@@ -165,7 +212,7 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
    }
    if(Event.current.type==EventType.Repaint){GUI.color=Color.black;GUI.DrawTexture(new Rect(-3000,-2000,7500,5000),Texture2D.whiteTexture);GUI.color=Color.white;}
    panel.Paint(root,status,pending!=null,Send,ClosePanel);
-  }catch(Exception ex){if(reporting){queued=false;CloseReport();}if(shown){shown=false;ModalInput.Restore();Inspect.Clear();}Debug.LogWarning("[Echo UI] "+ex.Message);}finally{SoundFx.EndFrame();GUI.color=tint;GUI.depth=depth;GUI.matrix=matrix;}
+  }catch(Exception ex){if(reporting){queued=false;CloseReport();}if(shown){shown=false;ModalInput.Restore();Inspect.Clear();}HookErrors.Report("menu",ex);}finally{SoundFx.EndFrame();GUI.color=tint;GUI.depth=depth;GUI.matrix=matrix;}
  }
 }
 

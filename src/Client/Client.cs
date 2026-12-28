@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
 namespace Echo;
-[BepInPlugin("sptecho.seasons","Resonance of Tarkov","1.0.1")]
+[BepInPlugin("sptecho.seasons","Resonance of Tarkov","1.0.2")]
 public sealed class Client:BasePlugin{
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -21,6 +21,7 @@ public sealed class Client:BasePlugin{
  string origin;
  public override void Load(){
   if(Environment.CommandLine.Contains("-batchmode",StringComparison.OrdinalIgnoreCase))return;
+  PassSample.Enabled=Config.Bind("Diagnostics","Pass CPU samples",false,"Log CPU time and managed allocations every 300 calls per stage / 每阶段每 300 次记录耗时与托管分配");
   RaidPerks.Diagnostics=Config.Bind("Diagnostics","Specialization diagnostics",false,"Log local PMC perk samples / 记录本地 PMC 职业效果采样");
   Pulse.flip=Config.Bind("Interface","Flip UAV vertically",false,"Flip only the UAV mask vertically / 仅上下翻转 UAV 轮廓");
   var english=Config.Bind("Interface","English",false,"Use English instead of Chinese");

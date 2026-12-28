@@ -123,7 +123,9 @@ internal static class Pulse {
  static void Capture(Camera cam){
   try{
    if(!visible||!cam||cam!=WorldCamera()||Time.unscaledTime-started>=duration)return;
-   if(mask.width!=Screen.width||mask.height!=Screen.height){Stop();return;}
+   using var sample=PassSample.Scan.Start();
+   int maskWidth=mask.width,maskHeight=mask.height;
+   if(maskWidth!=Screen.width||maskHeight!=Screen.height){Stop();return;}
    var rect=OutputRect(cam,Screen.width,Screen.height);
    if(rect.width<=0||rect.height<=0)return;
    if(!logged){logged=true;Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} viewport={cam.rect} mask={mask.width}x{mask.height} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");}
@@ -153,12 +155,12 @@ internal static class Pulse {
     }
     if(active.Count==0)return;
     // Eight neighbouring pixels form the outside edge. Clear the shared interior last.
-    float step=mask.height>=1800?4f:2f;
+    float step=maskHeight>=1800?4f:2f;
     for(int pass=0;pass<9;pass++){
      var shift=Matrix4x4.identity;
      int cell=pass==8?4:pass<4?pass:pass+1;
-     shift.m03=(cell%3-1)*step/mask.width;
-     shift.m13=(cell/3-1)*step/mask.height;
+     shift.m03=(cell%3-1)*step/maskWidth;
+     shift.m13=(cell/3-1)*step/maskHeight;
      cmd.SetViewProjectionMatrices(view,shift*proj);
      foreach(var part in active)
       for(int sub=0;sub<part.count;sub++)cmd.DrawRenderer(part.renderer,pass==8?center:edge,sub,0);

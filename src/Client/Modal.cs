@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -6,6 +7,13 @@ using EFT.UI;
 using HarmonyLib;
 namespace Echo;
 internal static class ModalInput{
+ sealed class MenuCommandHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(MenuScreen),"TranslateCommand");
+  [PatchPrefix] private static bool Prefix(ECommand __0,ref InputNode.ETranslateResult __result){
+   try{return Filter(__0,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(MenuCommandHook),ex);return true;}
+  }
+ }
  static EventSystem suspended;
  static GameObject selected;
  static int releaseFrame=-1;
@@ -13,8 +21,9 @@ internal static class ModalInput{
  public static bool EscapeRequested;
  public static bool Blocked=>active||releaseFrame>=0;
  public static void Install(){
-  new Harmony("sptecho.seasons.menu").Patch(AccessTools.Method(typeof(MenuScreen),"TranslateCommand"),prefix:new HarmonyMethod(typeof(ModalInput),nameof(Filter)));
+  new MenuCommandHook().Enable();
  }
+ // Suppress native commands only while the modal owns input.
  static bool Filter(ECommand __0,ref InputNode.ETranslateResult __result){
   if(!Blocked)return true;
   if(active&&__0==ECommand.Escape)EscapeRequested=true;

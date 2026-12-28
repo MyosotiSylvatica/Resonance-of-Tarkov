@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
@@ -8,6 +9,62 @@ using HarmonyLib;
 using UnityEngine;
 namespace Echo;
 internal static class NativeRank {
+ sealed class BookLoadedHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonalRewardBook),"LoadAll");
+  [PatchPostfix] private static void Postfix(SeasonalRewardBook __instance){
+   try{BookLoaded(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(BookLoadedHook),ex);}
+  }
+ }
+ sealed class BookClosedHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonalRewardBook),"Dispose");
+  [PatchPostfix] private static void Postfix(SeasonalRewardBook __instance){
+   try{BookClosed(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(BookClosedHook),ex);}
+  }
+ }
+ sealed class SeasonOpenHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonsSeasonRewardsTab),"Show");
+  [PatchPostfix] private static void Postfix(SeasonsSeasonRewardsTab __instance){
+   try{SeasonOpen(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(SeasonOpenHook),ex);}
+  }
+ }
+ sealed class CaptionHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonsSeasonRewardsTab),"UpdateInfoCaption");
+  [PatchPostfix] private static void Postfix(SeasonsSeasonRewardsTab __instance){
+   try{Caption(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(CaptionHook),ex);}
+  }
+ }
+ sealed class DetailHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonalRewardDetailsView),"UpdateObtainButton");
+  [PatchPostfix] private static void Postfix(SeasonalRewardDetailsView __instance){
+   try{Detail(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(DetailHook),ex);}
+  }
+ }
+ sealed class TileHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.GetDeclaredMethods(typeof(SeasonalRewardTileView)).Find(m=>m.Name=="Show"&&m.GetParameters().Length==2&&m.GetParameters()[0].ParameterType==typeof(EFT.SeasonalRewards.SeasonalReward));
+  [PatchPostfix] private static void Postfix(SeasonalRewardTileView __instance,EFT.SeasonalRewards.SeasonalReward __0){
+   try{Tile(__instance,__0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(TileHook),ex);}
+  }
+ }
+ sealed class OpenedHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonsRanksTab),"Show");
+  [PatchPostfix] private static void Postfix(SeasonsRanksTab __instance){
+   try{Opened(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(OpenedHook),ex);}
+  }
+ }
+ sealed class CardHook:ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>AccessTools.DeclaredMethod(typeof(SeasonRankRewardView),"Show");
+  [PatchPostfix] private static void Postfix(SeasonRankRewardView __instance,SeasonRankReward __0){
+   try{Card(__instance,__0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(CardHook),ex);}
+  }
+ }
  static SeasonsRanksTab tab;
  static bool focus;
  static int points=-1,claims;
@@ -95,15 +152,14 @@ internal static class NativeRank {
   tiles[id]=__instance;Mark(id,__instance);
  }
  public static void Install(Action<string> warn){
-  var patch=new Harmony("sptecho.seasons.rankview");
-  foreach(var x in new[]{(typeof(SeasonalRewardBook),"LoadAll",nameof(BookLoaded)),(typeof(SeasonalRewardBook),"Dispose",nameof(BookClosed)),(typeof(SeasonsSeasonRewardsTab),"Show",nameof(SeasonOpen)),(typeof(SeasonsSeasonRewardsTab),"UpdateInfoCaption",nameof(Caption)),(typeof(SeasonalRewardDetailsView),"UpdateObtainButton",nameof(Detail)),(typeof(SeasonalRewardTileView),"Show",nameof(Tile))}){
-   try{patch.Patch(x.Item3==nameof(Tile)?AccessTools.GetDeclaredMethods(x.Item1).Find(m=>m.Name=="Show"&&m.GetParameters().Length==2&&m.GetParameters()[0].ParameterType==typeof(EFT.SeasonalRewards.SeasonalReward)):AccessTools.Method(x.Item1,x.Item2),postfix:new HarmonyMethod(typeof(NativeRank),x.Item3));}
-   catch(Exception ex){warn("KORD "+x.Item3+": "+ex.Message);}
-  }
-  foreach(var pair in new[]{(typeof(SeasonsRanksTab),nameof(Opened)),(typeof(SeasonRankRewardView),nameof(Card))}){
-   try{patch.Patch(AccessTools.Method(pair.Item1,"Show"),postfix:new HarmonyMethod(typeof(NativeRank),pair.Item2));}
-   catch(Exception ex){warn("Rank UI "+pair.Item2+": "+ex.Message);}
-  }
+  try{new BookLoadedHook().Enable();}catch(Exception ex){warn("Rank BookLoaded: "+ex.Message);}
+  try{new BookClosedHook().Enable();}catch(Exception ex){warn("Rank BookClosed: "+ex.Message);}
+  try{new SeasonOpenHook().Enable();}catch(Exception ex){warn("Rank SeasonOpen: "+ex.Message);}
+  try{new CaptionHook().Enable();}catch(Exception ex){warn("Rank Caption: "+ex.Message);}
+  try{new DetailHook().Enable();}catch(Exception ex){warn("Rank Detail: "+ex.Message);}
+  try{new TileHook().Enable();}catch(Exception ex){warn("Rank Tile: "+ex.Message);}
+  try{new OpenedHook().Enable();}catch(Exception ex){warn("Rank Opened: "+ex.Message);}
+  try{new CardHook().Enable();}catch(Exception ex){warn("Rank Card: "+ex.Message);}
  }
  static void Opened(SeasonsRanksTab __instance){tab=__instance;focus=Refresh=true;}
  static bool Got(int i)=>(claims&(1<<i))!=0;

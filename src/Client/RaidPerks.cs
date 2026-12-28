@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Linq;
 using System.Text.Json;
@@ -12,6 +13,160 @@ using HarmonyLib;
 using UnityEngine;
 namespace Echo;
 internal static class RaidPerks {
+ sealed class ThreeHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(Player.FirearmController __instance,ref bool __result){
+   try{Three(__instance,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(ThreeHook),ex);}
+  }
+ }
+ sealed class KnownHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(EFT.InventoryLogic.Weapon.MalfunctionState __instance,int __0,ref bool __result){
+   try{Known(__instance,__0,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(KnownHook),ex);}
+  }
+ }
+ sealed class ScavHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(ref bool __result){
+   try{Scav(ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(ScavHook),ex);}
+  }
+ }
+ sealed class SideHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(ref ESideType __0){
+   try{Side(ref __0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(SideHook),ex);}
+  }
+ }
+ sealed class ProvisionHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(ActiveHealthController __instance,EFT.InventoryLogic.Item __0){
+   try{Provision(__instance,__0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(ProvisionHook),ex);}
+  }
+ }
+ sealed class InjectorHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(ActiveHealthController __instance,EFT.InventoryLogic.Item __0,IHealthEffect __result){
+   try{Injector(__instance,__0,__result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(InjectorHook),ex);}
+  }
+ }
+ sealed class BleedHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(ActiveHealthController __instance,ref bool __0){
+   try{Bleed(__instance,ref __0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(BleedHook),ex);}
+  }
+ }
+ sealed class InventoryOpenedHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(InventoryScreen __instance){
+   try{InventoryOpened(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(InventoryOpenedHook),ex);}
+  }
+ }
+ sealed class InventoryClosedHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(InventoryScreen __instance){
+   try{InventoryClosed(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(InventoryClosedHook),ex);}
+  }
+ }
+ sealed class BindRaidHealthHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(CharacterHealthPanel __instance){
+   try{BindRaidHealth(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(BindRaidHealthHook),ex);}
+  }
+ }
+ sealed class BindInventoryHealthHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(InventoryScreenHealthPanel __instance){
+   try{BindInventoryHealth(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(BindInventoryHealthHook),ex);}
+  }
+ }
+ sealed class ShowStatsHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(HealthParametersPanel __instance){
+   try{ShowStats(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(ShowStatsHook),ex);}
+  }
+ }
+ sealed class DisplayWeightHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(HealthParameterPanel __instance,ref ValueStruct __0){
+   try{DisplayWeight(__instance,ref __0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(DisplayWeightHook),ex);}
+  }
+ }
+ sealed class SpendHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(Physical __instance,ref float __result){
+   try{Spend(__instance,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(SpendHook),ex);}
+  }
+ }
+ sealed class RestoreRateHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(Physical __instance,ref float __result){
+   try{RestoreRate(__instance,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(RestoreRateHook),ex);}
+  }
+ }
+ sealed class WearHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(EFT.InventoryLogic.Weapon __instance,ref float __result){
+   try{Wear(__instance,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(WearHook),ex);}
+  }
+ }
+ sealed class WeightHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(PhysicalBase __instance){
+   try{Weight(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(WeightHook),ex);}
+  }
+ }
+ sealed class WeightAfterUpdateHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(PhysicalBase __instance){
+   try{WeightAfterUpdate(__instance);}
+   catch(System.Exception ex){HookErrors.Report(nameof(WeightAfterUpdateHook),ex);}
+  }
+ }
+ sealed class IncomingHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(ActiveHealthController __instance,ref float __1,EFT.Ballistics.DamageInfo __2){
+   try{Incoming(__instance,ref __1,__2);}
+   catch(System.Exception ex){HookErrors.Report(nameof(IncomingHook),ex);}
+  }
+ }
+ sealed class MotionHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(MovementContext __instance,ref Vector3 __0){
+   try{Motion(__instance,ref __0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(MotionHook),ex);}
+  }
+ }
+ sealed class FireHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPrefix] private static void Prefix(EFT.Animations.ProceduralWeaponAnimation __instance,ref float __0){
+   try{Fire(__instance,ref __0);}
+   catch(System.Exception ex){HookErrors.Report(nameof(FireHook),ex);}
+  }
+ }
+ sealed class HandleHook(System.Reflection.MethodBase target):ModulePatch{
+  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
+  [PatchPostfix] private static void Postfix(EFT.InventoryLogic.Weapon __instance,ref float __result){
+   try{Handle(__instance,ref __result);}
+   catch(System.Exception ex){HookErrors.Report(nameof(HandleHook),ex);}
+  }
+ }
  static volatile int[] selected=Array.Empty<int>();
  static Player local;
  static int role,capacity,ergo,card;
@@ -48,7 +203,7 @@ internal static class RaidPerks {
   UnityEngine.Debug.Log($"[Resonance] PMC role={role} {label} {before:0.####} -> {after:0.####}");
  }
  internal static bool Recon=>role==3&&local&&local.IsYourPlayer&&local.HealthController?.IsAlive==true;
- internal static void EndRaid(){nextRead=painSeconds=healSeconds=0;nextIconRead=0;paused=null;usedDoses.Clear();lastProvision=null;initialized=false;iron=steady=false;card=role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
+ internal static void EndRaid(){nextRead=painSeconds=healSeconds=0;nextIconRead=0;icons=null;timerAnchor=null;timerRect=null;timerCanvas=null;timerWarning=false;paused=null;usedDoses.Clear();lastProvision=null;initialized=false;iron=steady=false;card=role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
  internal static void BeginRaid(JsonElement state){
   if(initialized)return;
   Sync(state);
@@ -261,6 +416,9 @@ internal static class RaidPerks {
  }
  static CharacterHealthPanel raidHealth;
  static InventoryScreenHealthPanel inventoryHealth;
+ static GameObject timerAnchor;
+ static RectTransform timerRect;
+ static Canvas timerCanvas;
  static StaticIcons icons;
  static float nextRead,nextIconRead;
  static int painSeconds,healSeconds;
@@ -287,7 +445,7 @@ internal static class RaidPerks {
   }
  }
  internal static void DrawProvisionTimers(){
-  if(!initialized||Event.current.type!=EventType.Repaint||(!Has(19)&&!Has(29)))return;
+  if(!initialized||(!Has(19)&&!Has(29))||Event.current.type!=EventType.Repaint)return;
   var tint=GUI.color;
   try{
    bool bag=inventoryHealth&&inventoryHealth.isActiveAndEnabled;
@@ -296,10 +454,15 @@ internal static class RaidPerks {
    if(painSeconds<=0&&healSeconds<=0)return;
    var anchor=bag?inventoryHealth._silhouette:raidHealth.gameObject;
    if(!anchor||!anchor.activeInHierarchy)return;
-   var rt=anchor.GetComponent<RectTransform>();
-   var canvas=anchor.GetComponentInParent<Canvas>();
+   if(timerAnchor!=anchor||!timerRect||!timerCanvas){
+    timerAnchor=anchor;
+    timerRect=anchor.GetComponent<RectTransform>();
+    timerCanvas=anchor.GetComponentInParent<Canvas>();
+   }
+   var rt=timerRect;
+   var canvas=timerCanvas;
    if(!rt||!canvas)return;
-   var cam=canvas.rootCanvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.rootCanvas.worldCamera;
+   var root=canvas.rootCanvas;var cam=root.renderMode==RenderMode.ScreenSpaceOverlay?null:root.worldCamera;
    var pos=RectTransformUtility.WorldToScreenPoint(cam,rt.TransformPoint(new Vector3(rt.rect.xMax,rt.rect.yMax,0)));
    int unit=Math.Max(20,Mathf.RoundToInt(Screen.height/48f));
    int x=Mathf.Clamp((int)pos.x+(bag?-unit*3:4),0,Screen.width-unit*3);
@@ -349,12 +512,34 @@ internal static class RaidPerks {
   }catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] provision: "+ex.Message);}
  }
  public static void Install(Action<string> log){
-  var h=new Harmony("sptecho.seasons.personal");
   void Patch(Type t,string name,string handler,bool after=false,Type[] args=null){
    try{
-    var method=AccessTools.Method(t,name,args)??throw new MissingMethodException(name);
-    var hook=new HarmonyMethod(typeof(RaidPerks),handler);
-    if(after)h.Patch(method,postfix:hook);else h.Patch(method,prefix:hook);
+    var method=AccessTools.DeclaredMethod(t,name,args)??throw new MissingMethodException(name);
+    switch(handler){
+     case nameof(Three): new ThreeHook(method).Enable(); break;
+     case nameof(Known): new KnownHook(method).Enable(); break;
+     case nameof(Scav): new ScavHook(method).Enable(); break;
+     case nameof(Side): new SideHook(method).Enable(); break;
+     case nameof(Provision): new ProvisionHook(method).Enable(); break;
+     case nameof(Injector): new InjectorHook(method).Enable(); break;
+     case nameof(Bleed): new BleedHook(method).Enable(); break;
+     case nameof(InventoryOpened): new InventoryOpenedHook(method).Enable(); break;
+     case nameof(InventoryClosed): new InventoryClosedHook(method).Enable(); break;
+     case nameof(BindRaidHealth): new BindRaidHealthHook(method).Enable(); break;
+     case nameof(BindInventoryHealth): new BindInventoryHealthHook(method).Enable(); break;
+     case nameof(ShowStats): new ShowStatsHook(method).Enable(); break;
+     case nameof(DisplayWeight): new DisplayWeightHook(method).Enable(); break;
+     case nameof(Spend): new SpendHook(method).Enable(); break;
+     case nameof(RestoreRate): new RestoreRateHook(method).Enable(); break;
+     case nameof(Wear): new WearHook(method).Enable(); break;
+     case nameof(Weight): new WeightHook(method).Enable(); break;
+     case nameof(WeightAfterUpdate): new WeightAfterUpdateHook(method).Enable(); break;
+     case nameof(Incoming): new IncomingHook(method).Enable(); break;
+     case nameof(Motion): new MotionHook(method).Enable(); break;
+     case nameof(Fire): new FireHook(method).Enable(); break;
+     case nameof(Handle): new HandleHook(method).Enable(); break;
+     default: throw new MissingMethodException(handler);
+    }
    }catch(Exception e){log(handler+" unavailable: "+e.Message);}
   }
   Patch(typeof(Player.FirearmController),"ShouldForceQuickReload",nameof(Three),true);

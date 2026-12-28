@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## 1.0.2 — Maintenance update
+
+No new gameplay features. Client patches now use SPT ModulePatch. This update also improves error handling and cleanup, reduces repeated lookups in health timers and UAV rendering, and adds optional CPU diagnostics in F12 (Pass CPU samples, off by default).
+
+Existing 1.0.1 installations only need the BepInEx folder. The bundled server only changes its version number. Build and simulation checks passed. In-raid and Fika testing are still pending. Please report any issues with your logs and mod versions.
+
+## 1.0.2 — 维护更新
+
+本次以客户端补丁规范化为主，统一迁移至 SPT ModulePatch，改进异常处理和资源清理，减少健康栏计时与 UAV 绘制时的重复读取。F12 新增可选性能采样，默认关闭。没有新增玩法。
+
+已有 1.0.1 只需更新 BepInEx，随包服务端仅同步版本号。编译和模拟测试已通过，实机战局及 Fika 联机仍待验证。欢迎附上日志和模组版本反馈问题。
+
 ## 1.0.1 — Carry limit and provision timers
 
 **In-raid verification needed.** This client hotfix targets the carry limit switching between 77 and 107 kg with the weight perk. The simulated checks passed. Please test in solo or Fika raids and tell us if the limit still jumps or you notice any other issues.

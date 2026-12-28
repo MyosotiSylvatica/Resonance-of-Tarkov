@@ -26,6 +26,10 @@ try {
 function BuildEcho($project,$refs,$files){
  $params=@('/nologo','/target:library',"/out:artifacts/Echo$project.dll",'/langversion:preview','/optimize+','/nostdlib')
  $params+=@($refs | ForEach-Object {'/r:"'+$_.FullName+'"'})
+ if($project -eq 'Client'){
+  $params+='/r:"'+$root+'\BepInEx\plugins\sptushonka\SPTushonka.Reflection.dll"'
+  if($env:ROT_ANALYZER){$params+='/analyzer:"'+$env:ROT_ANALYZER+'"'}
+ }
  $params+=$files
  $params | Set-Content artifacts/$project.rsp
  dotnet $compiler "@artifacts/$project.rsp"
@@ -59,7 +63,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='1.0.1'
+  $version='1.0.2'
   $serverVersion=$version
   if(!(Get-Content src/Client/Client.cs -Raw).Contains('BepInPlugin("sptecho.seasons","Resonance of Tarkov","'+$version+'")') -or
      !(Get-Content src/Server/Server.cs -Raw).Contains('Version{get;init;}=new("'+$serverVersion+'",false)')){
