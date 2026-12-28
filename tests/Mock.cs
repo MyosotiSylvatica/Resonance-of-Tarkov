@@ -412,6 +412,22 @@ static class Mock{
   profile.ExtensionData["echoSeason01"]=saved23;p19.TarCoinBalance=money23;
   Console.WriteLine("Cycle 1-5: legacy receipts, carryover, backpay, crate, title, reload, 6 storage items passed");
  }
+ {
+  var season37=new State();
+  for(int season=0;season<4;season++){
+   int id37=season==0?10:26+season;
+   if(season37.CanWearLegend(id37))throw new Exception("early legend");
+   for(int n=1;n<=5;n++)season37.Receipts.Add("cycle-crate-"+n);
+   if(!season37.CanWearLegend(id37))throw new Exception("missing legend");
+   season37.Title=id37;
+   season37=JsonSerializer.Deserialize<State>(JsonSerializer.Serialize(season37.Advance(season+1,[])));
+   if(!season37.CanWearLegend(id37)||season37.Title!=id37||season37.CampaignCrates!=0)throw new Exception("legend rollover");
+  }
+  var summer=new State{SeasonIndex=1};
+  for(int n=1;n<=5;n++)summer.Receipts.Add("cycle-crate-"+n);
+  if(summer.CanWearLegend(10)||summer.Advance(2,[]).CanWearLegend(10)||season37.Legends!=15)throw new Exception("legend isolation");
+  Console.WriteLine("Season title carryover, isolation and year rollover passed");
+ }
  var st19=new State{Wins=1,PerkMode=rules.Season};st19.Roll(earlyDay());
  var stash19=new MongoId();
  p19.Inventory=new(){Stash=stash19,Items=[]};

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using EFT.UI;
+using EFT.SeasonalRewards;
+using EFT.Quests;
 using HarmonyLib;
 using UnityEngine;
 namespace Echo;
@@ -32,6 +34,36 @@ internal static class NativeRank {
  {"6a4e00acbda8fdbd37db7877","Peacekeeper III"},{"6a4dffde4df0ac625d7a3db1","Ragman III"},
  {"6a4e010dd8e65128452573bb","Peacekeeper III"}};
  static readonly HashSet<string> unlocked=new();
+ static SeasonalRewardBook book;
+ static string confirmedPmc;
+ static bool reconcile;
+ static void BookLoaded(SeasonalRewardBook __instance){
+  book=__instance;
+  reconcile=true;
+ }
+ static void BookClosed(SeasonalRewardBook __instance){
+  if(book?.Pointer==__instance.Pointer)book=null;
+ }
+ // Mirror only confirmed KORD offers in the native session. Never request a second grant.
+ static void SyncOffers(){
+  reconcile=false;
+  var current=book;
+  if(current==null||string.IsNullOrEmpty(confirmedPmc)||unlocked.Count==0)return;
+  try{
+   if(current.ProfileId!=confirmedPmc||current._claims is not {} claims)return;
+   foreach(string id in unlocked){
+    if(!traders.ContainsKey(id))continue;
+    var reward=current.GetConditional(id);
+    var template=reward?.Template;
+    if(template==null||template.Id.ToString()!=id||template.SeasonId.ToString()!="69e232a764dfe95549003f0f"||template.Rewards?.Length!=1)continue;
+    if(!claims.IsClaimed(template.SeasonId,template.Id))claims.AddReward(template.SeasonId,template.Id);
+    if(reward.QuestStatus==EQuestStatus.AvailableForFinish&&claims.IsClaimed(template.SeasonId,template.Id)){
+     reward.SetStatus(EQuestStatus.Success,true,true);
+     Debug.Log("[Resonance] KORD synced "+traders[id]+" "+reward.QuestStatus);
+    }
+   }
+  }catch(Exception e){Debug.LogWarning("[Resonance] KORD sync "+e.Message);}
+ }
  public static bool SeasonVisible=>season&&season.isActiveAndEnabled;
  static void Caption(SeasonsSeasonRewardsTab __instance){
   season=__instance;
@@ -64,7 +96,7 @@ internal static class NativeRank {
  }
  public static void Install(Action<string> warn){
   var patch=new Harmony("sptecho.seasons.rankview");
-  foreach(var x in new[]{(typeof(SeasonsSeasonRewardsTab),"Show",nameof(SeasonOpen)),(typeof(SeasonsSeasonRewardsTab),"UpdateInfoCaption",nameof(Caption)),(typeof(SeasonalRewardDetailsView),"UpdateObtainButton",nameof(Detail)),(typeof(SeasonalRewardTileView),"Show",nameof(Tile))}){
+  foreach(var x in new[]{(typeof(SeasonalRewardBook),"LoadAll",nameof(BookLoaded)),(typeof(SeasonalRewardBook),"Dispose",nameof(BookClosed)),(typeof(SeasonsSeasonRewardsTab),"Show",nameof(SeasonOpen)),(typeof(SeasonsSeasonRewardsTab),"UpdateInfoCaption",nameof(Caption)),(typeof(SeasonalRewardDetailsView),"UpdateObtainButton",nameof(Detail)),(typeof(SeasonalRewardTileView),"Show",nameof(Tile))}){
    try{patch.Patch(x.Item3==nameof(Tile)?AccessTools.GetDeclaredMethods(x.Item1).Find(m=>m.Name=="Show"&&m.GetParameters().Length==2&&m.GetParameters()[0].ParameterType==typeof(EFT.SeasonalRewards.SeasonalReward)):AccessTools.Method(x.Item1,x.Item2),postfix:new HarmonyMethod(typeof(NativeRank),x.Item3));}
    catch(Exception ex){warn("KORD "+x.Item3+": "+ex.Message);}
   }
@@ -86,8 +118,10 @@ internal static class NativeRank {
   }catch(Exception ex){Debug.LogWarning("[Resonance] rank card "+ex.Message);}
  }
  public static void Sync(JsonElement state,JsonElement data){
+  confirmedPmc=data.TryGetProperty("pmcId",out var pmc)?pmc.GetString():null;
   unlocked.Clear();
   if(data.TryGetProperty("kord",out var rows))foreach(var id in rows.EnumerateArray())unlocked.Add(id.GetString());
+  reconcile=true;
   if(SeasonVisible)try{foreach(var pair in tiles)Mark(pair.Key,pair.Value);Detail(details);}catch(Exception ex){Debug.LogWarning("[Resonance] KORD "+ex.Message);}
   var next=new HashSet<string>();
   if(data.TryGetProperty("cosmetics",out var list))foreach(var item in list.EnumerateArray())next.Add(item.GetString());
@@ -102,6 +136,7 @@ internal static class NativeRank {
   points=value;claims=mask;
  }
  public static void Tick(){
+  if(reconcile)SyncOffers();
   if(!focus||points<0||!Visible)return;
   focus=false;
   try{

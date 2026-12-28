@@ -3,7 +3,7 @@ using System.IO;
 using UnityEngine;
 namespace Echo;
 internal static class UI{
- static Texture2D[] art=new Texture2D[57];
+ static Texture2D[] art=new Texture2D[116];
  static readonly string[] RankFiles=["6a9ea2bb05dd081b7c075474.png","6a9ea2c174a7863a0a081fb2.png","6a9ea2c738c444da160c0e07.png","6a9ea2d496d27802c90d9354.png","6a9ea2e6cdb700b4cb05a16c.png","6a9ea2ef209c6302a605cbc8.png","6a9ea2f6fed3028c7702cfc0.png"];
  static readonly Texture2D[] Badges=new Texture2D[7];
  static readonly bool[] Tried=new bool[7];
@@ -124,20 +124,65 @@ internal static class UI{
   }
   GUI.DrawTexture(new Rect(x,y,w,30),bands[i]);
  }
- static GUIStyle style,navZh,navEn;
+ internal static int SeasonSlot=>CycleUI.Index&3;
+ internal static int Accent=>SeasonSlot switch{1=>0xff9661,2=>0xc3a1ff,3=>0x88dcff,_=>0xb6f263};
+ internal static void Cut(int x,int y,int width,int height,int color){
+  if(Event.current.type!=EventType.Repaint)return;
+  var saved=GUI.color;
+  try{GUI.color=Tint(color);Image(114,x,y,width,height);}
+  finally{GUI.color=saved;}
+ }
+ static readonly GUIStyle[] faces=new GUIStyle[4];
+ static bool IsMetric(string text){
+  bool digit=false;
+  foreach(char c in text){
+   if(c>='0'&&c<='9')digit=true;
+   else if(" /.,%+-×:XPTCRLV".IndexOf(c)<0)return false;
+  }
+  return digit;
+ }
+ static bool? dinInstalled;
+ static bool HasDin(){
+  if(dinInstalled.HasValue)return dinInstalled.Value;
+  dinInstalled=false;
+  try{
+   foreach(var name in Font.GetOSInstalledFontNames())
+    if(string.Equals(name,"DIN Next LT Pro",StringComparison.OrdinalIgnoreCase)){dinInstalled=true;break;}
+  }catch(Exception){ /* Some IL2CPP builds omit font enumeration. */ }
+  return dinInstalled.Value;
+ }
+ static GUIStyle Face(int slot){
+  if(faces[slot]!=null)return faces[slot];
+  if(slot>=2&&!HasDin())return faces[slot]=Face(1);
+  var st=new GUIStyle(GUI.skin.label);
+  st.padding=new RectOffset(0,0,0,0);
+  st.margin=new RectOffset(0,0,0,0);
+  st.fixedHeight=st.fixedWidth=0;
+  st.richText=false;st.clipping=TextClipping.Clip;
+  st.contentOffset=Vector2.zero;
+  try{
+   var font=Font.CreateDynamicFontFromOSFont(slot>=2?"DIN Next LT Pro":slot==0?"Microsoft YaHei UI":"Segoe UI",18);
+   if(font&&font.HasCharacter(slot>=2?'8':slot==0?'段':'Ж')){
+    font.hideFlags=HideFlags.HideAndDontSave;
+    st.font=font;
+    if(slot==3)st.fontStyle=FontStyle.Bold;
+   }else if(slot>=2)st=Face(1);
+  }catch(Exception){ if(slot>=2)st=Face(1); /* Unity's skin is the fallback on systems without these fonts. */ }
+  return faces[slot]=st;
+ }
  // Match the active Unity font and padding. Reuse measurements across repaint events.
- static readonly System.Collections.Generic.Dictionary<(string,int,int,int,bool),int> fitted=new();
+ static readonly System.Collections.Generic.Dictionary<(string,int,int,int,bool,int),int> fitted=new();
  static GUIContent probe;
- static int FitRussian(GUIStyle target,string text,int width,int height,int requested,bool single=false){
+ static int FitLabel(GUIStyle target,string text,int width,int height,int requested,bool single,int slot){
   if(string.IsNullOrEmpty(text)||width<=0||height<=0)return requested;
-  var key=(text,width,height,requested,single);
+  var key=(text,width,height,requested,single,slot);
   if(fitted.TryGetValue(key,out var cached))return cached;
   probe??=new GUIContent();
   probe.text=text;
   int size=requested;
   var wrap=target.wordWrap;
   try{
-   for(;size>11;size--){
+   for(;size>9;size--){
     target.fontSize=size;
     target.wordWrap=false;
     var plain=target.CalcSize(probe);
@@ -150,27 +195,8 @@ internal static class UI{
   if(fitted.Count>=2048)fitted.Clear();
   return fitted[key]=size;
  }
- static Font navFont;
  public static void NavLabel(int x,string text,bool selected,bool hover){
-  if(Event.current.type!=EventType.Repaint)return;
-  bool en=Language.English;
-  var nav=en?navEn:navZh;
-  if(nav==null){
-   nav=new GUIStyle(GUI.skin.label);
-   nav.alignment=TextAnchor.MiddleCenter;nav.wordWrap=false;nav.richText=false;nav.clipping=TextClipping.Clip;
-   if(en)navEn=nav;
-   else{
-    navZh=nav;
-    try{
-     navFont=Font.CreateDynamicFontFromOSFont("SimSun",20);
-     if(navFont&&navFont.HasCharacter('段')){navFont.hideFlags=HideFlags.HideAndDontSave;nav.font=navFont;}
-    }catch(Exception){ /* Use the existing game font on unsupported systems. */ }
-   }
-  }
-  text=Language.Text(text);
-  nav.fontSize=Language.Russian?FitRussian(nav,text,108,34,17,true):en?Math.Min(17,Math.Max(12,174/Math.Max(1,text.Length))):20;
-  nav.normal.textColor=Tint(selected?0xfffce8:hover?0xf3f3e9:0xc0cac6);
-  GUI.Label(new Rect(x,30,108,selected?34:36),text,nav);
+  Label(x,27,108,40,text,Language.English?17:19,selected?Accent:hover?0xffffff:0xc1c8c9,1,true);
  }
  static Color Tint(int c,float alpha=1)=>new Color((c>>16)/255f,((c>>8)&255)/255f,(c&255)/255f,alpha);
  public static void Fill(int x,int y,int w,int h,int c,float a=1){
@@ -240,8 +266,50 @@ internal static class UI{
  }
  public static void Image(int i,int x,int y,int w,int h)=>DrawArt(i,x,y,w,h,-1);
  public static void FoxPortrait(int role,int x,int y,int w,int h)=>DrawArt(46,x,y,w,h,role);
- static void DrawArt(int i,int x,int y,int w,int h,int role){
+ public static void InfectionMark(int x,int y,int size){
   if(Event.current.type!=EventType.Repaint)return;
+  Image(87,x,y,size,size);
+  var matrix=GUI.matrix;
+  try{
+   // Compose in panel coordinates, preserving the outer scale and letterbox offset.
+   GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(x+size*.5f,y+size*.5f,0),
+    Quaternion.Euler(0,0,Time.unscaledTime*30f%120f),Vector3.one);
+   Image(88,-size/2,-size/2,size,size);
+  }finally{GUI.matrix=matrix;}
+ }
+ internal static void PixelDigits(int x,int y,int number,int color){
+  if(Event.current.type!=EventType.Repaint)return;
+  var old=GUI.color;
+  try{
+   GUI.color=Tint(color);
+   var atlas=Texture(115);
+   foreach(char c in number.ToString()){
+    GUI.DrawTextureWithTexCoords(new Rect(x,y,15,21),atlas,new Rect((c-'0')*.1f,0,30f/360f,1));
+    x+=18;
+   }
+  }finally{GUI.color=old;}
+ }
+ public static void Wordmark(int x,int y,int w,int h){
+  if(Event.current.type!=EventType.Repaint)return;
+  int frame=(int)(Time.unscaledTime/.07f)%48;
+  var tex=Texture(57);
+  float pad=.5f/tex.height;
+  var saved=GUI.color;
+  try{
+   float left=w*46f/220,top=(47-frame)/48f+pad,high=1f/48-2*pad;
+   GUI.color=Tint(Accent);
+   GUI.DrawTextureWithTexCoords(new Rect(x,y,left,h),tex,new Rect(0,top,46f/220,high));
+   GUI.color=saved;
+   GUI.DrawTextureWithTexCoords(new Rect(x+left,y,w-left,h),tex,new Rect(46f/220,top,174f/220,high));
+  }finally{GUI.color=saved;}
+ }
+ public static void Glow(int x,int y,int size,int color,float opacity){
+  if(Event.current.type!=EventType.Repaint)return;
+  var old=GUI.color;
+  try{ GUI.color=Tint(color,opacity);Image(86,x-size/2,y-size/2,size,size); }
+  finally{ GUI.color=old; }
+ }
+ static Texture2D Texture(int i){
   if(!art[i]){
    using var src=typeof(UI).Assembly.GetManifestResourceStream("echo"+i+".png");
    using var bytes=new MemoryStream();src.CopyTo(bytes);
@@ -249,6 +317,11 @@ internal static class UI{
    ImageConversion.LoadImage(tex,(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)bytes.ToArray(),true);
    tex.filterMode=i>=12?FilterMode.Bilinear:FilterMode.Point;tex.hideFlags=HideFlags.HideAndDontSave;art[i]=tex;
   }
+  return art[i];
+ }
+ static void DrawArt(int i,int x,int y,int w,int h,int role){
+  if(Event.current.type!=EventType.Repaint)return;
+  Texture(i);
   if(role<0)GUI.DrawTexture(new Rect(x,y,w,h),art[i]);
   else{
    float inset=3f/art[i].height;
@@ -258,18 +331,23 @@ internal static class UI{
  public static void Label(int x,int y,int w,int h,string label,int size,int c,int align=0,bool fitLine=false,bool fitBlock=false){
   if(Event.current.type!=EventType.Repaint)return;
   if(!(x==725||x==869||x==671||x==535||x==65&&y==207))label=Language.Text(label);
-  if(Language.English&&!Language.Russian&&label!=null&&label.Length*size*0.54>w&&h<2.4*size)size=Math.Max(11,(int)(w/(label.Length*0.54)));
-  style??=new GUIStyle(GUI.skin.label);
-  style.richText=false;style.wordWrap=!fitLine;style.clipping=TextClipping.Clip;
-  style.fontSize=fitLine||fitBlock||Language.Russian?FitRussian(style,label,w,h,size,fitLine):size;
+  if(w<=0||h<=0||string.IsNullOrEmpty(label))return;
+  int slot=IsMetric(label)?(size>=20?3:2):Language.English?1:0;
+  var style=Face(slot);
+  bool single=fitLine||(!fitBlock&&h<size*2+4&&!label.Contains('\n'));
+  style.wordWrap=!single;
+  style.fontSize=FitLabel(style,label,w,h,size,single,slot);
   style.alignment=align==0?TextAnchor.MiddleLeft:align==1?TextAnchor.MiddleCenter:TextAnchor.MiddleRight;
   style.normal.textColor=Tint(c);
-  GUI.Label(new Rect(x,y,w,h),label,style);
+  // Give the ascenders and descenders room without changing the hit rectangle.
+  int inset=slot!=0?0:Math.Max(1,style.fontSize/16);
+  GUI.Label(new Rect(x,y-inset-2,w,h+4),label,style);
  }
  public static bool Hover(int x,int y,int w,int h)=>new Rect(x,y,w,h).Contains(Event.current.mousePosition);
  public static bool Hit(int x,int y,int w,int h)=>SoundFx.Click(x,y,w,h,GUI.Button(new Rect(x,y,w,h),"",GUIStyle.none));
  public static bool Small(int x,int y,int w,string text,bool selected=false){
-  Fill(x,y,w,36,selected?0x38645a:Hover(x,y,w,36)?0x345053:0x233237);
+  Fill(x,y,w,36,Hover(x,y,w,36)?0x303a3c:0x20282c);
+  if(selected){Fill(x,y,w,36,Accent,.12f);Fill(x,y+34,w,2,Accent);}
   Label(x,y,w,36,text,15,0xe7eadc,1);
   return Hit(x,y,w,36);
  }

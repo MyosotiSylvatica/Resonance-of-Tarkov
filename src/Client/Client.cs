@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 namespace Echo;
-[BepInPlugin("sptecho.seasons","Resonance of Tarkov","0.36.0")]
+[BepInPlugin("sptecho.seasons","Resonance of Tarkov","1.0.0")]
 public sealed class Client:BasePlugin{
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -68,7 +70,13 @@ public sealed class Client:BasePlugin{
     res.Headers["X-Frame-Options"]="DENY";
     if(r.Url.GetLeftPart(UriPartial.Authority)!=origin){res.StatusCode=403;continue;}
     byte[] bytes;
-    if((r.RawUrl=="/ru"||r.RawUrl=="/"||r.RawUrl=="/en")&&r.HttpMethod=="GET"){
+    if(r.RawUrl=="/resonance.png"&&r.HttpMethod=="GET"){
+     res.ContentType="image/png";
+     using var sprite=typeof(Client).Assembly.GetManifestResourceStream("echo57.png");
+     res.ContentLength64=sprite.Length;
+     await sprite.CopyToAsync(res.OutputStream);
+     continue;
+    }else if((r.RawUrl=="/ru"||r.RawUrl=="/"||r.RawUrl=="/en")&&r.HttpMethod=="GET"){
      res.ContentType="text/html; charset=utf-8";
      bytes=File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(typeof(Client).Assembly.Location),r.RawUrl=="/ru"?"Pass.ru.html":r.RawUrl=="/en"?"Pass.en.html":"Pass.html"));
     }else if((r.RawUrl=="/perks/ru"||r.RawUrl=="/perks"||r.RawUrl=="/perks/en")&&r.HttpMethod=="POST"&&r.Headers["Origin"]==origin&&r.Headers["X-Echo"]==token){

@@ -199,7 +199,8 @@ public class State {
    Global=events;return this;
   }
   var h=Honors;
-  var next=new State{SeasonIndex=index,Global=events,History=new(History),Permanent=h.Select((v,i)=>v>=Threshold[i]?Threshold[i]:0).ToArray(),
+  h[10]=(Legends&1)!=0?5:0;
+  var next=new State{SavedLegends=Legends,SeasonIndex=index,Global=events,History=new(History),Permanent=h.Select((v,i)=>v>=Threshold[i]?Threshold[i]:0).ToArray(),
    LegacyStars=TitleStars,Title=Title==20?-1:Title,Rebirth=Rebirth,RebirthGifts=RebirthGifts,Revision=Revision+1,
    Medals=Medals.ToArray(),Secrets=Secrets,FactoryRuns=FactoryRuns,Bonds=new(Bonds),Loadouts=Loadouts.ToArray(),Perks=Perks,OtherPicks=OtherPicks,PerkMode=PerkMode,SkillBackup=SkillBackup,FenceBackup=FenceBackup,
    PreviousRaids=new(Raids),TeamLog=TeamLog,FreeRespec=true,Receipts=new(Receipts.Where(x=>x is "picked" or "merged31"||x.StartsWith("prestige-")||x.StartsWith("medal-")))};
@@ -290,6 +291,12 @@ public class State {
  public int BestStreak{get;set;}
  public int Missions{get;set;}
  public int Title{get;set;}=-1;
+ // Bit 0 retains legacy Blockade Ace. Bits 1..3 require a full campaign in their own season.
+ public int SavedLegends{get;set;}
+ public int Legends=>SavedLegends|(Permanent is {Length:>10}&&Permanent[10]>=5?1:0)|(CampaignCrates>=5?1<<(SeasonIndex%4):0);
+ public bool CanWearLegend(int id)=>id switch{
+  10=>(Legends&1)!=0,>=27 and <=29=>(Legends&(1<<(id-26)))!=0,_=>false
+ };
  public int[] BoostedActivity{get;set;}=new int[5];
  public int[] ActivityAtStart{get;set;}=new int[5];
  int[] Activity()=>new[]{Scavs,Wins,Boss,Zombies,Missions};

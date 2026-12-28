@@ -126,7 +126,7 @@ internal static class SoundFx{
   if(Event.current.type==EventType.Repaint&&UI.Hover(x,y,w,h)){
    int key=x*1024+y;
    if(last!=key&&Time.unscaledTime>=hoverTime){
-    Play(w==518?EUISoundType.SeasonWidgetButtonHover:h==64?EUISoundType.SeasonModifierHover:EUISoundType.ButtonOver);
+    Play(w==588?EUISoundType.SeasonWidgetButtonHover:h==64?EUISoundType.SeasonModifierHover:EUISoundType.ButtonOver);
     hoverTime=Time.unscaledTime+.11f;
    }
    seen=key;

@@ -1,5 +1,26 @@
 # Changelog / 更新日志
 
+## 1.0.0 — Seasonal titles and pass navigation / 四季称号与通行证导航
+
+- Each season now has its own background and accent color. The full height of every top navigation tab responds to clicks, including its underline.
+- Progress figures and counts use DIN Next LT Pro when installed. Pixel digits remain on the season banner. Adjusted Chinese, English and Russian text fitting.
+- 顶部导航整块可点，含底部高亮线。四季分别使用独立的背景和主题色。
+- 进度和数量优先使用本机 DIN Next LT Pro，赛季入口保留像素数字。调整中英俄文字排版。
+
+- Claim five campaign crates in a season to unlock its legend title. Each season has its own unlock, and earned titles carry over into future seasons.
+- Open the archive collection to compare seasonal titles and try three badge styles. The style selection lasts for the current session.
+- Scroll over the reward track to turn pages in game or on the web panel. The central model retains wheel zoom in game.
+- The three bars in the RESONANCE logo move in sequence, followed by a highlight across the lettering.
+
+Update the client and server together. In-game and Fika testing is pending. Please share feedback in the comments, including your resolution and the steps to reproduce any issue.
+
+- 当季领取 5 个战役箱即可解锁对应的传奇称号。春夏秋冬分别解锁，已获得的称号跨季保留。
+- 在档案的典藏页查看四季称号，试用三种徽章风格。样式选择在本次游戏期间有效。
+- 游戏内和网页面板都可以把鼠标移到奖励轨道上滚轮翻页。游戏内中央模型仍支持滚轮缩放。
+- 左上角 RESONANCE 三道杠依次起伏，随后渐变高光扫过字母。
+
+请同步更新客户端和服务端。游戏内效果及 Fika 联机仍待验证，欢迎在评论区留下建议。遇到显示问题时，请附上分辨率和复现步骤。
+
 ## 0.36.0 — Raid tracking, supply orders and infection zones
 
 - Fixed missed raid and kill credit when an old ticket remained or a Fika room was reused. Matching PMC start records now also support custom raid IDs. Duplicate reports still count once.

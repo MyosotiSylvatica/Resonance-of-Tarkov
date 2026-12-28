@@ -23,13 +23,15 @@ using SPTarkov.Server.Core.Services.InRaid;
 using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Helpers.Traders;
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 namespace Echo;
 public record Metadata:IModMetadata{
  public string ModGuid{get;init;}="sptecho.seasons";
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.36.0",false);
+ public SemanticVersioning.Version Version{get;init;}=new("1.0.0",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -508,6 +510,10 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       msg=j==1?"下一场有效战局已预约 / Operation queued":"已恢复随机模式 / Random mode";
       break;
      case "title":
+      if(j==10||j is >=27 and <=29){
+       if(!s.CanWearLegend(j))return Error("称号未解锁 / Locked");
+       s.Title=j;break;
+      }
       if(s.CanWear34(j)){s.Title=j;break;}
       if(j==20&&s.Summit>=50){s.Title=20;break;}
       if(j==18&&s.TitleStars>=5||j==19&&s.TitleStars>=10){s.Title=j;msg="荣誉称号已佩戴 / Honor equipped";break;}

@@ -67,11 +67,12 @@ static class Inspect{
   UI.Fill(x+w/4,mid+h/4,w/2,1,0x659084);
   UI.Label(x,y,w,h,tag,h>100?42:12,0xb1cfc6,1);
  }
- public static void Hero(int id,int fallback,bool market=false){
+ public static void Hero(int id,int fallback,bool market=false,bool pass=false){
+  void Still()=>Icon(id,fallback,pass?1023:market?635:504,pass?197:market?312:244,pass?252:market?376:432,pass?180:market?270:336);
   if(selected!=id){Close();selected=id;retry=Time.unscaledTime+.14f;}
-  if(id<0){Icon(id,fallback,market?522:504,market?287:244,432,336);return;}
+  if(id<0){Still();return;}
   var ev=Event.current;
-  var area=market?new Rect(492,279,492,352):new Rect(474,232,492,352);
+  var area=pass?new Rect(1016,193,266,190):market?new Rect(630,312,386,276):new Rect(474,232,492,352);
   try{
    if(ev.type==EventType.Repaint&&!model&&Time.unscaledTime>=retry){
     retry=Time.unscaledTime+2;
@@ -99,11 +100,11 @@ static class Inspect{
     if(ev.type==EventType.MouseDown&&area.Contains(ev.mousePosition)&&ev.button==0){dragging=true;ev.Use();}
     if(ev.type==EventType.MouseUp)dragging=false;
     if(dragging&&ev.type==EventType.MouseDrag){model.Rotate(-ev.delta.x*.65f,ev.delta.y*.55f,-75,75);ev.Use();}
-    if(ev.type==EventType.ScrollWheel&&area.Contains(ev.mousePosition)){model.Zoom(-Math.Sign(ev.delta.y)*.1f);ev.Use();}
-    UI.Label(market?488:470,market?664:633,500,25,"按住左键旋转    /    滚轮缩放",13,0x97bdb6,1);
+    if(ev.type==EventType.ScrollWheel&&(!pass||ev.shift)&&area.Contains(ev.mousePosition)){model.Zoom(-Math.Sign(ev.delta.y)*.1f);ev.Use();}
+    if(!pass)UI.Label(market?620:470,market?664:633,market?406:500,25,"按住左键旋转    /    滚轮缩放",13,0x97bdb6,1);
     return;
    }
   }catch(Exception e){Warn(e);Close();selected=id;retry=float.PositiveInfinity;}
-  Icon(id,fallback,market?522:504,market?287:244,432,336);
+  Still();
  }
 }
