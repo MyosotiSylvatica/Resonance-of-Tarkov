@@ -154,19 +154,31 @@ internal sealed class Dashboard {
   Caption(82,504,710,L("满档清剿    单人 30 只 / 小队 60 只","Full sweep    /    30 solo or 60 as a squad"),18,Gold);
   Caption(82,551,710,L("累计 1,500 XP + Twitch 普通箱和稀有箱各一件","1,500 XP + common and rare Twitch crates"),17,Text);
   Caption(82,642,710,L("从原版选图进入，工厂、实验室及不支持感染的地图不消耗次数。","Use normal map selection. Factory, Labs and unsupported maps are skipped."),15,Dim);
-  Caption(888,185,475,L("下一场 PMC 战局","NEXT PMC RAID"),18,Dim);
-  Caption(888,242,475,!enabled?L("服务器未开放","Disabled"):queued?L("已预约重度感染区","Heavy infection queued"):L("随机事件","Random events"),25,queued?Sea:Text);
-  Caption(888,313,475,fee==0?L("今日首次免费","First operation today is free"):L("本次费用    15 TC","Entry fee    15 TC"),19,Gold);
-  Caption(888,369,475,L("仅房主付费，队友自动跟随。","Only the host pays. Squadmates join for free."),16,Text);
-  Caption(888,412,475,L("服务器创建有效战局时扣费，可提前取消。","Charged at raid creation. Cancel before start."),16,Text);
-  Caption(888,455,475,L("预约与免费次数每日 00:00（UTC+8）重置。","Queue and free entry reset at 00:00 UTC+8."),16,Dim);
-  Caption(888,500,475,L("Fika 需同步房间，未同步时保留预约。","Fika requires a synced lobby. Otherwise kept."),15,Dim);
+  Caption(888,164,475,L("下一场 PMC 战局","NEXT PMC RAID"),18,Dim);
+  Caption(888,201,475,!enabled?L("服务器未开放","Disabled"):queued?L("已预约重度感染区","Heavy infection queued"):L("随机事件","Random events"),25,queued?Sea:Text);
+  Caption(888,245,475,fee==0?L("今日首次免费","First operation today is free"):L("本次费用    15 TC","Entry fee    15 TC"),19,Gold);
+  Caption(888,286,475,L("仅房主付费，队友自动跟随。","Only the host pays. Squadmates join for free."),16,Text);
+  Caption(888,323,475,L("服务器创建有效战局时扣费，可提前取消。","Charged at raid creation. Cancel before start."),16,Text);
+  Caption(888,358,475,L("预约与免费次数每日 00:00（UTC+8）重置。","Queue and free entry reset at 00:00 UTC+8."),14,Dim);
+  Caption(888,391,475,L("Fika 需同步房间，未同步时保留预约。","Fika requires a synced lobby. Otherwise kept."),15,Dim);
   bool ok=enabled&&balance>=fee&&day>=0&&day<60;
   string label=queued?L("取消预约","Cancel operation"):!enabled?L("不可用","Unavailable"):!ok?L("余额不足或赛季未开放","Insufficient TC or inactive season"):fee==0?L("免费预约","Queue for free"):confirm==28?L("确认预约    15 TC","Confirm    15 TC"):L("预约行动    15 TC","Queue    15 TC");
-  ActionButton(888,605,470,label,queued||ok,()=>{
+  ActionButton(888,438,470,label,queued||ok,()=>{
    if(!queued&&fee>0&&confirm!=28){confirm=28;return;}
    confirm=-1;send("operation",queued?0:1,fee,EventHud.UsesFika?1:0);
   },queued?Sea:Gold);
+  UI.Fill(888,505,470,1,Edge);
+  bool booked=s.TryGetProperty("UavQueued",out var q)&&q.GetBoolean();
+  bool available=data.TryGetProperty("uavAvailable",out var av)&&av.GetBoolean();
+  int budget=balance-(queued?fee:0);
+  Caption(888,514,475,L("个人 UAV    /    下次感染战局","Personal UAV    /    Next infection raid"),18,Sea);
+  Caption(888,553,475,L("每 30 秒扫描 100 米，侦查手 125 米。","Every 30 s within 100 m, or 125 m for Recon."),15,Text);
+  Caption(888,588,475,L("进局扣 5 TC，余额不足自动取消，普通局保留。","5 TC on entry. Kept for normal raids. No TC, no scan."),14,Dim);
+  bool ready=available&&budget>=5&&day>=0&&day<60;
+  ActionButton(888,644,470,booked?L("已预约 UAV    /    取消","UAV queued    /    Cancel"):!available?L("不可用","Unavailable"):!ready?L("余额不足或赛季未开放","Insufficient TC or inactive season"):confirm==36?L("确认预约 UAV    5 TC","Confirm UAV    5 TC"):L("预约 UAV    5 TC","Queue UAV    5 TC"),booked||ready,()=>{
+   if(!booked&&confirm!=36){confirm=36;return;}
+   confirm=-1;send("uav",booked?0:1,5,0);
+  },Sea);
  }
  void ActionButton(int x,int y,int w,string label,bool allowed,Action click,int color=Gold){
   bool hot=UI.Hover(x,y,w,46)&&allowed&&!busy;
@@ -182,7 +194,7 @@ internal sealed class Dashboard {
   UI.Label(82,17,175,36,"RESONANCE",18,Text);
   UI.Label(82,39,180,36,CycleUI.Code+"  "+CycleUI.Title,Language.English?11:14,Sea);
   string[] tabs=["通行证","商店","段位","任务","词条",L("战役","Campaign"),L("档案","Dossier"),L("委托","Orders"),L("特殊行动","Special Ops")];
-  bool showOps=json.ValueKind==JsonValueKind.Object&&json.TryGetProperty("operation",out var opEnabled)&&opEnabled.ValueKind==JsonValueKind.True;
+  bool showOps=json.ValueKind==JsonValueKind.Object&&(json.TryGetProperty("operation",out var opEnabled)&&opEnabled.ValueKind==JsonValueKind.True||json.TryGetProperty("uavAvailable",out var support)&&support.ValueKind==JsonValueKind.True);
   if(!showOps&&tab==8){tab=0;Reset();}
   for(int i=0;i<(showOps?tabs.Length:tabs.Length-1);i++){
    int x=264+i*111;
@@ -412,7 +424,7 @@ internal sealed class Dashboard {
   }
   LineText(64,700,255,L("北京时间 00:00 刷新","Daily reset  00:00 UTC+8"),Dim,13);
   LineText(367,248,215,L("每周回收","Weekly supplies"),Text,17);
-  LineText(582,248,348,L("仅限仓库最外层的战局拾取物","Loose found-in-raid stash items only"),Dim,14,2);
+  LineText(582,248,348,L("战局拾取 · 含仓库内的容器","FIR · Stash incl. containers"),Dim,14,2);
   var rows=e.GetProperty("orders");
   int index=0;
   JsonElement chosen=default;
@@ -1097,7 +1109,7 @@ internal sealed class Dashboard {
     Stat(0,L("枪械人机功效","Weapon ergonomics"),"+20",c);
     Stat(1,L("感知半径","Detection range"),"50 m",c);
     Stat(2,L("每 60 秒自动感知","Auto scan every 60 s"),L("持续 2 秒","2 s"),c);
-    note=L("仅自己可见。感染区 UAV 增强至 125 米 / 3 秒。","Private scan. Infected zone UAV increases to 125 m / 3 s.");
+    note=L("仅自己可见。预约 UAV 增强至 125 米 / 3.5 秒。","Private scan. Booked UAV reaches 125 m / 3.5 s.");
    }
    UI.Label(x+24,607,389,47,note,14,Dim);
    UI.Fill(x+23,662,391,40,active||hot?c:Edge);
@@ -1184,7 +1196,8 @@ internal sealed class Dashboard {
   int Status(int i)=>second?rows[i].GetProperty("status").GetInt32():i==20||i==24||i==32?2:1;
 
   void Icon(int i,int x,int y,int size){
-   if(!Custom(i))UI.PerkIcon(i,x,y,size);
+   if(second&&i==56)UI.PerkIcon(32,x,y,size,56);
+   else if(!Custom(i))UI.PerkIcon(i,x,y,size);
    else UI.Symbol(i,x+3,y+3,size-6,0xa9b2b0);
   }
   if(lastMode!=(second?2:1)){lastMode=second?2:1;pinned=-1;perkPage[0]=perkPage[1]=0;revision=-1;}

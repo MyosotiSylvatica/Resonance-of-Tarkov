@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## 0.36.0 — Raid tracking, supply orders and infection zones
+
+- Fixed missed raid and kill credit when an old ticket remained or a Fika room was reused. Matching PMC start records now also support custom raid IDs. Duplicate reports still count once.
+- Supply orders now count found-in-raid items inside stash containers. Submission uses loose items first and takes only the required quantity from stacks. Equipped bags and non-FIR items are excluded. Relog after submitting to refresh your stash.
+- Book a personal UAV in Special Ops. It costs 5 TC once when your next infection raid syncs. Regular raids keep the booking. Insufficient funds at activation cancel it.
+- Heavy infection is now opt-in by default. Regular infection can occur on supported outdoor maps. Reinforcements use smaller batches and check distances to squad members. Idle infected pursue nearby players in regular zones and can pursue over longer distances in heavy zones.
+- Update the server and all clients together, including headless hosts. Fika, AI navigation and third-party spawn mods still need live testing. Feedback is welcome. Please include your map, mod versions, host or guest role and redacted logs.
+
+## 0.36.0 — 战局记录、物资兑换与感染区
+
+- 修复旧战局记录残留、Fika 房间复用造成的战局与击杀漏记。兼容有对应 PMC 开局记录的自定义战局编号，重复上报只结算一次。
+- 兑换支持仓库容器内的战局拾取物资，优先扣除外层物品，堆叠物资按需扣除。排除身上背包和非战局拾取物品。提交后请重新登录同步仓库。
+- 在「特殊行动」预约个人 UAV，下一场感染局同步时扣 5 TC。普通局保留预约，激活时余额不足自动取消。
+- 重度感染默认改为预约进入。普通感染在支持的室外地图随机触发。缩小单次补刷规模并检查队友距离，普通区空闲感染者追击附近玩家，重度区可远距离追击。
+- 服务端、房主、队员及独立主机客户端需同步更新。Fika 联机、感染者寻路和其他刷怪模组共存仍需实测。欢迎在评论区反馈，请附地图、模组版本、房主或队员身份和脱敏日志。
+
 ## 0.35.5 — Sharper UAV outlines / UAV 轮廓清晰度优化
 
 - Infected-zone UAV scans and the Recon specialization now draw outlines at full display resolution. Distant targets should look clearer, especially at 1440p and above.

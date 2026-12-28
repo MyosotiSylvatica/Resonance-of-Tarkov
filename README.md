@@ -1,8 +1,8 @@
 # Resonance of Tarkov
 
-**S01 · Blockade / 封锁线** · v0.35.5 · SPT 5.0.x · Solo PvE & Fika
+**S01 · Blockade / 封锁线** · v0.36.0 · Release candidate · SPT 5.0.x · Solo PvE & Fika
 
-Client 0.35.5 · Server 0.35.5 / 客户端 0.35.5 · 服务端 0.35.5
+Client 0.36.0 · Server 0.36.0 / 客户端 0.36.0 · 服务端 0.36.0
 
 [English](#english) · [简体中文](#中文) · [Releases](../../releases) · [Changelog / 更新日志](CHANGELOG.md) · [Build / 编译](docs/BUILD.md)
 
@@ -10,7 +10,7 @@ Client 0.35.5 · Server 0.35.5 / 客户端 0.35.5 · 服务端 0.35.5
 
 ## English
 
-[0.35.5 release notes](CHANGELOG.md) · Fika compatible · Chinese, English and Russian (中 / EN / RU).
+[0.36.0 release notes](CHANGELOG.md) · Fika live testing pending · 中 / EN / RU
 
 Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a personal battle pass and contribute to a campaign shared by the whole server. Play solo or work with a Fika squad, even if you extract at different times.
 
@@ -23,7 +23,7 @@ Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a p
 
 ### Surviving an outbreak
 
-In regular and heavy infection zones, a UAV checks a 100 m radius every 30 seconds. Orange outlines last two seconds and fade over half a second. Each player sees their own sweep.
+In Special Ops, queue a personal UAV for your next infection raid. The server charges 5 TC once on infection sync. Ordinary raids keep the booking. Insufficient funds at activation cancel it. The standard sweep covers 100 m every 30 seconds.
 
 Squad kills advance the shared objective. Your own kills determine your loot. Every 20, 50, and 100 kills guarantees an extra Common, Rare, or Epic item or better. These milestones stack. You keep up to 15 of the highest-quality drops, even if you die. Collect them from system mail within seven days.
 
@@ -31,7 +31,7 @@ Squad kills advance the shared objective. Your own kills determine your loot. Ev
 
 Start the server once, stop it, then edit `SPT_Runtime/user/mods/SPTEcho.Seasons/events.json`. Set both `EnableInfectedZone` and `EnableHeavyInfectedZone` to `false` to disable both outbreaks. Each defaults to `true`. Restart the server after editing. Fika uses the server settings.
 
-Disabled rolls become ordinary raids. Disabling heavy infection also hides Special Ops and blocks queued deployments. To disable manual deployment only, set `AllowHeavySelection` to `false`. Independent Halloween events and other mods are unaffected. Infected kill objectives still require infected kills.
+Regular infection rolls on supported outdoor maps. Heavy infection requires booking by default. Set `RandomHeavy` to `true` to restore random heavy rolls. Set `AllowHeavySelection` to `false` to disable manual deployment. Test other spawn mods separately.
 
 ### Installation
 
@@ -47,7 +47,7 @@ Built against SPT 5.0.0 and Fika.Core 3.0.0 on Windows. The declared SPT range i
 
 ## 中文
 
-[0.35.5 更新日志](CHANGELOG.md) · 兼容 Fika · 支持中文、英文及俄语。
+[0.36.0 更新日志](CHANGELOG.md) · Fika 待实测 · 支持中文、英文及俄语。
 
 Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能推进个人通行证，并为全服战役贡献进度。支持单人 PvE 和 Fika 小队，队友可以分批撤离。
 
@@ -60,7 +60,7 @@ Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能�
 
 ### 感染区与战利品
 
-普通和重度感染区每 30 秒自动扫描玩家周围 100 米。橙色轮廓持续 2 秒，随后用 0.5 秒淡出。每位队员独立扫描。
+在「特殊行动」预约下一次感染局的个人 UAV，感染局同步时一次扣 5 TC。普通局保留预约，激活时余额不足自动取消。标准扫描每 30 秒覆盖周围 100 米。
 
 小队共享清剿进度，个人击杀决定战利品。每击杀 20、50、100 只感染者，分别额外获得至少普通、稀有、史诗品质的奖励，保底可叠加。单局保留品质最高的 15 件，阵亡也可获得。请在 7 天内领取系统邮件。
 
@@ -69,8 +69,8 @@ Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能�
 首次启动服务端后停服，编辑 `SPT_Runtime/user/mods/SPTEcho.Seasons/events.json`，保存后重启。Fika 统一读取服务端配置。
 
 - `EnableInfectedZone` 控制普通感染区，`EnableHeavyInfectedZone` 控制重度感染区。两项默认均为 `true`，均设为 `false` 可关闭两类事件。
-- 关闭的事件回退为普通战局。关闭重度感染也会隐藏特殊行动并阻止预约生效。仅需关闭手动预约时，将 `AllowHeavySelection` 设为 `false`。
-- 不影响外部万圣节活动或其他模组。感染者击杀目标仍需实际击杀才能推进。
+- 普通感染默认在支持的室外地图随机触发。重度感染默认预约进入。恢复随机重度可设置 `RandomHeavy` 为 `true`，关闭手动预约可设置 `AllowHeavySelection` 为 `false`。
+- 普通单人、小队和重度单人、小队的补刷上限分别由 `SoloInfectedLimit`、`SquadInfectedLimit`、`HeavySoloLimit`、`HeavySquadLimit` 控制，默认依次为 10、16、14、18。其他刷怪模组共存仍需实测。
 
 ### 安装
 

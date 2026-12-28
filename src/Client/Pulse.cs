@@ -22,7 +22,10 @@ internal static class Pulse {
  static RenderTexture mask;
  static CommandBuffer cmd;
  static float started,ready; static int frame;
- static bool visible,personal;
+ static bool visible,personal,logged;
+ static Camera.CameraCallback renderScan;
+ static int sourceCamera;
+ static Rect output;
  internal static bool Visible=>visible;
  static float duration=2.5f;
  static void Tell(string zh,string en)=>NotificationManager.DisplayMessageNotification(Language.Russian?en.Replace("Recon · Scanning 50 m every 60 seconds","Разведчик · 50 м каждые 60 с").Replace("UAV online · Scanning ","БПЛА · ").Replace(" m every 30 seconds"," м каждые 30 с").Replace("Recon · ","Разведчик · ").Replace(" AI targets within 50 m"," целей ИИ в радиусе 50 м").Replace("UAV scan · ","БПЛА · ").Replace(" infected within "," заражённых в радиусе ").Replace("UAV scan unavailable","БПЛА недоступен"):Language.English?en:zh,ENotificationDurationType.Default,ENotificationIconType.Note);
@@ -39,7 +42,9 @@ internal static class Pulse {
   return new Rect(r.x,r.y,r.width,r.height);
  }
  static void Stop(){
-  visible=false;targets.Clear();active.Clear();
+  visible=false;frame=-1;
+  if(renderScan!=null){Camera.onPostRender-=renderScan;renderScan=null;}
+  targets.Clear();active.Clear();
   if(cmd!=null){cmd.Release();cmd=null;}
   if(mask){mask.Release();UnityEngine.Object.Destroy(mask);mask=null;}
   if(edge)UnityEngine.Object.Destroy(edge);
@@ -102,7 +107,9 @@ internal static class Pulse {
     mask=new RenderTexture(Math.Max(1,Screen.width),Math.Max(1,Screen.height),0,RenderTextureFormat.ARGB32);
     mask.filterMode=FilterMode.Point;
     if(!mask.Create())throw new InvalidOperationException("mask allocation");
-    started=now;visible=true;frame=-1;
+    started=now;logged=false;visible=true;frame=-1;
+    renderScan=(Action<Camera>)Capture;
+    Camera.onPostRender+=renderScan;
    }
    if(personal)Tell($"侦查手 · 50 米内发现 {n} 个 AI 目标",$"Recon · {n} AI targets within 50 m");
    else Tell($"UAV 扫描 · {radius} 米内发现 {n} 名感染者",$"UAV scan · {n} infected within {radius} m");
@@ -112,18 +119,18 @@ internal static class Pulse {
   Stop();Debug.LogWarning("[Resonance] UAV "+e.Message);
   try{Tell("UAV 扫描不可用","UAV scan unavailable");}catch{}
  }
- internal static void Draw(){
-  if(!visible||Event.current.type!=EventType.Repaint)return;
-  var tint=GUI.color;int depth=GUI.depth;var matrix=GUI.matrix;
+ // Build the mask while the world camera still owns this frame's pose and projection.
+ static void Capture(Camera cam){
   try{
-   var cam=WorldCamera();if(!cam)return;
+   if(!visible||!cam||cam!=WorldCamera()||Time.unscaledTime-started>=duration)return;
+   if(mask.width!=Screen.width||mask.height!=Screen.height){Stop();return;}
    var rect=OutputRect(cam,Screen.width,Screen.height);
    if(rect.width<=0||rect.height<=0)return;
-   if(frame==-1)Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} viewport={cam.rect} mask={mask.width}x{mask.height} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");
+   if(!logged){logged=true;Debug.Log($"[Resonance] UAV camera={cam.name} screen={Screen.width}x{Screen.height} rendered={cam.pixelWidth}x{cam.pixelHeight} viewport={cam.rect} mask={mask.width}x{mask.height} output={rect.x},{rect.y},{rect.width},{rect.height} fov={cam.fieldOfView}");}
    float age=Time.unscaledTime-started;
    if(age>=duration)return;
-   if(frame!=Time.frameCount){
-    frame=Time.frameCount;
+   {
+    frame=-1;
     cmd.Clear();cmd.SetRenderTarget(new RenderTargetIdentifier(mask));
     cmd.ClearRenderTarget(false,true,Color.clear);
     // Supply camera-space projection once. The command buffer handles the render target.
@@ -132,10 +139,19 @@ internal static class Pulse {
     var view=cam.worldToCameraMatrix;
     for(int i=targets.Count-1;i>=0;i--)if(!Alive(targets[i].player))targets.RemoveAt(i);
     active.Clear();
-    foreach(var target in targets)foreach(var part in target.parts){
-     var renderer=part.renderer;
-     if(renderer&&renderer.enabled&&renderer.gameObject.activeInHierarchy)active.Add(part);
+    foreach(var target in targets){
+     int start=active.Count;
+     bool seen=false;
+     foreach(var part in target.parts){
+      var renderer=part.renderer;
+      if(!renderer||!renderer.enabled||!renderer.gameObject.activeInHierarchy||renderer.forceRenderingOff)continue;
+      bool drawn=renderer.isVisible;
+      if(drawn&&!seen){active.RemoveRange(start,active.Count-start);seen=true;}
+      if(seen&&!drawn)continue;
+      active.Add(part);
+     }
     }
+    if(active.Count==0)return;
     // Eight neighbouring pixels form the outside edge. Clear the shared interior last.
     float step=mask.height>=1800?4f:2f;
     for(int pass=0;pass<9;pass++){
@@ -148,7 +164,19 @@ internal static class Pulse {
       for(int sub=0;sub<part.count;sub++)cmd.DrawRenderer(part.renderer,pass==8?center:edge,sub,0);
     }
     Graphics.ExecuteCommandBuffer(cmd);
+    output=rect;sourceCamera=cam.GetInstanceID();frame=Time.frameCount;
    }
+  }catch(Exception e){Fail(e);}
+ }
+ internal static void Draw(){
+  if(!visible||frame!=Time.frameCount||Event.current.type!=EventType.Repaint)return;
+  var tint=GUI.color;int depth=GUI.depth;var matrix=GUI.matrix;
+  try{
+   var cam=WorldCamera();
+   if(!cam||cam.GetInstanceID()!=sourceCamera||mask.width!=Screen.width||mask.height!=Screen.height)return;
+   var rect=output;
+   float age=Time.unscaledTime-started;
+   if(age>=duration)return;
    GUI.matrix=Matrix4x4.identity;GUI.depth=-850;GUI.color=personal?new Color(.3f,1f,.87f,Mathf.Clamp01((duration-age)*2)):new Color(1f,.46f,.13f,Mathf.Clamp01((duration-age)*2));
 
    GUI.DrawTextureWithTexCoords(rect,mask,flip?.Value==true?new Rect(0,1,1,-1):new Rect(0,0,1,1));

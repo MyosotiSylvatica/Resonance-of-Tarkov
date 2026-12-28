@@ -12,7 +12,12 @@ namespace Echo;
 internal static class RigPlugin{
  static Harmony patch=new("sptecho.seasons.rig");
  static int count,logged,seen,failures,verified;
+ static bool AllowAmbient()=>!EventHud.Horde.Scheduling;
  public static void Install(Client client){
+  foreach(var pair in new[]{(typeof(BotHalloweenCrowdSpawn),"DoSpawn"),(typeof(BotHalloweenWithZombies),"SpawnAction"),(typeof(BotHalloweenWithZombies),"CheckMidSessionTriggerBotsSpawn")}){
+   try{patch.Patch(AccessTools.Method(pair.Item1,pair.Item2),prefix:new HarmonyMethod(typeof(RigPlugin),nameof(AllowAmbient)));}
+   catch(Exception ex){Debug.LogWarning("[Resonance] ambient spawn hook "+pair.Item2+" "+ex.Message);}
+  }
   try{patch.Patch(AccessTools.PropertySetter(typeof(InfectionEffect),"EffectValue"),prefix:new HarmonyMethod(typeof(RigPlugin),nameof(LimitVision)));}
   catch(Exception e){Debug.LogWarning("[Rig] infection overlay "+e.Message);}
   if(BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey("sptecho.infectedrig")){

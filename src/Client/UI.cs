@@ -26,7 +26,7 @@ internal static class UI{
  }
  static readonly Texture2D[] icons=new Texture2D[Season.Ids.Length];
  static readonly bool[] triedIcon=new bool[Season.Ids.Length];
- public static void PerkIcon(int i,int x,int y,int size){
+ public static void PerkIcon(int i,int x,int y,int size,int fallback=-1){
   if(Event.current.type!=EventType.Repaint)return;
   var entry=PerkBook.Get(i,false);
   if(entry!=null&&!triedIcon[i]){
@@ -41,7 +41,7 @@ internal static class UI{
    }catch(Exception ex){Console.WriteLine("[RoT] perk icon "+ex.Message);}
   }
   if(icons[i])GUI.DrawTexture(new Rect(x,y,size,size),icons[i],ScaleMode.ScaleToFit,true);
-  else Symbol(i,x,y,size,0xadbcbc);
+  else Symbol(fallback<0?i:fallback,x,y,size,0xadbcbc);
  }
  static readonly Texture2D[] glyphs=new Texture2D[127];
  public static void Symbol(int id,int x,int y,int size,int color){

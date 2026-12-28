@@ -1,4 +1,12 @@
 {
+  "FIR · Stash incl. containers": "Найдено в рейде · Склад и контейнеры",
+  "Personal UAV    /    Next infection raid": "Личный БПЛА / Следующее заражение",
+  "Every 30 s within 100 m, or 125 m for Recon.": "Каждые 30 с в радиусе 100 м, разведчик — 125 м.",
+  "5 TC on entry. Kept for normal raids. No TC, no scan.": "5 TC при входе. Без средств заказ отменяется.",
+  "UAV queued    /    Cancel": "БПЛА заказан / Отменить",
+  "Confirm UAV    5 TC": "Подтвердить БПЛА    5 TC",
+  "Queue UAV    5 TC": "Заказать БПЛА    5 TC",
+  "Private scan. Booked UAV reaches 125 m / 3.5 s.": "Личное сканирование. БПЛА по заказу — 125 м / 3,5 с.",
   "SPECIAL OPERATIONS    /    HIGH RISK": "СПЕЦОПЕРАЦИИ / ВЫСОКИЙ РИСК",
   "HEAVY INFECTION": "ТЯЖЁЛОЕ ЗАРАЖЕНИЕ",
   "Fog   /   Infected only   /   +50% pass XP": "Туман / Только заражённые / +50% опыта пропуска",

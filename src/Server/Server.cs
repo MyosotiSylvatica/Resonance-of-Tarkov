@@ -29,7 +29,7 @@ public record Metadata:IModMetadata{
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("0.35.5",false);
+ public SemanticVersioning.Version Version{get;init;}=new("0.36.0",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
@@ -38,6 +38,7 @@ public record Metadata:IModMetadata{
  public string License{get;init;}="MIT";
 }
 public class Input:IRequestData{
+ public bool SupportV1{get;set;}
  public int Humans{get;set;}
  public string Host{get;set;}=""; public string Room{get;set;}="";
  public string Action{get;set;}="view";
@@ -291,9 +292,9 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
  static void Before(MongoId __0,EndLocalRaidRequestData __1,out Raid __state){
   __state=null;
   try{
-   var parts=__1.ServerId.Split('.');
+   var raidMap=active.rolls.PmcMap(__0.ToString(),__1.ServerId);
    var result=__1.Results;
-   if(parts.Length<2||!parts[1].Contains("pmc",StringComparison.OrdinalIgnoreCase)||parts[0]=="sandbox_start"||result.Result.ToString().Contains("TRANS",StringComparison.OrdinalIgnoreCase))return;
+   if(raidMap==null||result.Result.ToString().Contains("TRANS",StringComparison.OrdinalIgnoreCase))return;
    var pmc=active.Store.GetProfile(__0).CharacterData.PmcData;
    var stats=result.Profile.Stats.Eft;
    var skillState=active.Read(__0); double rate=active.rules.SkillBoost?.25:0;
@@ -328,15 +329,18 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
      heads++;best=Math.Max(best,++chain);head=Math.Max(head,meters);
     }else chain=0;
    }
-   __state=new(__1.ServerId,xp,kills,boss,result.Result.ToString().ToUpperInvariant(),parts[0],active.rolls.Lookup(__0.ToString(),__1.ServerId),infected,(int)Math.Clamp(result.PlayTime??0,0,14400),Ai("pmcUSEC","pmcBEAR"),Ai("assault","marksman","cursedAssault","assaultGroup"),true,far,best,head,heads);
-  }catch(Exception e){Console.Error.WriteLine("[Echo] "+e.Message);}
+   __state=new(__1.ServerId,xp,kills,boss,result.Result.ToString().ToUpperInvariant(),raidMap,active.rolls.Lookup(__0.ToString(),__1.ServerId),infected,(int)Math.Clamp(result.PlayTime??0,0,14400),Ai("pmcUSEC","pmcBEAR"),Ai("assault","marksman","cursedAssault","assaultGroup"),true,far,best,head,heads);
+  }catch(Exception e){Console.Error.WriteLine("[Resonance] raid capture failed "+e);}
  }
  static void After(MongoId __0,Raid __state,ref Task __result){
   if(__state!=null)__result=Finish(__result,__0,__state);
  }
  static async Task Finish(Task original,MongoId id,Raid raid){
   await original;
-  try{await active.Handle(id,new(),raid);}catch(Exception e){Console.Error.WriteLine("[Echo] "+e);}
+  try{
+   var reply=await active.Handle(id,new(){Action="settleRaid"},raid);
+   if(reply!="{}")Console.Error.WriteLine("[Resonance] raid settlement rejected "+reply);
+  }catch(Exception e){Console.Error.WriteLine("[Echo] "+e);}
  }
  static readonly int[] targets=Cycle.Targets;
  static readonly int[] payout=Cycle.Payout;
@@ -379,7 +383,26 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    if(loadout)return JsonSerializer.Serialize(new{s=selection});
    if(kind<0)return JsonSerializer.Serialize(new{kind,reason=rolls.PendingReason(id.ToString()),s=selection});
    rolls.Count(id.ToString(),req.Humans);
-   return JsonSerializer.Serialize(new{kind,token=rolls.Token(id.ToString()),s=selection});
+   bool uav=false;
+   if(req.SupportV1&&activeSeason&&kind is 1 or 10){
+    await gate.WaitAsync();
+    try{
+     string raidId=rolls.BoundRaid(id.ToString(),kind);
+     if(raidId!=""){
+      var state=Read(id);
+      uav=state.UavRaid==raidId;
+      if(!uav&&state.UavQueued&&!state.Raids.Contains(raidId)&&!state.PreviousRaids.Contains(raidId)){
+       uav=wallet.GetBalance(id)>=5&&wallet.TrySpend(id,5);
+       state.UavQueued=false;
+       if(uav)state.UavRaid=raidId;
+       state.Revision++;
+       saves.GetProfile(id).ExtensionData[key]=JsonSerializer.SerializeToElement(state);
+       await saves.SaveProfileAsync(id);
+      }
+     }
+    }finally{gate.Release();}
+   }
+   return JsonSerializer.Serialize(new{kind,token=rolls.Token(id.ToString()),uav,soloLimit=rolls.Limit(kind==10,false),squadLimit=rolls.Limit(kind==10,true),s=selection});
   }
   await gate.WaitAsync();
   try{
@@ -417,14 +440,16 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    bool modified=raid!=null||req.Action!="view";
    if(modified&&(day<0||day>=60))return Error("赛季未开放");
    if(raid!=null){
-    if(s.PreviousRaids.Contains(raid.Id)||s.Raids.Contains(raid.Id))return "{}";
-    var activeGroup=rolls?.Token(id.ToString());
-    if(!string.IsNullOrEmpty(activeGroup)&&s.TeamLog.Any(x=>x.Group==activeGroup))return "{}";
+    if(s.PreviousRaids.Contains(raid.Id)||s.Raids.Contains(raid.Id)){
+     Console.WriteLine("[Resonance] duplicate raid ignored");return "{}";
+    }
     s.RecordOffer(id.ToString());
     credit=s.Apply(raid);
     var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     var entry=rolls?.Snapshot(id.ToString(),raid,s.Report.Delta,now);
+    if(entry!=null&&s.TeamLog.Any(x=>x.Group==entry.Group))entry=null;
     bool registered=entry!=null;
+    if(!registered)Console.WriteLine("[Resonance] missing or reused squad ticket, recording individual raid");
     entry??=new SquadResult(Guid.NewGuid().ToString("N"),1,raid.Event,raid.Result,raid.Kills,raid.Boss,raid.Infected,raid.Seconds,false,s.Report.Delta,now);
     entry.Comeback=s.PerkMode==2&&s.Perks.Contains(56);
     entry.BadLuck=s.Perks.Contains(27)&&Random.Shared.Next(100)<15;
@@ -465,6 +490,12 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
       credit=Economy.Medals[j];msg="成就奖励 / Achievement +"+credit+" TC";break;
      case "deliver":
       
+      break;
+     case "uav":
+      if(j is not (0 or 1))return Error("Invalid support request");
+      if(j==1&&(rolls?.AllowsUav!=true||l!=5||wallet.GetBalance(id)<5))return Error("支援不可用或余额不足 / UAV unavailable or insufficient TC");
+      s.UavQueued=j==1;
+      msg=s.UavQueued?"已预约个人 UAV / Personal UAV queued":"已取消 UAV / UAV cancelled";
       break;
      case "operation":
       if(j is not (0 or 1))return Error("Invalid operation");
@@ -584,7 +615,11 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    var fence=pmc.TradersInfo?.GetValueOrDefault(fenceId);
    bool disfavored=s.PerkMode==2&&s.Perks.Contains(42)&&day>=0&&day<60;
    bool adjust=disfavored?s.FenceBackup==null||fence?.Standing!=-7:s.FenceBackup!=null;
-   if(adjust&&fence?.Standing==null)return Error("Fence 声望不可用 / Missing Fence standing");
+   if(adjust&&fence?.Standing==null){
+    if(raid==null&&req.Action!="view")return Error("Fence 声望不可用 / Missing Fence standing");
+    adjust=false;
+    msg="Fence 声望同步已推迟 / Fence sync deferred";
+   }
    if(adjust&&req.Action=="view"&&activity.IsInRaid(id))adjust=false;
    var unlocks=Cosmetics.Where(x=>s.Receipts.Contains("rank-"+x.Rank)&&full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)!=true&&
     (tables==null||tables.Customization.ContainsKey(x.Id))).ToArray();
@@ -594,9 +629,12 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
    bool distribute=s.RebirthGifts.Count>0&&req.Action=="view"&&raid==null&&!activity.IsInRaid(id);
    Action applySkills=null;
    bool live=day>=0&&day<60;
-   if((req.Action=="perks"||req.Action=="view"&&!activity.IsInRaid(id))&&
-      !SkillPresets.Plan(s,pmc.Skills?.Common,live,out applySkills))
-    return Error("技能数据不完整，未扣费 / Incomplete skills, no charge");
+   if(raid==null&&(req.Action=="perks"||req.Action=="view"&&!activity.IsInRaid(id))&&
+      !SkillPresets.Plan(s,pmc.Skills?.Common,live,out applySkills)){
+    if(req.Action=="perks")return Error("技能数据不完整，未扣费 / Incomplete skills, no charge");
+    applySkills=null;
+    msg="技能数据不完整，已推迟同步 / Incomplete skills, sync deferred";
+   }
    bool fixSource=req.Action=="view"&&!activity.IsInRaid(id)&&full.CustomisationUnlocks?.Any(u=>u.Source=="Resonance") == true;
    // Reconcile only our synthetic IDs outside raids. Leave other mods' and stock perks alone.
    var wanted=live?S2.Native(s.PerkMode,s.Perks):Array.Empty<string>();
@@ -704,7 +742,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     full.ExtensionData[key]=JsonSerializer.SerializeToElement(s);
     if(credit>0)await wallet.CreditAsync(id,credit);
     await saves.SaveProfileAsync(id);
-    if(raid!=null)Console.WriteLine("[Resonance] Report saved "+s.Raids.Count);
+    if(raid!=null){rolls?.FinishRaid(id.ToString(),raid.Id);Console.WriteLine($"[Resonance] Report saved {s.Raids.Count} kills={raid.Kills} infected={raid.Infected}");}
     if(grant&&notifier!=null){
      try{await notifier.SendMessageAsync(id,new SPTarkov.Server.Core.Models.Eft.Ws.WsNotificationEvent{
       EventIdentifier=new MongoId(),EventType=SPTarkov.Server.Core.Models.Eft.Ws.NotificationEventType.CustomizationUpdateRequired});}
@@ -720,7 +758,7 @@ public class Engine(SPTarkov.Server.Core.Services.Profile.ProfileActivityService
     board.Add(new {Name=pair.Value.CharacterData?.PmcData?.Info?.Nickname,Rp=entry.Rp,entry.Title,entry.Level,entry.Wins,entry.Boss});
    }
    var contributions=Totals(records);
-   return JsonSerializer.Serialize(new {version=17,cards=s.Offer(id.ToString()),pmcId=pmc.Id.ToString(),eventRefresh=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays((Calendar31.EventWeek(Elapsed)+1)*7),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),canRefresh=s.CanRefresh(id.ToString(),prices),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,store21=true,supply32=Enumerable.Range(168,22).Select(i=>new{id=i,zh=Market.SupplyZh[i-168],en=Market.SupplyEn[i-168],ru=Market.SupplyRu[i-168],price=Market.SupplyPrices[i-168],units=i<183?Market.Packs[i-168]:1,parts=i is >=183 and <=186?Market.AidKits[i-183]:Array.Empty<int>(),gate=Market.Gate(i),cap=Market.Limit(i)}),weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
+   return JsonSerializer.Serialize(new {version=17,cards=s.Offer(id.ToString()),pmcId=pmc.Id.ToString(),eventRefresh=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays((Calendar31.EventWeek(Elapsed)+1)*7),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),seasonEvents=s.Global.Select(i=>{var e=Calendar31.Pool[i];return new{id=i,e.zh,e.en,e.ru,e.tier};}),canRefresh=s.CanRefresh(id.ToString(),prices),bazaar=s.Bazaar(id.ToString(),prices),operation=rolls?.AllowSelection==true,uavAvailable=rolls?.AllowsUav==true,store21=true,supply32=Enumerable.Range(168,22).Select(i=>new{id=i,zh=Market.SupplyZh[i-168],en=Market.SupplyEn[i-168],ru=Market.SupplyRu[i-168],price=Market.SupplyPrices[i-168],units=i<183?Market.Packs[i-168]:1,parts=i is >=183 and <=186?Market.AidKits[i-183]:Array.Empty<int>(),gate=Market.Gate(i),cap=Market.Limit(i)}),weeklyEnd=new DateTimeOffset(DateTime.SpecifyKind(epoch.AddDays(s.SeasonIndex*60+Math.Min(60,(s.Week+1)*7)),DateTimeKind.Unspecified),TimeSpan.FromHours(8)).ToUnixTimeSeconds(),deals=Market.Deals(s.Week),economy=Economy.View(s,pmc),operatorName=pmc.Info?.Nickname,side=Convert.ToString(pmc.Info?.Side),campaign=new{targets,payout,total=contributions,completed=Cycle.Completed(contributions),players=records.Count(x=>x.Raids.Count>0),threshold=State.Threshold},kord=Earned(pmc).Where(id=>append!=null&&Current?.SeasonalRewards?.Any(r=>r.Id.ToString()==id)==true),cosmetics=Cosmetics.Where(x=>full.CustomisationUnlocks?.Any(v=>v.Id.ToString()==x.Id)==true).Select(x=>x.Id),rules,modifiers=rules.Season==2?S2.Rows:null,played=s.Raids.Count>0,s,day,balance=wallet.GetBalance(id),board,msg,prices,rewards=Route.All.Select(v=>new{v.Label,v.Kind,v.TC}),goals=State.Goals,bonus=State.Bonuses});
   }finally{gate.Release();}
  }
  async Task Settle(MongoId user,State current,bool finishing){

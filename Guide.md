@@ -1,3 +1,5 @@
+> 0.36.0的感染区、追击与 UAV 规则见 [README](README.md) 和 [更新日志](CHANGELOG.md)。下文保留旧版记录。
+
 # Resonance of Tarkov 0.28.7 · S01 封锁线
 本版同时更新服务端、房主、队员和独立主机客户端。普通 / 重度感染区按个人击杀独立抽取战利品，结算后合并邮寄，邮件有效期 7 天。普通、稀有、史诗、传说概率分别为 6/2/0.5/0.1% 和 10/4/1/0.3%，重度另有 0.05% 黑色军团箱。每 20/50/100 杀叠加普通/稀有/史诗保底，最多保留品质最高的 15 件。优先附近刷新区域，空闲远端感染者尝试进入附近 100 米，寻路失败时保留本地巡逻。未实机联机验证。
 Update both server and clients including headless hosts. Personal infected loot is mailed after each raid (7 days, up to 15 items). Idle infected outside UAV range try to navigate closer.

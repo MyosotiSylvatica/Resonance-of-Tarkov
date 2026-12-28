@@ -421,6 +421,24 @@ static class Mock{
  Add19(false,stash19.ToString());Add19(true,new MongoId().ToString());
  for(int z=0;z<order19.Need;z++)Add19(true,stash19.ToString());
  profile.ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(st19);
+ {
+  var bag=new MongoId();var box=new MongoId();var worn=new MongoId();
+  var nested=new SPTarkov.Server.Core.Models.Eft.Common.PmcData{Inventory=new(){Stash=stash19,Items=[]}};
+  var list=nested.Inventory.Items;
+  list.Add(new(){Id=bag,ParentId=stash19.ToString(),SlotId="hideout"});
+  list.Add(new(){Id=box,ParentId=bag.ToString(),SlotId="main"});
+  list.Add(new(){Id=worn,ParentId=new MongoId().ToString(),SlotId="Backpack"});
+  SPTarkov.Server.Core.Models.Eft.Common.Tables.Item Sample36(MongoId parent,string slot,int units=1)=>new(){Id=new MongoId(),ParentId=parent.ToString(),SlotId=slot,Template=new MongoId(order19.Id),Upd=new(){SpawnedInSession=true,StackObjectsCount=units}};
+  var stack=Sample36(box,"9",3);var outer=Sample36(stash19,"hideout");
+  list.AddRange([stack,outer,Sample36(worn,"main"),Sample36(stash19,"other")]);
+  var blocked36=Sample36(box,"main");list.Add(blocked36);list.Add(new(){Id=new MongoId(),ParentId=blocked36.Id.ToString()});
+  var state36=new State();state36.Roll(earlyDay());
+  int Stock36()=>JsonSerializer.SerializeToElement(Economy.View(state36,nested)).GetProperty("orders").EnumerateArray().Single(x=>x.GetProperty("i").GetInt32()==idx19).GetProperty("stock").GetInt32();
+  if(Stock36()!=4||!Economy.Deliver(state36,nested,idx19,state36.Week,2,out _)||list.Contains(outer)||stack.Upd.StackObjectsCount!=2||Stock36()!=2)throw new Exception("nested stash and stack");
+  list.Remove(stack);
+  if(Stock36()!=0||Economy.Deliver(state36,nested,idx19,state36.Week,1,out _))throw new Exception("equipped or stale stock");
+  Console.WriteLine("Nested stash, loose first, split stack and equipped exclusion passed");
+ }
  int initial19=wallet.GetBalance(id);
  string Submit19(int quantity,int revision)=>Call(new(){Action="deliver",Choice=idx19,Level=quantity,Track=st19.Week,Revision=revision});
  if(Submit19(1,0).Contains("error")||wallet.GetBalance(id)!=initial19||!Submit19(1,0).Contains("error"))throw new Exception("partial/stale");
@@ -624,7 +642,7 @@ static class Mock{
  }
  {
   var room27=roomFile+".heavy.json";
-  var heavy27=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,HeavyInfectionPercent=100},new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/configs/seasonalevents.json"),room27);
+  var heavy27=new RaidEvents(new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,RandomHeavy=true,HeavyInfectionPercent=100},new SPTarkov.Server.Core.Utils.JsonUtil([new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator()]).DeserializeFromFile<SPTarkov.Server.Core.Models.Spt.Config.SeasonalEventConfig>(System.Environment.GetEnvironmentVariable("ROT_RUNTIME") + @"/SPT_Data/configs/seasonalevents.json"),room27);
   AccessTools.Field(typeof(Engine),"rolls").SetValue(engine,heavy27);
   foreach(var who in new[]{id,peer}){
    profiles[who].ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(new State{PerkMode=2});
@@ -662,6 +680,7 @@ static class Mock{
    if(kind==10&&(response.LocationLoot.NewSpawn||response.LocationLoot.Waves.Count!=0))throw new Exception("normal waves in operation");
    return kind;
   }
+  foreach(var who in new[]{id,peer})profiles[who].CharacterData.PmcData.Id=who;
   var offers34=Read28(id).Offer(id.ToString());
   var choose34=new Input{Action="card",Choice=offers34[1],Track=1,Revision=Read28(id).Revision};
   if(engine.Handle(id,choose34).GetAwaiter().GetResult().Contains("error"))throw new Exception("card draft");
@@ -689,7 +708,37 @@ static class Mock{
   if(Run28(id,"expired")!=0||!Order28(id,0,1))throw new Exception("daily reset");
   op28.Sync(id.ToString(),id.ToString(),"OP2828",true);
   op28.Sync(peer.ToString(),id.ToString(),"OP2828",true);
-  if(Run28(id,"newday")!=10||Run28(peer,"follower")!=10||wallet.GetBalance(id)!=10||Read28(peer).OpDay<0)throw new Exception("host-first daily reset");
+  int hostDay=Run28(id,"newday"),otherDay=Run28(peer,"follower");
+  if(hostDay!=10||otherDay!=10||wallet.GetBalance(id)!=10||Read28(peer).OpDay<0)throw new Exception($"host-first daily reset {hostDay} {otherDay} {wallet.GetBalance(id)} {Read28(peer).OpDay}");
+  bool Queue36(MongoId who,int choice=1)=>!engine.Handle(who,new(){Action="uav",Level=5,Choice=choice,Revision=Read28(who).Revision}).GetAwaiter().GetResult().Contains("\"error\"");
+  bool Sync36(MongoId who,string code)=>JsonSerializer.Deserialize<JsonElement>(engine.Handle(who,new(){Action="event",SupportV1=true,Host=id.ToString(),Room=code}).GetAwaiter().GetResult()).GetProperty("uav").GetBoolean();
+  if(!Queue36(id)||!Queue36(id,0)||Read28(id).UavQueued||wallet.GetBalance(id)!=10)throw new Exception("UAV cancellation");
+  if(!Queue36(id)||!Sync36(id,"OP2828")||!Sync36(id,"OP2828")||Sync36(peer,"OP2828")||wallet.GetBalance(id)!=5||wallet.GetBalance(peer)!=100)throw new Exception("UAV personal charge");
+  void Finish36(string raidId)=>engine.Handle(id,new(),new Raid(raidId,500,3,0,"SURVIVED","bigmap")).GetAwaiter().GetResult();
+  if(op28.PmcMap(id.ToString(),"newday")!="bigmap"||op28.PmcMap(peer.ToString(),"newday")!=null||
+     op28.PmcMap(id.ToString(),"woods.pmc.123")!="woods"||op28.PmcMap(id.ToString(),"woods.scav.123")!=null||
+     op28.PmcMap(id.ToString(),"sandbox_start.pmc.123")!=null)throw new Exception("raid map resolution");
+  Finish36("newday");Finish36("newday");
+  Finish36("stale-ticket");
+  if(Read28(id).Raids.Count!=2||Read28(id).Kills!=6)throw new Exception("stale ticket");
+  var oldGroup36=op28.Token(id.ToString());
+  op28.Sync(id.ToString(),id.ToString(),"OP2828",true);
+  Run28(id,"reused-room");
+  if(op28.Token(id.ToString())==oldGroup36)throw new Exception("room not rotated");
+  Finish36("reused-room");Finish36("reused-room");
+  if(Read28(id).Raids.Count!=3||Read28(id).Kills!=9)throw new Exception("reused room");
+  if(!Queue36(id)||Run28(id,"normal36")!=0||Sync36(id,"")||!Read28(id).UavQueued)throw new Exception("normal reservation");
+  profiles[id].CharacterData.PmcData.TarCoinBalance=3;
+  odds28.InfectionPercent=100;
+  if(Run28(id,"broke36")!=1||Sync36(id,"")||Read28(id).UavQueued||wallet.GetBalance(id)!=3)throw new Exception("UAV insufficient funds");
+  var incomplete36=Read28(id);
+  incomplete36.Perks=[30];
+  profiles[id].CharacterData.PmcData.Skills=null;
+  profiles[id].ExtensionData["echoSeason01"]=JsonSerializer.SerializeToElement(incomplete36);
+  Finish36("missing-skills");
+  if(Read28(id).Raids.Count!=4||Read28(id).Kills!=12||!JsonSerializer.Deserialize<JsonElement>(Call(new(){Action="view"})).TryGetProperty("economy",out _))throw new Exception("incomplete skill data");
+  Console.WriteLine("Incomplete skill data, settlement and inventory view passed");
+  Console.WriteLine("Stale ticket, room reuse, replay, individual UAV and insufficient TC passed");
   Console.WriteLine("Daily reset, expired queue, host-first and guest queue preserved");
   Console.WriteLine("Operations: cancel, free, unsupported, Scav, quote, guest-first, duplicate, insufficient TC and disabled passed");
  }

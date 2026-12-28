@@ -12,6 +12,11 @@ public sealed class EventOdds {
  public bool EnableInfectedZone{get;set;}=true;
  public bool EnableHeavyInfectedZone{get;set;}=true;
  public bool AllowHeavySelection{get;set;}=true;
+ public bool RandomHeavy{get;set;}=false;
+ public int SoloInfectedLimit{get;set;}=10;
+ public int SquadInfectedLimit{get;set;}=16;
+ public int HeavySoloLimit{get;set;}=14;
+ public int HeavySquadLimit{get;set;}=18;
  public int HeavyInfectionPercent{get;set;}=5;
  public int InfectionPercent{get;set;}=15;
  public int DoubleXpPercent{get;set;}=20;
@@ -20,16 +25,17 @@ public sealed class EventOdds {
  public int SpecialWaveLimit{get;set;}=2;
  public int CoopPercent{get;set;}=30;
  public void Validate(){
+  if(new[]{SoloInfectedLimit,SquadInfectedLimit,HeavySoloLimit,HeavySquadLimit}.Any(n=>n is <1 or >18))throw new InvalidDataException("Infected limits must be 1–18");
   if(HeavyInfectionPercent is <0 or >100||InfectionCap is <1 or >100||SpecialWaveLimit is <1 or >8||CoopPercent is <0 or >100||InfectionPercent is <0 or >100||DoubleXpPercent is <0 or >100||DoubleXpPercent+InfectionPercent>100||InfectionIntensity is <1 or >100)throw new InvalidDataException("Invalid raid event configuration");
  }
  public int Filter(int kind)=>kind switch{1 when !EnableInfectedZone=>0,10 when !EnableHeavyInfectedZone=>0,_=>kind};
  public int Pick(int roll,bool supported,bool outdoor=true){
   if(roll<DoubleXpPercent)return 2;
   roll-=DoubleXpPercent;
-  if(roll<InfectionPercent)return supported?Filter(1):0;
+  if(roll<InfectionPercent)return supported&&outdoor?Filter(1):0;
   roll-=InfectionPercent;
   if(roll<CoopPercent)return 3+roll%6;
-  return supported&&outdoor&&roll-CoopPercent<HeavyInfectionPercent?Filter(10):0;
+  return RandomHeavy&&supported&&outdoor&&roll-CoopPercent<HeavyInfectionPercent?Filter(10):0;
  }
  public static EventOdds Load(string file){
   lock(typeof(EventOdds))return ReadSettings(file);
@@ -40,7 +46,10 @@ public sealed class EventOdds {
    var raw=File.ReadAllText(file);
    var settings=JsonSerializer.Deserialize<EventOdds>(raw);settings.Validate();
    var doc=System.Text.Json.Nodes.JsonNode.Parse(raw).AsObject();
-   if(doc.TryAdd(nameof(EnableInfectedZone),true)|doc.TryAdd(nameof(EnableHeavyInfectedZone),true)){
+   bool changed=false;
+   foreach(var entry in JsonSerializer.SerializeToElement(settings).EnumerateObject())
+    if(!doc.ContainsKey(entry.Name)){doc[entry.Name]=System.Text.Json.Nodes.JsonNode.Parse(entry.Value.GetRawText());changed=true;}
+   if(changed){
     try{
      File.WriteAllText(file+".upgrade",doc.ToJsonString(new JsonSerializerOptions{WriteIndented=true}));
      File.Move(file+".upgrade",file,true);
@@ -58,7 +67,7 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
   public int Kind=kind;
   public string Room="";
   public DateTime Time=DateTime.UtcNow;
-  public bool Bound,Grouped;
+  public bool Bound,Grouped,Finished;
   public Squad Squad=new();
   public string Aid="";
  }
@@ -116,16 +125,16 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
     else waiting.Remove(user);Save();
     return -1;
    }
-   if(!current.TryGetValue(user,out var ticket))return -1;
+   if(!current.TryGetValue(user,out var ticket)||ticket.Finished)return -1;
    if(ticket.Bound&&(ticket.Room!=""||room==""))return odds.Filter(ticket.Kind);
    if(room==""&&ticket.Room!="") {room=ticket.Room;host=room.Split('/')[0];}
    waiting.Remove(user);
    if(room!=""){
     string key=room+"/"+ticket.Map;
     if(host!=ticket.Profile&&host!=user){
-     if(groups.TryGetValue(key,out var shared)){Join(ticket,shared);ticket.Kind=odds.Filter(shared.Kind);ticket.Room=room;ticket.Bound=true;Save();return odds.Filter(ticket.Kind);}
+     if(groups.TryGetValue(key,out var shared)&&(!shared.Squad.Profiles.Contains(ticket.Profile)||shared.Squad.Id==ticket.Squad.Id)){Join(ticket,shared);ticket.Kind=odds.Filter(shared.Kind);ticket.Room=room;ticket.Bound=true;Save();return odds.Filter(ticket.Kind);}
      var owner=current.FirstOrDefault(p=>p.Key==host||p.Value.Profile==host).Value;
-     if(owner==null||owner.Map!=ticket.Map||Math.Abs((owner.Time-ticket.Time).TotalMinutes)>15||owner.Room!=""&&owner.Room!=room)return -1;
+     if(owner==null||owner.Finished||owner.Squad.Profiles.Contains(ticket.Profile)&&owner.Squad.Id!=ticket.Squad.Id||owner.Map!=ticket.Map||Math.Abs((owner.Time-ticket.Time).TotalMinutes)>15||owner.Room!=""&&owner.Room!=room)return -1;
      Join(ticket,owner);ticket.Kind=odds.Filter(owner.Kind);owner.Room=room;
     }
     groups[key]=ticket;ticket.Room=room;
@@ -142,6 +151,14 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
  }
  public void Count(string user,int humans){
   lock(gate)if(current.TryGetValue(user,out var t)&&humans is >1 and <=16&&humans>t.Squad.Expected){t.Squad.Expected=humans;Save();}
+ }
+ public bool AllowsUav=>odds.EnableInfectedZone||odds.EnableHeavyInfectedZone;
+ public int Limit(bool heavy,bool squad)=>heavy?(squad?odds.HeavySquadLimit:odds.HeavySoloLimit):(squad?odds.SquadInfectedLimit:odds.SoloInfectedLimit);
+ public string BoundRaid(string user,int kind){
+  lock(gate)return current.TryGetValue(user,out var t)&&t.Bound&&!t.Finished&&t.Kind==kind?t.Raid:"";
+ }
+ public void FinishRaid(string user,string raid){
+  lock(gate)if(current.TryGetValue(user,out var t)&&t.Raid==raid){t.Finished=true;Save();}
  }
  public string Token(string user){
   lock(gate)return current.TryGetValue(user,out var t)?t.Squad.Id:"";
@@ -171,6 +188,15 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
     t.Kind==6&&(size==1?t.Aid==t.Profile:t.Aid!=""&&t.Aid!=t.Profile),applied,now);
   }
  }
+ public string PmcMap(string user,string raid){
+  if(string.IsNullOrWhiteSpace(raid))return null;
+  // Only PMC starts create tickets. A modded server ID need not encode the side.
+  lock(gate)if(current.TryGetValue(user,out var t)&&t.Raid==raid)return t.Map;
+  var parts=raid.Split('.');
+  return parts.Length>=2&&!string.IsNullOrWhiteSpace(parts[0])&&
+   !parts[0].Equals("sandbox_start",StringComparison.OrdinalIgnoreCase)&&
+   parts[1].Contains("pmc",StringComparison.OrdinalIgnoreCase)?parts[0].ToLowerInvariant():null;
+ }
  public int Lookup(string user,string raid){
   lock(gate)return current.TryGetValue(user,out var ticket)&&ticket.Raid==raid?ticket.Kind:0;
  }
@@ -190,6 +216,12 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
    bool supported=halloween!=null&&waves?.Count>0;
    bool infected=halloween?.InfectionPercentage>0;
    string room=waiting.Remove(user,out var lobby)?lobby.Room:"",key=room+"/"+map;
+   // A lobby code may be reused. Retire its lookup, keeping old tickets for late settlements.
+   if(room!=""&&groups.TryGetValue(key,out var oldGroup)&&oldGroup.Squad.Profiles.Contains(profile)
+      &&(!current.TryGetValue(user,out var previous)||previous.Raid!=response.ServerId)){
+    groups.Remove(key);
+    foreach(var old in current.Values)if(old.Squad.Id==oldGroup.Squad.Id)old.Room="";
+   }
    int kind;
    bool owner=room==""||room.StartsWith(user+"/")||room.StartsWith(profile+"/");
    bool eligible=owner&&AllowSelection&&supported&&!infected&&!map.StartsWith("factory")&&map!="laboratory";
@@ -210,7 +242,12 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
      response.LocationLoot=loc=heavy?loc with{
       Waves=[],BossLocationSpawn=[],MinMaxBots=[],OldSpawn=false,NewSpawn=false,OfflineOldSpawn=false,OfflineNewSpawn=false,
       BotMarksman=0,BotAssault=0
-     }:loc with{};
+     }:loc with{
+      Waves=loc.Waves?.Where(x=>x.WildSpawnType.ToString().ToLowerInvariant() is "pmcusec" or "pmcbear").ToList()??[],
+      MinMaxBots=[],BotMarksman=0,BotAssault=0
+     };
+     if(loc.NonWaveGroupScenario is {} scenario)loc.NonWaveGroupScenario=scenario with{IsEnabled=false,Chance=0};
+     loc.BotEasy=loc.BotNormal=loc.BotHard=loc.BotImpossible=0;
      // Follow SPT's Halloween rules on the raid copy only. Do not activate global events.
      var intensity=Math.Min(odds.InfectionIntensity,odds.InfectionCap);
      var settings=config.Events?.FirstOrDefault(e=>string.Equals(e.Name,"halloween",StringComparison.OrdinalIgnoreCase))?.Settings;
@@ -250,11 +287,11 @@ public sealed class RaidEvents(EventOdds odds,SeasonalEventConfig config,string 
      }
      loc.BossLocationSpawn=existing.Concat(added).ToList();
      Console.WriteLine($"[Resonance] infection map={map} heavy={heavy} intensity={Math.Min(odds.InfectionIntensity,odds.InfectionCap)} scheduled="+string.Join(",",added.Select(b=>$"{b.BossName}+{b.BossEscortAmount}@{b.BossChance}%")));
-     loc.Events=loc.Events with{Halloween2024=halloween with{InfectionPercentage=intensity}};
+     loc.Events=loc.Events with{Halloween2024=halloween with{InfectionPercentage=intensity,MinSpawnDistToPlayer=45,TargetPointSearchRadiusLimit=150,ZombieCallRadiusLimit=150}};
     }
    }
    var ticket=new Ticket(response.ServerId,map,profile,kind){Room=room};
-   if(prior?.Raid==response.ServerId){ticket.Grouped=prior.Grouped;ticket.Bound=prior.Bound;ticket.Room=prior.Room;}
+   if(prior?.Raid==response.ServerId){ticket.Finished=prior.Finished;ticket.Grouped=prior.Grouped;ticket.Bound=prior.Bound;ticket.Room=prior.Room;}
    if(ticket.Room!="")foreach(var pair in current)if(pair.Key!=user&&pair.Value.Room==ticket.Room&&pair.Value.Map==map)pair.Value.Grouped=ticket.Grouped=true;
    ticket.Squad.Profiles.Add(profile);
    if(prior?.Raid==response.ServerId){ticket.Squad=prior.Squad;ticket.Aid=prior.Aid;}

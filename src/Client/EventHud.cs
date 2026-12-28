@@ -1,4 +1,6 @@
 using System;
+using RaidSpawnPoint=EFT.Game.Spawning.ISpawnPoint;
+using PointArray=Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<EFT.Game.Spawning.ISpawnPoint>;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
@@ -18,29 +20,13 @@ internal static class EventHud {
  internal static class Horde {
   static string token="";
   sealed class Watch {
-   public Vector3 anchor;public float since,seen; public bool requested;public float redirect;
+   public Vector3 anchor;public float since,seen;public float redirect;
   }
   static readonly System.Collections.Generic.Dictionary<int,Watch> watch=new();
   static readonly System.Collections.Generic.List<int> expired=new();
-  static readonly System.Random roam=new();
+
   static float nextWalk;static int cursor,walkLogs;
   static readonly System.Collections.Generic.List<Vector3> living=new();
-  static bool Approach(EFT.BotOwner bot,Vector3 pos,Vector3 focus){
-   Vector3 radial=pos-focus;radial.y=0;
-   if(radial.sqrMagnitude<1)radial=Vector3.forward;
-   radial.Normalize();
-   for(int i=0;i<5;i++){
-    var direction=Quaternion.AngleAxis(roam.Next(-40,41),Vector3.up)*radial;
-    var goal=focus+direction*roam.Next(62,89);
-    if(!UnityEngine.AI.NavMesh.SamplePosition(goal,out var hit,8f,-1))continue;
-    if(!HordePolicy.InRing(Vector3.Distance(hit.position,focus)))continue;
-    bool safe=true;
-    foreach(var player in living)if((player-hit.position).sqrMagnitude<35*35){safe=false;break;}
-    if(!safe)continue;
-    return bot.GoToPoint(hit.position,true,1f,false,true,true,false,false)==UnityEngine.AI.NavMeshPathStatus.PathComplete;
-   }
-   return false;
-  }
   static void Patrol(float now){
    if(!authority||token==""||now<nextWalk)return;
    nextWalk=now+.5f;
@@ -56,6 +42,7 @@ internal static class EventHud {
      var h=players[j];if(h&&!h.IsAI&&h.HealthController?.IsAlive==true)living.Add(h.Position);
     }
     if(living.Count==0)return;
+    int orders=0;
     for(int i=0;i<count;i++){
      if(cursor>=count)cursor=0;
      var p=players[cursor++];
@@ -69,31 +56,16 @@ internal static class EventHud {
      state.seen=now;
      var focus=living[0];float dist=(focus-pos).sqrMagnitude;
      foreach(var h in living){float d=(h-pos).sqrMagnitude;if(d<dist){focus=h;dist=d;}}
-     if(dist>10000&&now>=state.redirect){
-
-      state.redirect=now+10;
-      bool ok=Approach(bot,pos,focus);
-      if(ok)state.redirect=now+25;
-      if(ok){state.anchor=pos;state.since=now;}
-      if(walkLogs++<40)UnityEngine.Debug.Log($"[Resonance] infected approach id={key} from={Mathf.Sqrt(dist):F0}m complete={ok}");
-      break;
-     }
-     if((pos-state.anchor).sqrMagnitude>1.44f){if(state.requested&&walkLogs++<40)UnityEngine.Debug.Log($"[Resonance] infected patrol id={key} moved={Vector3.Distance(pos,state.anchor):F1}m");state.requested=false;state.anchor=pos;state.since=now;continue;}
-     if(now-state.since<(bot.Mover.IsMoving?12:8))continue;
-     state.since=now+(float)roam.NextDouble()*4;
-     if(!UnityEngine.AI.NavMesh.SamplePosition(pos,out var start,1.5f,-1))break;
-     float angle=(float)roam.NextDouble()*6.283185f;
-     bool sent=false;
-     for(int j=0;j<6;j++,angle+=2.4f){
-      var aim=start.position+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*roam.Next(4,11);
-      if(!UnityEngine.AI.NavMesh.SamplePosition(aim,out var end,1.8f,-1)
-       ||Mathf.Abs(end.position.y-pos.y)>1.4f||(end.position-pos).sqrMagnitude<9
-       ||UnityEngine.AI.NavMesh.Raycast(start.position,end.position,out var block,-1))continue;
-      sent=bot.GoToPoint(end.position,true,.65f,false,true,true,false,false)==UnityEngine.AI.NavMeshPathStatus.PathComplete;
-      break;
-     }
-     state.requested=sent;if(walkLogs++<40)UnityEngine.Debug.Log($"[Resonance] infected patrol id={key} complete={sent}");
-     break;
+     if(!HordePolicy.Pursue(heavy,dist)){state.anchor=pos;state.since=now;continue;}
+     if((pos-state.anchor).sqrMagnitude>1.44f){state.anchor=pos;state.since=now;}
+     if(now<state.redirect)continue;
+     bool stalled=now-state.since>=10;
+     state.redirect=now+(heavy?2f:4f);
+     if(stalled)state.since=now;
+     if(!UnityEngine.AI.NavMesh.SamplePosition(focus,out var goal,4,-1))continue;
+     // Repath idle infected in batches. Never mark a hidden player as visible.
+     bot.GoToPoint(goal.position,false,2f,false,true,true,false,stalled);
+     if(++orders>=5)break;
     }
    }catch(Exception e){nextWalk=now+10;if(walkLogs++<40)UnityEngine.Debug.LogWarning("[Resonance] patrol "+e.Message);}
   }
@@ -104,34 +76,68 @@ internal static class EventHud {
   static string lastZone="";
   static readonly System.Collections.Generic.List<Vector3> infectedPositions=new();
   static readonly System.Collections.Generic.List<Vector3> targets=new();
-  static string NextZone(EFT.BotsController bots,Vector3 focus){
-   string best=null;float bestScore=float.MaxValue;
-   var visited=new System.Collections.Generic.HashSet<string>();
-   int start=rng.Next(8);
-   for(int i=0;i<17;i++){
-    float angle=(start+i)*Mathf.PI/4;
-    var offset=new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*(i==16?0:i<8?55:115);
-    var z=bots.GetClosestZone(focus+offset,out _);
-    if(z==null||z.SnipeZone||string.IsNullOrEmpty(z.NameZone)||!visited.Add(z.NameZone))continue;
-    var points=z.SpawnPoints;if(points==null||points.Length==0)continue;
-    float closest=float.MaxValue,dist=float.MaxValue,sum=0;int valid=0,inside=0;Vector3 nearest=default;
+  static readonly System.Collections.Generic.Dictionary<string,float> blocked=new();
+  static readonly System.Collections.Generic.HashSet<string> visited=new();
+  static float waveAt;
+  static int pendingAlive;
+  static readonly System.Collections.Generic.List<RaidSpawnPoint> safePoints=new(),selectedPoints=new();
+  static BotZone filtered;
+  static PointArray savedPoints,leasedPoints;
+  static float restoreAt;
+  static void RestorePoints(){
+   try{
+    if(filtered&&leasedPoints!=null&&filtered._spawnPoints?.Pointer==leasedPoints.Pointer)
+     filtered._spawnPoints=savedPoints;
+   }catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] spawn point restore "+ex.Message);}
+   finally{filtered=null;savedPoints=leasedPoints=null;restoreAt=0;safePoints.Clear();selectedPoints.Clear();}
+  }
+  static string NextZone(EFT.BotsController bots,Vector3 focus,float now,out int slots){
+   string best=null;float bestScore=float.MaxValue;int capacity=0;
+   visited.Clear();BotZone chosen=null;
+   void Consider(BotZone z){
+    if(z==null||z.SnipeZone||string.IsNullOrEmpty(z.NameZone)||!visited.Add(z.NameZone))return;
+    if(blocked.TryGetValue(z.NameZone,out var until)&&until>now)return;
+    var points=z.SpawnPoints;if(points==null||points.Length==0)return;
+    float closest=float.MaxValue,dist=float.MaxValue,sum=0;int valid=0;Vector3 nearest=default;
+    safePoints.Clear();
     for(int k=0;k<points.Length;k++){
      var point=points[k];if(point==null)continue;
      var pos=point.Position;
-     float d=Vector3.Distance(pos,focus);sum+=d;valid++;if(d<=95)inside++;
+     float d=Vector3.Distance(pos,focus);
+     if(!HordePolicy.InRing(d)||point.SpawnBlocked)continue;
+     bool safe=true;
+     foreach(var human in targets)if((pos-human).sqrMagnitude<45*45){safe=false;break;}
+     if(!safe)continue;
+     safePoints.Add(point);
+     sum+=d;valid++;
      if(d<dist){dist=d;nearest=pos;}
-     foreach(var human in targets)closest=Math.Min(closest,Vector3.Distance(pos,human));
+     closest=Math.Min(closest,d);
     }
-    if(valid==0)continue;
+    if(valid==0)return;
     int crowd=0;
     foreach(var zed in infectedPositions)if((zed-nearest).sqrMagnitude<65*65)crowd++;
-    float score=HordePolicy.ZoneScore(closest,dist,sum/valid,crowd,lastZone==z.NameZone)+150f*(valid-inside)/valid;
-    if(score<bestScore){best=z.NameZone;bestScore=score;}
+    float score=HordePolicy.ZoneScore(closest,dist,sum/valid,crowd,lastZone==z.NameZone);
+    if(valid<points.Length)score+=200+50f*(points.Length-valid)/points.Length;
+    if(score<bestScore){
+     best=z.NameZone;bestScore=score;capacity=valid;chosen=z;
+     selectedPoints.Clear();selectedPoints.AddRange(safePoints);
+    }
    }
+   var zones=bots.BotSpawner.SpawnZones(false).GetEnumerator();
+   try{while(zones.MoveNext())Consider(zones.Current);}finally{zones.Dispose();}
+   if(chosen&&capacity<chosen.SpawnPoints.Length){
+    var subset=new PointArray(capacity);
+    for(int i=0;i<capacity;i++)subset[i]=selectedPoints[i];
+    savedPoints=chosen._spawnPoints;leasedPoints=subset;filtered=chosen;
+    restoreAt=now+35;chosen._spawnPoints=subset;
+   }
+   slots=capacity;
    return best;
   }
   static int goal,total,shown;
-  static bool authority,heavy,stopped;
+  static bool authority,heavy,stopped,uav;
+  static int soloLimit,squadLimit;
+  internal static bool Scheduling=>authority&&token!="";
   static int stopAttempts;
   internal static bool Heavy=>heavy;
   static IWeatherDebug fog;
@@ -143,9 +149,9 @@ internal static class EventHud {
    fog=null;
   }
   static void HeavyMap(float now){
-   if(!heavy||now<nextFog)return;
+   if(token==""||now<nextFog)return;
    nextFog=now+4;
-   if(authority&&hooked&&!stopped&&stopAttempts<12){
+   if(authority&&!stopped&&stopAttempts<12){
     stopAttempts++;
     try{
      object[] args={null};
@@ -155,13 +161,14 @@ internal static class EventHud {
       var routine=controller?.GetType().GetField("_nonWavesSpawnScenario",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(controller);
       if(routine is EFT.NonWavesSpawnScenario routineImpl&&routineImpl){
        routineImpl.Stop();stopped=true;
-       UnityEngine.Debug.Log("[Resonance] heavy host non-wave spawning stopped");
+       UnityEngine.Debug.Log("[Resonance] infection host non-wave spawning stopped");
       }
      }
     }catch(Exception e){if(stopAttempts==1)UnityEngine.Debug.LogWarning("[Resonance] non-wave stop "+e.Message);}
     if(!stopped&&stopAttempts==12)UnityEngine.Debug.LogWarning("[Resonance] no confirmed non-wave stop; scenario may be absent");
    }
    try{
+    if(!heavy)return;
     var weather=WeatherController.Instance;
     var debug=weather?.WeatherDebug;
     if(debug==null)return;
@@ -175,10 +182,15 @@ internal static class EventHud {
   static Task<string> request;
   static Il2CppSystem.Threading.Tasks.Task spawning;
   static readonly System.Random rng=new();
-  public static void Reset(){Pulse.Reset();RestoreWeather();stopAttempts=0;authority=heavy=stopped=false;token="";request=null;spawning=null;total=shown=0;}
-  public static void Begin(string id,float now,bool severe){
+  public static void Reset(){RestorePoints();Pulse.Reset();RestoreWeather();stopAttempts=0;authority=heavy=stopped=uav=false;blocked.Clear();token="";request=null;spawning=null;total=shown=0;}
+  public static void Begin(string id,float now,bool severe,JsonElement data){
+   RestorePoints();
+   uav=data.TryGetProperty("uav",out var paid)&&paid.ValueKind==JsonValueKind.True;
+   soloLimit=data.TryGetProperty("soloLimit",out var one)?Math.Clamp(one.GetInt32(),1,18):HordePolicy.DefaultLimit(severe,false);
+   squadLimit=data.TryGetProperty("squadLimit",out var many)?Math.Clamp(many.GetInt32(),1,18):HordePolicy.DefaultLimit(severe,true);
+   blocked.Clear();
    if(string.IsNullOrEmpty(id))return;
-   watch.Clear();cursor=walkLogs=0;nextWalk=now+2;turn=remaining=0;lastZone="";nextBatch=0;targets.Clear();heavy=severe;nextFog=0;waveStarted=false;token=id;poll=now+2;wave=now+12;goal=Humans()>1?(heavy?60:30):(heavy?30:10);
+   watch.Clear();cursor=walkLogs=0;nextWalk=now+2;turn=remaining=0;lastZone="";nextBatch=0;pendingAlive=-1;targets.Clear();heavy=severe;nextFog=0;waveStarted=false;token=id;poll=now+2;wave=now+12;goal=Humans()>1?(heavy?60:30):(heavy?30:10);
    authority=hooked?serverFlag?.GetValue(null) is true:!AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Fika.Core");
    UnityEngine.Debug.Log($"[Resonance] infection scheduler authority={authority}");
   }
@@ -187,12 +199,13 @@ internal static class EventHud {
    catch{return "";}
   }
   public static void Tick(float now){
-   if(heavy&&now>=nextFog){if(Singleton<EFT.GameWorld>.Instance)HeavyMap(now);else{RestoreWeather();nextFog=now+3;}}
-   if(token!=""||RaidPerks.Recon||Pulse.Visible)Pulse.Tick(now,token!="");
+   if(leasedPoints!=null&&now>=restoreAt)RestorePoints();
+   if(token!=""&&now>=nextFog){if(Singleton<EFT.GameWorld>.Instance)HeavyMap(now);else{RestoreWeather();nextFog=now+3;}}
+   if(token!=""||RaidPerks.Recon||Pulse.Visible)Pulse.Tick(now,uav&&token!="");
    Patrol(now);
    if(token==""||now<poll&&(!authority||now<wave))return;
    var w=Singleton<EFT.GameWorld>.Instance;
-   if(!w){RestoreWeather();poll=wave=now+3;return;}
+   if(!w){RestorePoints();RestoreWeather();poll=wave=now+3;return;}
    if(now>=poll){
     poll=now+8;
     try{
@@ -221,8 +234,11 @@ internal static class EventHud {
    wave=now+20;
    try{
     if(spawning!=null){
-     if(!spawning.IsCompleted)return;
-     if(spawning.IsFaulted)UnityEngine.Debug.LogWarning("[Resonance] infected spawn failed "+spawning.Exception?.Message);
+     if(!spawning.IsCompleted&&now-waveAt<35){wave=now+2;return;}
+     if(!spawning.IsCompleted||spawning.IsFaulted||spawning.IsCanceled){
+      RestorePoints();blocked[lastZone]=now+90;pendingAlive=-1;spawning=null;wave=now+12;
+      UnityEngine.Debug.LogWarning("[Resonance] infected wave failed or timed out");return;
+     }
      spawning=null;
     }
     int alive=0,humans=0;
@@ -234,6 +250,15 @@ internal static class EventHud {
      else if(p.Profile?.Info?.Settings?.Role.ToString().StartsWith("infected",StringComparison.OrdinalIgnoreCase)==true){alive++;infectedPositions.Add(p.Position);}
     }
     if(humans==0)return;
+    if(pendingAlive>=0){
+     if(alive<=pendingAlive&&now-waveAt<12){wave=now+2;return;}
+     if(alive<=pendingAlive)blocked[lastZone]=now+90;
+     if(leasedPoints!=null){
+      restoreAt=Math.Min(restoreAt,now+3);wave=restoreAt;pendingAlive=-1;return;
+     }
+     pendingAlive=-1;
+    }
+    if(remaining==0&&now<nextBatch){wave=nextBatch;return;}
     bool team=humans>1,done=total>=goal;
     float closest=float.MaxValue;int near=0;
     foreach(var zed in infectedPositions){
@@ -242,24 +267,26 @@ internal static class EventHud {
      if(distance<=100)near++;
      closest=Math.Min(closest,distance);
     }
-    bool continuing=heavy&&remaining>0;
-    int budget=continuing?remaining:HordePolicy.Amount(humans,alive,waveStarted,done,rng.Next(0,12),heavy);
-    int amount=heavy?HordePolicy.Slice(budget,alive,humans):budget;
+    int cap=team?squadLimit:soloLimit;
+    bool continuing=remaining>0;
+    int budget=continuing?remaining:HordePolicy.Amount(humans,alive,waveStarted,done,rng.Next(0,12),heavy,cap);
+    int amount=HordePolicy.Slice(budget,alive,humans,cap);
     UnityEngine.Debug.Log($"[Resonance] infection scan alive={alive} within100m={near} closestM={(alive==0?-1:(int)closest)} budget={budget} request={amount}");
     if(amount<=0){remaining=0;waveStarted=true;wave=Math.Max(wave,nextBatch);return;}
     var bots=Singleton<IBotGame>.Instance?.BotsController;
     if(bots?.BotSpawner==null)return;
-    string area=NextZone(bots,targets[turn++%humans]);
+    string area=NextZone(bots,targets[turn++%humans],now,out int slots);
     if(area==null){wave=now+12;UnityEngine.Debug.Log("[Resonance] no safe infected zone, retry in 12s");return;}
+    amount=Math.Min(amount,slots);
     var nextWave=new EFT.SpawnWave{BotsCount=amount,Side=EFT.EPlayerSide.Savage,WildSpawnType=EFT.WildSpawnType.infectedAssault,
      Difficulty=BotDifficulty.normal,SpawnAreaName=area??"",Time=0,WithCheckMinMax=true};
-    spawning=bots.ActivateBotsByWave(nextWave);
+    spawning=bots.ActivateBotsByWave(nextWave);waveAt=now;pendingAlive=alive;
     waveStarted=true;
     if(!continuing)nextBatch=now+HordePolicy.Delay(heavy,team,done,rng);
     lastZone=area;remaining=budget-amount;
-    wave=remaining>0?now+6:Math.Max(now+6,nextBatch);
+    wave=now+6;
     UnityEngine.Debug.Log($"[Resonance] infection wave requested={amount} alive={alive} humans={humans} zone={nextWave.SpawnAreaName}");
-   }catch(Exception e){UnityEngine.Debug.LogWarning("[Resonance] infection wave "+e.Message);}
+   }catch(Exception e){RestorePoints();UnityEngine.Debug.LogWarning("[Resonance] infection wave "+e.Message);}
   }
   static bool waveStarted;
  }
@@ -351,7 +378,7 @@ internal static class EventHud {
  }
  static async Task<string> Send(string action,string h,string c){
   int humans=action=="event"?Humans():0;
-  try{return await Task.Run(()=>RequestHandler.PostJsonAsync("/echo/v17/pass",JsonSerializer.Serialize(new{Action=action,Host=h,Room=c,Humans=humans}))).ConfigureAwait(false);}
+  try{return await Task.Run(()=>RequestHandler.PostJsonAsync("/echo/v17/pass",JsonSerializer.Serialize(new{Action=action,Host=h,Room=c,Humans=humans,SupportV1=true}))).ConfigureAwait(false);}
   catch(Exception ex){return "error:"+ex.GetType().Name;}
  }
  static float auditAt;
@@ -418,7 +445,7 @@ internal static class EventHud {
       if(sync.Sent>1||now-sentAt>2)UnityEngine.Debug.Log("[Resonance] event sync recovered requests="+sync.Sent+" lastSeconds="+(now-sentAt).ToString("0.0"));
 
       if(value==6)aidToken=data.GetProperty("token").GetString();
-      if(value is 1 or 10){Horde.Begin(data.GetProperty("token").GetString(),now,value==10);samples=3;auditAt=now+30;}
+      if(value is 1 or 10){Horde.Begin(data.GetProperty("token").GetString(),now,value==10,data);samples=3;auditAt=now+30;}
       sync.Stop();Notify(value);return;
      }
      reason=data.TryGetProperty("reason",out var detail)?detail.GetString():"room-pending";

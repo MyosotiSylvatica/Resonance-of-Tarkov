@@ -37,30 +37,50 @@ public static class Economy{
   var z=Maps(s.Day).FirstOrDefault(x=>x.Id==map);
   return z!=null&&s.Receipts.Add($"zone-{s.Day}-{map}")?z.Pay:0;
  }
- static List<Item> Loose(PmcData p){
+ static readonly HashSet<string> SupplyIds=Supplies.Select(x=>x.Id).ToHashSet();
+ static int Units(Item x)=>(int)Math.Clamp((long)(x.Upd?.StackObjectsCount??1),0,int.MaxValue);
+ static List<Item> Stock(PmcData p){
   var inv=p.Inventory;
   if(inv?.Items==null||inv.Stash==null)return [];
   var stash=inv.Stash.ToString();
-  var parents=inv.Items.Select(x=>x.ParentId).ToHashSet();
-  return inv.Items.Where(x=>x.ParentId==stash&&x.SlotId=="hideout"&&x.Upd?.SpawnedInSession==true&&
-   (x.Upd.StackObjectsCount??1)==1&&!parents.Contains(x.Id.ToString())).ToList();
+  // Only follow children of the stash grid. Equipped bags, other roots and
+  // orphaned/cyclic trees must never be charged for a supply order.
+  var children=inv.Items.Where(x=>x!=null).ToLookup(x=>x.ParentId);
+  var seen=new HashSet<string>{stash};
+  var pending=new Queue<Item>(children[stash].Where(x=>x.SlotId=="hideout"));
+  var stock=new List<Item>();
+  while(pending.TryDequeue(out var item)){
+   string id=item.Id.ToString();
+   if(!seen.Add(id))continue;
+   if(children.Contains(id)){
+    foreach(var child in children[id])pending.Enqueue(child);
+   }else if(item.Upd?.SpawnedInSession==true&&Units(item)>0&&SupplyIds.Contains(item.Template.ToString()))stock.Add(item);
+  }
+  return stock;
  }
  public static int Reserved(State s)=>Orders(s.Week).Where(i=>s.Delivered[i]>0).Sum(i=>Supplies[i].Pay);
  public static object View(State s,PmcData p){
-  var loose=Loose(p);var reserved=Reserved(s);
+  var loose=Stock(p);var reserved=Reserved(s);
   return new{medals=Medals,wage=s.Wages.GetValueOrDefault(s.Day),risk=Rate(s.Risk),reserved,
    zones=Maps(s.Day).Select(z=>new{z.Zh,z.En,z.Pay,done=s.Receipts.Contains($"zone-{s.Day}-{z.Id}")}),
    orders=Orders(s.Week).Select(i=>{var a=Supplies[i];return new{i,a.Zh,a.En,Pay=Payment(s,a.Pay),a.Need,done=s.Delivered[i],
-    open=s.Delivered[i]>0||reserved+a.Pay<=100,stock=loose.Count(x=>x.Template.ToString()==a.Id)};})};
+    open=s.Delivered[i]>0||reserved+a.Pay<=100,stock=(int)Math.Min(int.MaxValue,loose.Where(x=>x.Template.ToString()==a.Id).Sum(x=>(long)Units(x)))};})};
  }
  static int Payment(State s,int amount)=>s.Global.Contains(22)?amount*3/2:amount;
  public static bool Deliver(State s,PmcData p,int i,int week,int amount,out int pay){
   pay=0;if(s.Week!=week||!Orders(week).Contains(i)||amount<=0)return false;
   var a=Supplies[i];
   if(amount>a.Need-s.Delivered[i]||s.Delivered[i]==0&&Reserved(s)+a.Pay>100)return false;
-  var take=Loose(p).Where(x=>x.Template.ToString()==a.Id).Take(amount).ToArray();
-  if(take.Length!=amount)return false;
-  foreach(var x in take)p.Inventory.Items.Remove(x);
+  var take=Stock(p).Where(x=>x.Template.ToString()==a.Id).Take(amount).ToArray();
+  if(take.Sum(x=>(long)Units(x))<amount)return false;
+  int left=amount;
+  foreach(var x in take){
+   int count=Units(x);
+   if(count>left){x.Upd.StackObjectsCount=count-left;break;}
+   p.Inventory.Items.Remove(x);
+   left-=count;
+   if(left==0)break;
+  }
   s.Delivered[i]+=amount;
   if(s.Delivered[i]==a.Need)pay=Payment(s,a.Pay);
   return true;

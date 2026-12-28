@@ -41,18 +41,20 @@ internal sealed class SyncWindow {
 }
 
 internal static class HordePolicy{
- public static bool InRing(float meters)=>meters>=52&&meters<=94;
+ public static bool InRing(float meters)=>meters>=45&&meters<=150;
+ public static bool Pursue(bool heavy,float squared)=>squared>4&&(heavy||squared<=110*110);
+ public static int DefaultLimit(bool heavy,bool team)=>heavy?(team?18:14):(team?16:10);
  public static float ZoneScore(float minPlayer,float nearest,float mean,int nearby,bool repeated){
-  if(minPlayer<25||nearest>140||mean>205)return float.MaxValue;
+  if(minPlayer<45||!InRing(nearest)||mean>150)return float.MaxValue;
   return (nearest>100?300:0)+System.Math.Abs(nearest-55)+System.Math.Max(0,mean-65)+System.Math.Min(nearby,6)*5+(repeated?40:0);
  }
- public static int Slice(int budget,int alive,int humans)=>humans<=0?0:System.Math.Max(0,System.Math.Min(System.Math.Min(3,budget),(humans>1?16:10)-alive));
+ public static int Slice(int budget,int alive,int humans,int cap=0)=>humans<=0?0:System.Math.Max(0,System.Math.Min(System.Math.Min(3,budget),(cap>0?cap:DefaultLimit(true,humans>1))-alive));
  public static int Delay(bool heavy,bool team,bool complete,System.Random rng)=>
-  heavy?(complete?rng.Next(60,91):team?rng.Next(30,46):rng.Next(35,56)):(complete?150:team?rng.Next(45,76):rng.Next(60,91));
- public static int Amount(int humans,int alive,bool started,bool complete,int random,bool heavy=false){
+  heavy?(complete?rng.Next(35,51):team?rng.Next(15,26):rng.Next(18,30)):(complete?rng.Next(90,121):team?rng.Next(24,41):rng.Next(30,51));
+ public static int Amount(int humans,int alive,bool started,bool complete,int random,bool heavy=false,int cap=0){
   if(humans<1)return 0;
   bool team=humans>1;
-  int room=(heavy?(team?16:10):(team?14:8))-alive;
+  int room=(cap>0?cap:DefaultLimit(heavy,team))-alive;
   int batch=complete?(heavy?(team?5:3):2):!started?(heavy?(team?10:6):(team?8:5))-alive:team?(heavy?6:5)+random%4:(heavy?4:3)+random%3;
   return System.Math.Max(0,System.Math.Min(room,batch));
  }

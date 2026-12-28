@@ -39,7 +39,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
  $clientRefs+=Get-Item "$root\BepInEx\core\BepInEx*.dll","$root\BepInEx\plugins\sptushonka\SPTushonka.Common.dll","$root\BepInEx\core\Il2CppInterop.Runtime.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.CoreModule.dll","$root\BepInEx\interop\UnityEngine.IMGUIModule.dll","$root\BepInEx\interop\Il2Cppmscorlib.dll","$root\BepInEx\interop\Assembly-CSharp.dll","$root\BepInEx\interop\UnityEngine.UI.dll","$root\BepInEx\interop\Sirenix.Serialization.dll","$root\BepInEx\interop\UnityEngine.TextRenderingModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.ImageConversionModule.dll"
- $clientRefs+=Get-Item "$root\BepInEx\interop\Comfort.dll","$root\BepInEx\interop\CoreServices.dll","$root\BepInEx\interop\Il2CppSystem.dll"
+ $clientRefs+=Get-Item "$root\BepInEx\interop\DissonanceVoip.dll","$root\BepInEx\interop\Comfort.dll","$root\BepInEx\interop\CoreServices.dll","$root\BepInEx\interop\Il2CppSystem.dll"
  $clientRefs+=Get-Item "$root\BepInEx\core\0Harmony.dll","$root\BepInEx\interop\UnityEngine.InputLegacyModule.dll","$root\BepInEx\interop\UnityEngine.UIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.AudioModule.dll"
  $assets=0..56 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
@@ -59,7 +59,7 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='0.35.5'
+  $version='0.36.0'
   if(!(Get-Content src/Client/Client.cs -Raw).Contains('BepInPlugin("sptecho.seasons","Resonance of Tarkov","'+$version+'")') -or
      !(Get-Content src/Server/Server.cs -Raw).Contains('Version{get;init;}=new("'+$version+'",false)')){
    throw "Client/server version mismatch for $version"

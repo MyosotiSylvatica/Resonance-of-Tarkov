@@ -302,6 +302,8 @@ public class State {
  public int WageCap=>(50+Boost*5)*(Global.Contains(8)?2:1);
  public Dictionary<int,int> RebirthGifts{get;set;}=new();
  public int CampaignCrates=>Receipts.Count(x=>x.StartsWith("cycle-crate-"));
+ public bool UavQueued{get;set;}
+ public string UavRaid{get;set;}="";
  public int OpDay{get;set;}=-1;
  public int OpFreeDay{get;set;}=-1;
  public bool OpRoom{get;set;}

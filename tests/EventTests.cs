@@ -32,7 +32,7 @@ static class EventTests{
       InfectionLoot.Roll(10,100,new AllRoll(),out var black,sign).Count!=15||black[4]!=15)throw new Exception("Fortune thresholds");
   }
   Console.WriteLine("Fortune thresholds, eligibility, guarantees and cap passed");
-  if(!HordePolicy.InRing(80)||HordePolicy.InRing(101)||HordePolicy.InRing(30)||
+  if(!HordePolicy.InRing(80)||!HordePolicy.InRing(45)||!HordePolicy.InRing(150)||HordePolicy.InRing(151)||HordePolicy.InRing(44)||HordePolicy.Pursue(false,111*111)||!HordePolicy.Pursue(true,400*400)||HordePolicy.Pursue(true,1)||
    HordePolicy.ZoneScore(55,60,80,6,true)>=HordePolicy.ZoneScore(105,110,115,0,false))throw new Exception("UAV zones");
   foreach(bool heavy287 in new[]{true,false}){
    int[] freq=new int[4];
@@ -53,18 +53,18 @@ static class EventTests{
     if(add<0||add>3)throw new Exception("slice");
     pending282-=add;n282+=add;
    }
-   if(n282-initial!=Math.Min(budget282,Math.Max(0,(humans282==1?10:16)-initial)))throw new Exception("capacity");
+   if(n282-initial!=Math.Min(budget282,Math.Max(0,(humans282==1?14:18)-initial)))throw new Exception("capacity");
   }
   Console.WriteLine("Zone safety, spread and 418 wave budgets passed");
   var r28=new Random(1);
   foreach(int h in new[]{1,2,6})for(int n=0;n<12;n++){
-   bool party=h>1;int cap=party?16:10;
+   bool party=h>1;int cap=party?18:14;
    if(HordePolicy.Amount(h,0,false,false,n,true)!=(party?10:6)||HordePolicy.Amount(h,0,true,true,n,true)!=(party?5:3))throw new Exception("first and completed wave");
    int batch=HordePolicy.Amount(h,0,true,false,n,true);
    if(batch<(party?6:4)||batch>(party?9:6))throw new Exception("wave size");
    for(int alive=0;alive<=20;alive++)if(HordePolicy.Amount(h,alive,true,false,n,true)>Math.Max(0,cap-alive))throw new Exception("cap");
    int interval28=HordePolicy.Delay(true,party,false,r28);
-   if(interval28<(party?30:35)||interval28>(party?45:55)||HordePolicy.Delay(true,party,true,r28) is <60 or >90||HordePolicy.Delay(false,party,true,r28)!=150)throw new Exception("interval");
+   if(interval28<(party?15:18)||interval28>(party?25:29)||HordePolicy.Delay(true,party,true,r28) is <35 or >50||HordePolicy.Delay(false,party,true,r28) is <90 or >120)throw new Exception("interval");
   }
   var sync=new SyncWindow();sync.Begin(0);
   if(sync.StartRequest(0,false)||!sync.StartRequest(1,false)||sync.StartRequest(5,true)||sync.StartRequest(15,true)||sync.Sent!=1||!sync.Expired(25))throw new Exception("slow sync");
@@ -91,9 +91,12 @@ static class EventTests{
   }
   var odds=new EventOdds();
   if(Enumerable.Range(0,100).Count(r=>odds.Pick(r,true)==1)!=15||Enumerable.Range(0,100).Count(r=>odds.Pick(r,true)==2)!=20||Enumerable.Range(0,100).Count(r=>odds.Pick(r,false)==1)!=0)throw new Exception("odds");
+  if(Enumerable.Range(0,100).Any(x=>odds.Pick(x,true)==10||odds.Pick(x,true,false) is 1 or 10))throw new Exception("default infection map and booking");
+  for(int cap=1;cap<=18;cap++)for(int alive=0;alive<=20;alive++)if(HordePolicy.Amount(2,alive,true,false,3,true,cap)>Math.Max(0,cap-alive)||HordePolicy.Slice(9,alive,2,cap)>Math.Max(0,cap-alive))throw new Exception("custom infection limit");
+  odds.RandomHeavy=true;
   if(Enumerable.Range(0,100).Count(x=>odds.Pick(x,true)==10)!=5||Enumerable.Range(0,100).Any(x=>odds.Pick(x,true,false)==10||odds.Pick(x,false)==10))throw new Exception("heavy odds");
   foreach(bool normalOn in new[]{false,true})foreach(bool heavyOn in new[]{false,true}){
-   var flags=new EventOdds{EnableInfectedZone=normalOn,EnableHeavyInfectedZone=heavyOn};
+   var flags=new EventOdds{RandomHeavy=true,EnableInfectedZone=normalOn,EnableHeavyInfectedZone=heavyOn};
    for(int n=0;n<100;n++){
     int baseline=odds.Pick(n,true);
     if(flags.Pick(n,true)!=(baseline==1&&!normalOn||baseline==10&&!heavyOn?0:baseline))throw new Exception("infection toggle odds");
@@ -116,7 +119,7 @@ static class EventTests{
   }
   foreach(var who in new[]{lead,mate})if(offEvents.Sync(who,lead,"ABC123",false)!=0)throw new Exception("disabled Fika infection");
   Console.WriteLine("Infection switches, legacy migration, manual selection and Fika guest-first passed");
-  var heavyOdds=new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,HeavyInfectionPercent=100};
+  var heavyOdds=new EventOdds{DoubleXpPercent=0,InfectionPercent=0,CoopPercent=0,RandomHeavy=true,HeavyInfectionPercent=100};
   heavyOdds.Validate();
   var severe=new RaidEvents(heavyOdds,config);
   int outdoor=0;
@@ -167,6 +170,11 @@ static class EventTests{
    var origin=parser.DeserializeFromFile<LocationBase>(path);
    var resp=new StartLocalRaidResponseData{ServerId=map,LocationLoot=origin};
    events.Start("maptest","maptest",new(){Location=map,PlayerSide="Pmc"},resp,true);
+   if(map.StartsWith("factory")||map=="laboratory"){
+    if(events.Lookup("maptest",map)!=0||!ReferenceEquals(resp.LocationLoot,origin))throw new Exception("excluded map");
+    continue;
+   }
+   if(resp.LocationLoot.Waves.Any(w=>w.WildSpawnType.ToString().ToLowerInvariant() is not ("pmcusec" or "pmcbear"))||resp.LocationLoot.MinMaxBots.Count!=0||resp.LocationLoot.Events.Halloween2024.MinSpawnDistToPlayer!=45)throw new Exception("ordinary spawn filtering");
    var added=resp.LocationLoot.BossLocationSpawn.Skip(origin.BossLocationSpawn.Count).ToArray();
    if(added.Length==0||added[0].BossName!="infectedAssault"||added[0].BossChance!=100||added[0].BossEscortType!="infectedAssault"||added[0].BossEscortAmount!="2"||added[0].ForceSpawn==true)throw new Exception("missing initial infected "+map);
    if(added.Length>2||added.Any(x=>x.IgnoreMaxBots==true))throw new Exception("spawn limits");
@@ -217,10 +225,10 @@ static class EventTests{
    ||events.InfectionProgress(host,token22,7)!=(12,30)||events.InfectionProgress(host,token22,3)!=(12,30)
    ||events.InfectionProgress(host,"other",9)!=(0,0))throw new Exception("infection progress");
   if(HordePolicy.Amount(1,3,false,false,0)!=2||HordePolicy.Amount(2,3,false,false,0)!=5||
-     HordePolicy.Amount(1,10,true,false,3)!=0||HordePolicy.Amount(2,13,true,false,3)!=1||
+     HordePolicy.Amount(1,10,true,false,3)!=0||HordePolicy.Amount(2,15,true,false,3)!=1||
      HordePolicy.Amount(1,0,true,true,2)!=2||HordePolicy.Amount(0,0,true,false,2)!=0)throw new Exception("wave limits");
   for(int humans=1;humans<=4;humans++)for(int alive=0;alive<=16;alive++)for(int n=0;n<12;n++){
-   int cap=humans==1?8:14;
+   int cap=humans==1?10:16;
    int size=HordePolicy.Amount(humans,alive,true,false,n);
    if(size<0||size>Math.Max(0,cap-alive)||size>(humans==1?5:8))throw new Exception("dynamic wave");
   }

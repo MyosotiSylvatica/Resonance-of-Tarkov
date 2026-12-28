@@ -97,7 +97,7 @@ function entry(i){
  const base=i<34&&i!==32?book[i]:null
  const [name,desc]=perks[i].split('·')
  const badge=(location.pathname==='/en'?['Unavailable','Native, unverified','Server','Partial, unverified','Client, unverified']:['未开放','原生待验证','服务端','部分待验证','客户端待验证'])[row.status]
- return {name:base?.name||name,icon:base?.icon,detail:base?perks[i]:desc||perks[i]}
+ return {name:base?.name||name,icon:i===56?book[32]?.icon:base?.icon,detail:base?perks[i]:desc||perks[i]}
 }
 function perkInfo(i){
  const a=entry(i),title=a?.name||perks[i]
