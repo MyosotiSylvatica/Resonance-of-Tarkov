@@ -2,6 +2,8 @@
 
 ## 1.0.0 — Seasonal titles and pass navigation / 四季称号与通行证导航
 
+- Fixed the Black Division bonus crate label overlapping the third choice at Elite levels 80 and 100.
+- 修复精英轨道 80、100 级黑色军团装备箱赠品说明与第三个选项重叠的问题。
 - Each season now has its own background and accent color. The full height of every top navigation tab responds to clicks, including its underline.
 - Progress figures and counts use DIN Next LT Pro when installed. Pixel digits remain on the season banner. Adjusted Chinese, English and Russian text fitting.
 - 顶部导航整块可点，含底部高亮线。四季分别使用独立的背景和主题色。

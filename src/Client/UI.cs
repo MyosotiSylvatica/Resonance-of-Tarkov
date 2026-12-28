@@ -345,10 +345,10 @@ internal static class UI{
  }
  public static bool Hover(int x,int y,int w,int h)=>new Rect(x,y,w,h).Contains(Event.current.mousePosition);
  public static bool Hit(int x,int y,int w,int h)=>SoundFx.Click(x,y,w,h,GUI.Button(new Rect(x,y,w,h),"",GUIStyle.none));
- public static bool Small(int x,int y,int w,string text,bool selected=false){
-  Fill(x,y,w,36,Hover(x,y,w,36)?0x303a3c:0x20282c);
-  if(selected){Fill(x,y,w,36,Accent,.12f);Fill(x,y+34,w,2,Accent);}
-  Label(x,y,w,36,text,15,0xe7eadc,1);
-  return Hit(x,y,w,36);
+ public static bool Small(int x,int y,int w,string text,bool selected=false,int height=36){
+  Fill(x,y,w,height,Hover(x,y,w,height)?0x303a3c:0x20282c);
+  if(selected){Fill(x,y,w,height,Accent,.12f);Fill(x,y+height-2,w,2,Accent);}
+  Label(x,y,w,height,text,15,0xe7eadc,1);
+  return Hit(x,y,w,height);
  }
 }

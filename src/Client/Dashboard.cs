@@ -784,13 +784,15 @@ internal sealed class Dashboard {
   UI.Label(928,458,222,32,"通行证等级     "+level+" / "+l,15,level>=l?Sea:Text);
   UI.Label(1150,458,220,32,open?"轨道已开放":"需要激活精英轨道",15,open?Sea:Gold,2);
   UI.Label(928,490,442,48,k==4?(option==1?"在仓库开箱获得随机武器。另获 ":"任选一项，另获 ")+Route.At(l,lane).TC+" TC。":k==3?"直接存入账户钱包。":k==7?"Twitch 2026 赛季物资箱\n含武器、弹药等，取件后在仓库开启。":"通过系统邮件领取，保留 7 天。",15,Dim,0,false,true);
+  bool bonusCrate=lane==1&&l is 80 or 100;
+  int choiceHeight=bonusCrate?29:36;
   if(k==4)for(int i=0;i<3;i++){
-   if(UI.Small(928,542+i*40,442,(option==i?"[已选]  ":"")+(Language.English?Market.En:Market.Zh)[lane*3+i])&&!got)option=i;
+   if(UI.Small(928,542+i*(choiceHeight+4),442,(option==i?"[已选]  ":"")+(Language.English?Market.En:Market.Zh)[lane*3+i],height:choiceHeight)&&!got)option=i;
   }
   bool ok=!got&&open&&l<=level&&(k!=4||option>=0);
   ActionButton(928,670,442,got?L("已领取","Claimed"):level<l?L("等级 ","LV ")+l+L(" 解锁"," required"):!open?L("精英未激活","Elite locked"):!ok?L("请先选择","Select first"):Tx("领取所选","Claim selected","Забрать выбранное"),ok,()=>send("claim",option,l,lane),Sea);
   int done=s.GetProperty("Contracts").EnumerateArray().Count(v=>v.GetBoolean());
-  if(lane==1&&l is 80 or 100)UI.Label(928,633,442,28,L("额外赠送 · 黑色军团装备箱 ×1","Bonus · Black Division crate ×1"),15,Gold);
+  if(bonusCrate)UI.Label(928,640,442,26,Tx("额外赠送 · 黑色军团装备箱 ×1","Bonus · Black Division crate ×1","Бонус · ящик Black Division ×1"),15,Gold,1,true);
   if(!elite)ActionButton(64,681,308,(confirm==0?"确认开通":"开通精英")+"   /   "+(done>=5?"免费":"500 TC"),done>=5||balance>=500,()=>{if(confirm==0)send("elite",-1,0,0);else confirm=0;});
   UI.Label(265,646,368,30,elite?"精英轨道已激活":"精英合约   "+done+" / 5    ·    完成后免费开通",14,Dim,1);
  }
