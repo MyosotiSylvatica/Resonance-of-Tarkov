@@ -1,16 +1,16 @@
 # Resonance of Tarkov
 
-**S01 · Blockade / 封锁线** · v1.0.0 · SPT 5.0.x · Solo PvE & Fika
+**S01 · Blockade / 封锁线** · v1.0.1 · SPT 5.0.x · Solo PvE & Fika
 
-Client 1.0.0 · Server 1.0.0 / 客户端 1.0.0 · 服务端 1.0.0
+Client 1.0.1 · Server 1.0.0 / 客户端 1.0.1 · 服务端 1.0.0
 
 No extra font installation is required. Numbers use DIN Next LT Pro when available, then Segoe UI or the game font.
 
 无需安装字体。数字优先使用本机 DIN Next LT Pro，缺失时使用 Segoe UI 或游戏字体。
 
-Seasonal legend titles, three badge styles, wheel navigation and an animated wordmark. Update both components together.
+Seasonal legend titles, three badge styles, wheel navigation and an animated wordmark. Existing 1.0.0 installations only need the client update.
 
-新增四季传奇称号、三种徽章样式、滚轮翻页和动态字标。请同步更新双端。
+新增四季传奇称号、三种徽章样式、滚轮翻页和动态字标。已有 1.0.0 只需更新客户端。
 
 [English](#english) · [简体中文](#中文) · [Releases](../../releases) · [Changelog / 更新日志](CHANGELOG.md) · [Build / 编译](docs/BUILD.md)
 
@@ -26,7 +26,7 @@ Seasonal legend titles, three badge styles, wheel navigation and an animated wor
 
 ## English
 
-[1.0.0 release notes](CHANGELOG.md) · Fika live testing pending · 中 / EN / RU
+[1.0.1 release notes](CHANGELOG.md) · Fika live testing pending · 中 / EN / RU
 
 Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a personal battle pass and contribute to a campaign shared by the whole server. Play solo or work with a Fika squad, even if you extract at different times.
 
@@ -63,7 +63,7 @@ Built against SPT 5.0.0 and Fika.Core 3.0.0 on Windows. The declared SPT range i
 
 ## 中文
 
-[1.0.0 更新日志](CHANGELOG.md) · Fika 待实测 · 支持中文、英文及俄语。
+[1.0.1 更新日志](CHANGELOG.md) · Fika 待实测 · 支持中文、英文及俄语。
 
 Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能推进个人通行证，并为全服战役贡献进度。支持单人 PvE 和 Fika 小队，队友可以分批撤离。
 

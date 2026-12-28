@@ -49,7 +49,7 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
  string status="Resonance of Tarkov";
  Task<string> pending;
  JsonElement root;
- public void LateUpdate()=>RigPlugin.DrawArms();
+ public void LateUpdate(){RaidPerks.LateWeight();RigPlugin.DrawArms();}
  public void Update(){
   EventHud.Tick();RaidPerks.Tick();RigPlugin.Tick();
   if((menu||shown||reporting||shopWasOpen||ModalInput.Blocked)&&ShopOpen()){
@@ -147,6 +147,7 @@ public sealed class SeasonMenu(IntPtr ptr):MonoBehaviour(ptr){
  public void OnDisable(){shopWasOpen=false;reporting=false;ModalInput.Restore();Inspect.Clear();shown=false;}
  public void OnGUI(){
   Pulse.Draw();
+  RaidPerks.DrawProvisionTimers();
   if(!NativeRank.Visible&&!reporting&&!onResults&&(!menu||!menu.isActiveAndEnabled||!menu._playButton||!menu._playButton.gameObject.activeInHierarchy))return;
   if(shopWasOpen||ShopOpen())return;
   var matrix=GUI.matrix;int depth=GUI.depth;var tint=GUI.color;

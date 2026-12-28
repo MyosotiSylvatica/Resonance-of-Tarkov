@@ -59,9 +59,10 @@ BuildEcho Server $serverRefs @('src/Server/RaidEvents.cs','src/Server/Economy.cs
   & ./tests/rigtest281.ps1
  }
  if($Package){
-  $version='1.0.0'
+  $version='1.0.1'
+  $serverVersion='1.0.0'
   if(!(Get-Content src/Client/Client.cs -Raw).Contains('BepInPlugin("sptecho.seasons","Resonance of Tarkov","'+$version+'")') -or
-     !(Get-Content src/Server/Server.cs -Raw).Contains('Version{get;init;}=new("'+$version+'",false)')){
+     !(Get-Content src/Server/Server.cs -Raw).Contains('Version{get;init;}=new("'+$serverVersion+'",false)')){
    throw "Client/server version mismatch for $version"
   }
   $zip="artifacts/Resonance-of-Tarkov-$version.zip"

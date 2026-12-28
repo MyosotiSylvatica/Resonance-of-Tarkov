@@ -43,6 +43,16 @@ class Test{
   var paid35=Coop.Evaluate(new State(),early35,[early35,late35],3);
   var blocked35=Coop.Evaluate(new State(),late35,[early35,late35],3);
   Check(paid35.Wage==0&&paid35.Rp>0&&blocked35.Wage>0&&blocked35.Rp==0,"late Fika wages and RP isolated");
+  {
+   float lastCap=float.NaN;
+   int extra=RoleEffects.CarryBonus(0,true,false);
+   for(int frame=0;frame<120;frame++){
+    float nativeCap=frame<40?77:frame<80?82:77;
+    float observed=frame%2==0?nativeCap:lastCap;
+    lastCap=RoleEffects.Limit(observed,lastCap,extra);
+    Check(lastCap==nativeCap+30&&RoleEffects.DisplayLimit(observed,extra,lastCap)==lastCap,"Heavy perk reset and skill changes");
+   }
+  }
   Check(RoleEffects.Limit(78,float.NaN,-15)==63&&RoleEffects.Limit(63,63,-15)==63&&RoleEffects.DisplayLimit(78,-15,63)==63,"Fool signed capacity");
   var offer34=fox34.Offer("host");
   Check(offer34[0] is not (1 or 2 or 4)&&Season.Deck[1].Contains(offer34[1])&&Season.Deck[2].Contains(offer34[2])&&!fox34.PickCard("host",99),"fox34 buckets and invalid pick");

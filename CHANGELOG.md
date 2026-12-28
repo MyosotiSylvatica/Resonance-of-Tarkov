@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## 1.0.1 — Carry limit and provision timers
+
+**In-raid verification needed.** This client hotfix targets the carry limit switching between 77 and 107 kg with the weight perk. The simulated checks passed. Please test in solo or Fika raids and tell us if the limit still jumps or you notice any other issues.
+
+Health panels now show remaining time for juice pain relief (4 min) and fish regeneration (10 min) using active game effects. Please report missing icons or overlapping timers with a screenshot, resolution and active perks.
+
+Already on 1.0.0? Update only BepInEx. The server remains at 1.0.0.
+
+## 1.0.1 负重与食品增益倒计时
+
+**仍需实机验证。** 本次针对负重提升后上限在 77 和 107 kg 之间跳变的问题做了调整。模拟测试已通过，欢迎在单人或 Fika 战局中验证，遇到其他问题也请在评论区反馈。
+
+健康栏新增好果汁镇痛（4 分钟）和水手情怀回血（10 分钟）的剩余时间，跟随游戏实际效果。若图标缺失或倒计时重叠，请附上截图、分辨率和所选词条。
+
+已安装 1.0.0 的玩家只需更新 BepInEx，服务端仍为 1.0.0。
+
 ## 1.0.0 — Seasonal titles and pass navigation / 四季称号与通行证导航
 
 - Fixed the Black Division bonus crate label overlapping the third choice at Elite levels 80 and 100.

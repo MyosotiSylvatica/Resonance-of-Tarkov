@@ -48,7 +48,7 @@ internal static class RaidPerks {
   UnityEngine.Debug.Log($"[Resonance] PMC role={role} {label} {before:0.####} -> {after:0.####}");
  }
  internal static bool Recon=>role==3&&local&&local.IsYourPlayer&&local.HealthController?.IsAlive==true;
- internal static void EndRaid(){paused=null;usedDoses.Clear();lastProvision=null;initialized=false;iron=steady=false;card=role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
+ internal static void EndRaid(){nextRead=painSeconds=healSeconds=0;nextIconRead=0;paused=null;usedDoses.Clear();lastProvision=null;initialized=false;iron=steady=false;card=role=capacity=ergo=0;sprintFactor=walkFactor=1f;traced=0;Clear();}
  internal static void BeginRaid(JsonElement state){
   if(initialized)return;
   Sync(state);
@@ -177,6 +177,9 @@ internal static class RaidPerks {
     bonus=MaxBonus();
     // Never display a hypothetical raid bonus before the physics write has succeeded.
     if(body==null||applied==null||body.Pointer!=local.Physical?.Pointer)return;
+    // Inventory can refresh between the native reset and the physics postfix.
+    // Reconcile the actual limits before reading them, without firing another dirty event.
+    if(!writing&&!Matches(body))Weight(body);
     physical=body.BaseOverweightLimits.y;
     if(physical<=0||physical!=applied[0].y)return;
    }else{
@@ -256,6 +259,72 @@ internal static class RaidPerks {
    for(int i=0;i<list.Count;i++)if(list[i].Pointer==target.Pointer&&!target.Residual){target.UnPauseEffect();break;}
   }catch(Exception ex){UnityEngine.Debug.LogWarning("[Resonance] resume infection: "+ex.Message);}
  }
+ static CharacterHealthPanel raidHealth;
+ static InventoryScreenHealthPanel inventoryHealth;
+ static StaticIcons icons;
+ static float nextRead,nextIconRead;
+ static int painSeconds,healSeconds;
+ static bool timerWarning;
+ static void BindRaidHealth(CharacterHealthPanel __instance){raidHealth=__instance;}
+ static void BindInventoryHealth(InventoryScreenHealthPanel __instance){inventoryHealth=__instance;}
+ static void ReadProvisionTimers(){
+  painSeconds=healSeconds=0;
+  var world=Singleton<GameWorld>.Instance;
+  var hp=world?world.MainPlayer?.ActiveHealthController:null;
+  if(hp==null||!OwnController(hp))return;
+  var effects=hp._effects;
+  for(int i=0;i<effects.Count;i++){
+   var e=effects[i];
+   if(e==null||e.Residual||!e.Active)continue;
+   if(Has(19)&&e.TryCast<ActiveHealthController.PerkPainKillerEffect>()!=null)
+    painSeconds=Math.Max(painSeconds,Mathf.CeilToInt(e.CurStateTimeLeft));
+   else if(Has(29)&&e.TryCast<ActiveHealthController.PerkHealthRegenerationEffect>()!=null)
+    healSeconds=Math.Max(healSeconds,Mathf.CeilToInt(e.CurStateTimeLeft));
+  }
+  if(!icons&&(painSeconds>0||healSeconds>0)&&Time.unscaledTime>=nextIconRead){
+   nextIconRead=Time.unscaledTime+5f;
+   icons=Resources.FindObjectsOfTypeAll<StaticIcons>().FirstOrDefault(s=>s&&s.EffectIcons!=null&&s.StimulatorBuffSprites!=null);
+  }
+ }
+ internal static void DrawProvisionTimers(){
+  if(!initialized||Event.current.type!=EventType.Repaint||(!Has(19)&&!Has(29)))return;
+  var tint=GUI.color;
+  try{
+   bool bag=inventoryHealth&&inventoryHealth.isActiveAndEnabled;
+   if(!bag&&(inventoryScreen&&inventoryScreen.isActiveAndEnabled||!raidHealth||!raidHealth.isActiveAndEnabled))return;
+   if(Time.unscaledTime>=nextRead){nextRead=Time.unscaledTime+.25f;ReadProvisionTimers();}
+   if(painSeconds<=0&&healSeconds<=0)return;
+   var anchor=bag?inventoryHealth._silhouette:raidHealth.gameObject;
+   if(!anchor||!anchor.activeInHierarchy)return;
+   var rt=anchor.GetComponent<RectTransform>();
+   var canvas=anchor.GetComponentInParent<Canvas>();
+   if(!rt||!canvas)return;
+   var cam=canvas.rootCanvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.rootCanvas.worldCamera;
+   var pos=RectTransformUtility.WorldToScreenPoint(cam,rt.TransformPoint(new Vector3(rt.rect.xMax,rt.rect.yMax,0)));
+   int unit=Math.Max(20,Mathf.RoundToInt(Screen.height/48f));
+   int x=Mathf.Clamp((int)pos.x+(bag?-unit*3:4),0,Screen.width-unit*3);
+   int y=Mathf.Clamp(Screen.height-(int)pos.y+(bag?6:unit),0,Screen.height-unit*3);
+   void Row(int seconds,bool heal){
+    if(seconds<=0)return;
+    Sprite icon=null;
+    if(icons){
+     if(!heal)icon=icons.EffectIcons.Painkiller;
+     else if(icons.StimulatorBuffSprites.ContainsKey(EStimulatorBuffType.HealthRate))icon=icons.StimulatorBuffSprites[EStimulatorBuffType.HealthRate];
+     if(!icon)icon=icons.EffectIcons.StimulatorBuff;
+    }
+    GUI.color=Color.white;
+    UI.Fill(x,y,unit*3,unit+4,0x101719,.75f);
+    if(icon&&icon.texture){
+     var tex=icon.texture;var rect=icon.textureRect;
+     GUI.DrawTextureWithTexCoords(new Rect(x+2,y+2,unit,unit),tex,new Rect(rect.x/tex.width,rect.y/tex.height,rect.width/tex.width,rect.height/tex.height));
+    }else UI.Label(x,y,unit,unit+4,heal?"+":"Rx",unit*2/3,0xb9ef88,1);
+    UI.Label(x+unit,y,unit*2,unit+4,$"{seconds/60:00}:{seconds%60:00}",unit*2/3,0xf0f5e9,1,true);
+    y+=unit+7;
+   }
+   Row(painSeconds,false);Row(healSeconds,true);
+  }catch(Exception ex){if(!timerWarning)UnityEngine.Debug.LogWarning("[Resonance] provision timer: "+ex.Message);timerWarning=true;}
+  finally{GUI.color=tint;}
+ }
  static string lastProvision;
  static int lastFrame;
  static void Provision(ActiveHealthController __instance,EFT.InventoryLogic.Item __0){
@@ -300,6 +369,8 @@ internal static class RaidPerks {
   foreach(var show in typeof(InventoryScreen).GetMethods(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly).Where(m=>m.Name=="Show"))
    Patch(typeof(InventoryScreen),"Show",nameof(InventoryOpened),false,show.GetParameters().Select(p=>p.ParameterType).ToArray());
   Patch(typeof(InventoryScreen),"Close",nameof(InventoryClosed));
+  Patch(typeof(CharacterHealthPanel),"Show",nameof(BindRaidHealth),true);
+  Patch(typeof(InventoryScreenHealthPanel),"Show",nameof(BindInventoryHealth),true);
   Patch(typeof(HealthParametersPanel),"Show",nameof(ShowStats));
   Patch(typeof(HealthParameterPanel),"SetParameterValue",nameof(DisplayWeight));
   Patch(typeof(Physical),"get_PerkStaminaConsumptionMultiplier",nameof(Spend),true);
@@ -307,6 +378,8 @@ internal static class RaidPerks {
   Patch(typeof(EFT.InventoryLogic.Weapon),"GetDurabilityLossOnShot",nameof(Wear),true);
   Patch(typeof(PhysicalBase),"UpdateWeightLimits",nameof(Weight),true);
   Patch(typeof(PhysicalBase),"OnWeightUpdated",nameof(Weight));
+  // Keep the prefix for native calculations and restore limits reset during the update.
+  Patch(typeof(PhysicalBase),"OnWeightUpdated",nameof(WeightAfterUpdate),true);
   Patch(typeof(ActiveHealthController),"ApplyDamage",nameof(Incoming),false,new[]{typeof(EBodyPart),typeof(float),typeof(EFT.Ballistics.DamageInfo)});
   Patch(typeof(MovementContext),"ApplyMotion",nameof(Motion),false,new[]{typeof(Vector3),typeof(float)});
   Patch(typeof(EFT.Animations.ProceduralWeaponAnimation),"Shoot",nameof(Fire),false,new[]{typeof(float)});
@@ -329,6 +402,14 @@ internal static class RaidPerks {
  static void WriteLimits(PhysicalBase p,Vector2[] values){
   p.BaseOverweightLimits=values[0];p.WalkOverweightLimits=values[1];p.SprintOverweightLimits=values[2];p.WalkSpeedOverweightLimits=values[3];
  }
+ public static void LateWeight(){
+  if(!initialized||writing||body==null||applied==null||!local)return;
+  try{
+   if(local.Physical?.Pointer==body.Pointer&&!Same(body.BaseOverweightLimits,applied[0])
+      &&local.HealthController?.IsAlive==true)Weight(body);
+  }catch(Exception ex){if(!uiWarning)UnityEngine.Debug.LogWarning("[Resonance] late weight: "+ex.Message);uiWarning=true;}
+ }
+ static void WeightAfterUpdate(PhysicalBase __instance)=>Weight(__instance);
  static void Weight(PhysicalBase __instance){
   if(writing||!Mine(__instance)||role!=1&&capacity==0&&!Has(52)&&card is not (15 or 30)||Matches(__instance))return;
   int start=RoleEffects.WeightDelta(role,Has(52),false),max=MaxBonus();
@@ -390,7 +471,7 @@ internal static class RaidPerks {
    if(p!=local||body!=null&&body.Pointer!=p.Physical?.Pointer){
     Clear();local=p;observedProfile=p.Profile.Id;noise=now+rng.Next(45,101);voice=now+rng.Next(60,121);nextShake=0;
    }
-   if((Has(52)||role==1||capacity>0||card is 15 or 30)&&p.Physical!=null&&(body==null||now>=nextLimits)){
+   if((Has(52)||role==1||capacity>0||card is 15 or 30)&&p.Physical!=null&&(body==null||now>=nextLimits||applied!=null&&!Same(body.BaseOverweightLimits,applied[0]))){
     body=p.Physical;nextLimits=now+.5f;
     if(!Matches(body)){
      Weight(body);
