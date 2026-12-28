@@ -6,7 +6,7 @@
 
 Health panels now show remaining time for juice pain relief (4 min) and fish regeneration (10 min) using active game effects. Please report missing icons or overlapping timers with a screenshot, resolution and active perks.
 
-Already on 1.0.0? Update only BepInEx. The server remains at 1.0.0.
+Already on 1.0.0? Update only BepInEx. The bundled server only changes its version number.
 
 ## 1.0.1 负重与食品增益倒计时
 
@@ -14,7 +14,7 @@ Already on 1.0.0? Update only BepInEx. The server remains at 1.0.0.
 
 健康栏新增好果汁镇痛（4 分钟）和水手情怀回血（10 分钟）的剩余时间，跟随游戏实际效果。若图标缺失或倒计时重叠，请附上截图、分辨率和所选词条。
 
-已安装 1.0.0 的玩家只需更新 BepInEx，服务端仍为 1.0.0。
+已安装 1.0.0 的玩家只需更新 BepInEx，随包服务端仅同步版本号。
 
 ## 1.0.0 — Seasonal titles and pass navigation / 四季称号与通行证导航
 

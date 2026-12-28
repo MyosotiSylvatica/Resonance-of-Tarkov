@@ -2,7 +2,7 @@
 
 **S01 · Blockade / 封锁线** · v1.0.1 · SPT 5.0.x · Solo PvE & Fika
 
-Client 1.0.1 · Server 1.0.0 / 客户端 1.0.1 · 服务端 1.0.0
+Client 1.0.1 · Server 1.0.1 / 客户端 1.0.1 · 服务端 1.0.1
 
 No extra font installation is required. Numbers use DIN Next LT Pro when available, then Segoe UI or the game font.
 

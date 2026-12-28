@@ -23,15 +23,15 @@ using SPTarkov.Server.Core.Services.InRaid;
 using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Helpers.Traders;
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 namespace Echo;
 public record Metadata:IModMetadata{
  public string ModGuid{get;init;}="sptecho.seasons";
  public string Name{get;init;}="Resonance of Tarkov";
  public string Author{get;init;}="SPTEcho";
  public List<string> Contributors{get;init;}
- public SemanticVersioning.Version Version{get;init;}=new("1.0.0",false);
+ public SemanticVersioning.Version Version{get;init;}=new("1.0.1",false);
  public SemanticVersioning.Range SptVersion{get;init;}=new("~5.0.0",false);
  public bool HasPrepatcher{get;init;}
  public List<string> Incompatibilities{get;init;}
