@@ -16,6 +16,14 @@ Seasonal legend titles, three badge styles, wheel navigation and an animated wor
 
 <p align="center"><img src="docs/cover.png" width="360" alt="Resonance of Tarkov — S01 Blockade / 封锁线"></p>
 
+## Layout previews / 界面预览
+
+Offline previews with sample data. The in-game layout may differ. 下面为离线排版示意，数据为示例，实际界面以游戏为准。
+
+![Pass rewards / 通行证奖励](docs/preview100/Season-S01.png)
+![Title collection / 称号典藏](docs/preview100/Titles.png)
+![Season banners / 四季入口](docs/preview100/Season-banners.png)
+
 ## English
 
 [1.0.0 release notes](CHANGELOG.md) · Fika live testing pending · 中 / EN / RU
