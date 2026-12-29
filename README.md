@@ -1,5 +1,12 @@
 # Resonance of Tarkov
 
+**Original author / 原作者 · Echo**  
+[Original repository / 原始仓库](https://github.com/MyosotiSylvatica/Resonance-of-Tarkov) · [Forge](https://sp-mod.com/mod/3725/another-battle-pass-resonance) · [MIT License](LICENSE)
+
+Copyright (c) 2026 Echo. Forks are welcome. Keep the copyright and permission notices in copies or substantial portions of the software as required by the MIT License. To help players identify the original project, please label your fork and describe your changes.
+
+欢迎二次开发。按 MIT 许可，在软件副本或实质性部分中保留版权和许可声明。为方便玩家辨认原版，也请标明衍生版本和改动内容。
+
 **S01 · Blockade / 封锁线** · v1.0.2 · SPT 5.0.x · Solo PvE & Fika
 
 Client 1.0.2 · Server 1.0.2 / 客户端 1.0.2 · 服务端 1.0.2
