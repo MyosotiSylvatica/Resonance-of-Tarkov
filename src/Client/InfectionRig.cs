@@ -1,418 +1,1260 @@
-using SPTushonka.Reflection.Patching;
+// Resonance of Tarkov | Original author: Echo
+// Copyright (c) 2026 Echo
+// SPDX-License-Identifier: MIT
+// https://github.com/MyosotiSylvatica/Resonance-of-Tarkov
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
-using HarmonyLib;
-using UnityEngine;
-using EFT;
 using Diz.Skinning;
-using System.Collections.Generic;
+using EFT;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
+using UnityEngine;
+
 namespace Echo;
-internal static class RigPlugin{
- sealed class AmbientHook(System.Reflection.MethodBase target):ModulePatch{
-  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
-  [PatchPrefix] private static bool Prefix(){
-   try{return AllowAmbient();}
-   catch(System.Exception ex){HookErrors.Report(nameof(AmbientHook),ex);return true;}
-  }
- }
- sealed class OverlayHook(System.Reflection.MethodBase target):ModulePatch{
-  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
-  [PatchPrefix] private static void Prefix(ref float __0){
-   try{LimitVision(ref __0);}
-   catch(System.Exception ex){HookErrors.Report(nameof(OverlayHook),ex);}
-  }
- }
- sealed class SkinApplyHook(System.Reflection.MethodBase target):ModulePatch{
-  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
-  [PatchPrefix] private static void Prefix(Skin __instance,out Transform __state){
-   try{Check(__instance,out __state);}
-   catch(System.Exception ex){__state=null;HookErrors.Report(nameof(SkinApplyHook),ex);}
-  }
-  [PatchPostfix] private static void Postfix(Skin __instance,Transform __state){
-   try{Verify(__instance,__state);}
-   catch(System.Exception ex){HookErrors.Report(nameof(SkinApplyHook),ex);}
-  }
- }
- sealed class ReceiveHook(System.Reflection.MethodBase target):ModulePatch{
-  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
-  [PatchPrefix] private static void Prefix(Profile profile,bool isAI,ref bool isZombie){
-   try{Received(profile,isAI,ref isZombie);}
-   catch(System.Exception ex){HookErrors.Report(nameof(ReceiveHook),ex);}
-  }
- }
- sealed class SpawnHook(System.Reflection.MethodBase target):ModulePatch{
-  protected override System.Reflection.MethodBase GetTargetMethod()=>target;
-  [PatchPrefix] private static void Prefix(Profile profile){
-   try{Prepare(profile);}
-   catch(System.Exception ex){HookErrors.Report(nameof(SpawnHook),ex);}
-  }
- }
- static int count,logged,seen,failures,verified;
- static bool AllowAmbient()=>!EventHud.Horde.Scheduling;
- public static void Install(Client client){
-  foreach(var pair in new[]{(typeof(BotHalloweenCrowdSpawn),"DoSpawn"),(typeof(BotHalloweenWithZombies),"SpawnAction"),(typeof(BotHalloweenWithZombies),"CheckMidSessionTriggerBotsSpawn")}){
-   try{new AmbientHook(AccessTools.DeclaredMethod(pair.Item1,pair.Item2)).Enable();}
-   catch(Exception ex){Debug.LogWarning("[Resonance] ambient spawn hook "+pair.Item2+" "+ex.Message);}
-  }
-  try{new OverlayHook(AccessTools.PropertySetter(typeof(InfectionEffect),"EffectValue")).Enable();}
-  catch(Exception e){Debug.LogWarning("[Rig] infection overlay "+e.Message);}
-  if(BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey("sptecho.infectedrig")){
-   Debug.LogWarning("[Rig] standalone installed, using external rig");return;
-  }
-  try{new SkinApplyHook(AccessTools.DeclaredMethod(typeof(Skin),"ApplySkin",Type.EmptyTypes)).Enable();Debug.Log("[Rig] ApplySkin attached");}catch(Exception e){Debug.LogWarning("[Rig] ApplySkin unavailable "+e.Message);}
-  client.AddComponent<WaitFika>();
- }
- static void LimitVision(ref float __0){
-  if(EventHud.Horde.Heavy&&__0>0.22f)__0=0.22f;
- }
- public class WaitFika(IntPtr ptr):MonoBehaviour(ptr){
-  float next; int tries; bool received;
-  public void Update(){
-   if(Time.realtimeSinceStartup<next)return;next=Time.realtimeSinceStartup+2;
-   try{
-    var t=AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x=>x.GetName().Name=="Fika.Core")?.GetType("Fika.Core.Main.GameMode.HostGameController");
-    if(t!=null&&!received){
-     received=true;
-     try{
-      var reader=t.Assembly.GetType("Fika.Core.Main.Components.CoopHandler",true);
-      var queue=reader.GetMethods(AccessTools.all).Single(x=>x.Name=="QueueProfile"&&x.GetParameters().Any(p=>p.Name=="isZombie"&&p.ParameterType==typeof(bool)));
-      new ReceiveHook(queue).Enable();
-      Debug.Log("[Rig] Fika receive attached");
-     }catch(Exception e){Debug.LogWarning("[Rig] receive "+e.Message);}
-    }
-    var m=t?.GetMethods(AccessTools.all).FirstOrDefault(m=>m.Name=="CreateBot"&&m.GetParameters().Any(p=>p.Name=="profile"&&p.ParameterType==typeof(Profile)));
-    if(m!=null){new SpawnHook(m).Enable();Debug.Log("[Rig] Fika pre-sync attached");enabled=false;}
-    else if(++tries>=30){Debug.LogWarning("[Rig] Fika host hook unavailable");enabled=false;}
-   }catch(Exception e){Debug.LogWarning("[Rig] "+e.Message);enabled=false;}
-  }
- }
- static void Prepare(Profile profile)=>Fix(profile?.Info?.Settings);
- static void Received(Profile profile,bool isAI,ref bool isZombie){
-  try{
-   if(!isAI||profile==null)return;
-   var s=profile.Info?.Settings;
-   if(s==null||!IsInfected(s.Role))return;
-   if(!isZombie&&count<20)Debug.Log("[Rig] corrected Fika IsZombie for "+s.Role);
-   isZombie=true;Fix(s);
-  }catch(Exception e){Debug.LogWarning("[Rig] queue "+e.Message);}
- }
- static bool IsInfected(WildSpawnType role)=>role is WildSpawnType.infectedAssault or WildSpawnType.infectedScreamer or WildSpawnType.infectedCivil or WildSpawnType.infectedPmc or WildSpawnType.infectedLaborant;
- static void Fix(ProfileSettings s){
-  try{
-   if(s==null)return;
-   var role=s.Role.ToString().ToLowerInvariant();
-   if(!IsInfected(s.Role))return;
-   bool old=s.UseSimpleAnimator;
-   if(!old)s.UseSimpleAnimator=true;
-   if(count++<20)Debug.Log($"[Rig] {role} simple={old}->{s.UseSimpleAnimator}");
-  }catch(Exception e){Debug.LogWarning("[Rig] "+e.Message);}
- }
- // A pooled body may not have its Player or animation hierarchy during ApplySkin.
- sealed class PendingBody{
-  public Skin skin; public SkinnedMeshRenderer mesh; public float due; public int tries;
- }
- sealed class Visual {
-  public Transform bone,copy; public bool left;
- }
- sealed class Binding {
-  public SkinnedMeshRenderer mesh;
-  public Dictionary<int,Visual> slots=new();
- }
- sealed class Swing {
-  public GameObject root=new GameObject("Echo_VisualArms");
-  public List<Binding> meshes=new();
-  public Dictionary<int,Visual> bones=new();
-  public Vector3 prev; public float phase,blend;
-  public void Bind(Motion a){
-   prev=a.body.position;
-   foreach(var mesh in a.owner.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
-    if(!mesh)continue;
-    var list=mesh.bones;var b=new Binding{mesh=mesh};
-    for(int i=0;i<list.Length;i++){
-     Transform t=list[i];if(!t)continue;
-     bool l=t==a.left||t.IsChildOf(a.left);
-     if(!l&&t!=a.right&&!t.IsChildOf(a.right))continue;
-     int id=t.GetInstanceID();
-     if(!bones.TryGetValue(id,out var v)){
-      var p=new GameObject("EchoArm").transform;p.SetParent(root.transform,false);
-      p.localScale=t.lossyScale;p.SetPositionAndRotation(t.position,t.rotation);
-      bones[id]=v=new Visual{bone=t,copy=p,left=l};
-     }
-     list[i]=v.copy;b.slots[i]=v;
-    }
-    if(b.slots.Count>0){meshes.Add(b);mesh.bones=list;}
-   }
-  }
-  public void Release(){
-   foreach(var b in meshes)try{
-    if(!b.mesh)continue;
-    var list=b.mesh.bones;
-    foreach(var kv in b.slots)
-     if(kv.Key<list.Length&&list[kv.Key]==kv.Value.copy)list[kv.Key]=kv.Value.bone;
-    b.mesh.bones=list;
-   }catch(Exception e){Warn(e.Message);}
-   if(root)UnityEngine.Object.Destroy(root);
-  }
-  public bool Draw(Motion a){
-   if(!root||!a.left||!a.right||!a.body||!a.body.gameObject.activeInHierarchy||!a.owner||a.owner.HealthController?.IsAlive!=true)return false;
-   float step=Vector3.Distance(prev,a.body.position);prev=a.body.position;
-   if(step>4||Delta(a)>1f)return false;
-   phase+=step*3.6f;
-   blend=Mathf.MoveTowards(blend,a.moving?1:0,Time.deltaTime*5);
-   float angle=10*blend*Mathf.Sin(phase);
-   var axis=a.body.right;var l=a.left.position;var r=a.right.position;
-   var ql=Quaternion.AngleAxis(angle,axis);var qr=Quaternion.AngleAxis(-angle,axis);
-   foreach(var v in bones.Values){
-    if(!v.copy||!v.bone)return false;
-    var q=v.left?ql:qr;var p=v.left?l:r;
-    v.copy.SetPositionAndRotation(p+q*(v.bone.position-p),q*v.bone.rotation);
-   }
-   return true;
-  }
- }
- static float Delta(Motion a)=>Math.Max(Quaternion.Angle(a.l,a.left.localRotation),Quaternion.Angle(a.r,a.right.localRotation));
- static void Drop(Motion a){var s=a.swing;a.swing=null;s?.Release();}
- internal static void DrawArms(){
-  foreach(var a in probes.Values)if(a.swing!=null)try{
-   if(!a.swing.Draw(a))Drop(a);
-  }catch(Exception e){Drop(a);Warn(e.Message);}
- }
- static void Sample(int key,Motion a,float now,Camera cam){
-  if(!a.left||!a.right||!a.body||!a.body.gameObject.activeInHierarchy||!a.owner||a.owner.HealthController?.IsAlive==false||!IsInfected(a.owner.Profile.Info.Settings.Role)){
-   Drop(a);probes.Remove(key);return;
-  }
-  var pos=a.body.position;float d=Vector3.Distance(pos,a.pos);a.pos=pos;
-  if(d>4||Delta(a)>1){
-   Drop(a);a.travel=0;a.l=a.left.localRotation;a.r=a.right.localRotation;return;
-  }
-  if(cam&&(cam.transform.position-pos).sqrMagnitude>3600){Drop(a);a.travel=0;return;}
-  bool visible=false;
-  foreach(var top in a.tops)if(top&&top.isVisible){visible=true;break;}
-  if(!visible){
-   if(now>a.until+1)Drop(a);
-   a.travel=0;return;
-  }
-  a.moving=d>.06f;
-  if(a.moving){a.travel+=d;a.until=now+1;}else if(now>a.until)a.travel=0;
-  if(a.swing!=null&&now>a.until+2)Drop(a);
-  if(a.swing==null&&a.travel>=2&&a.moving&&a.owner.HealthController?.IsAlive==true){
-   a.swing=new Swing();a.swing.Bind(a);
-   if(audits++<32)Debug.Log($"[Rig] visual swing id={key} bones={a.swing.bones.Count} observed={a.owner.PlayerBones.IsObservedPlayer}");
-  }
- }
 
- sealed class Motion{
-  public Transform left,right,body; public Vector3 pos; public Quaternion l,r;
-  public float travel,until;public List<SkinnedMeshRenderer> tops=new();public Player owner;public Swing swing;public bool moving;
- }
- static readonly Dictionary<int,PendingBody> pending=new();
- static readonly Dictionary<int,Motion> probes=new();
- static readonly List<int> ids=new();
- static float next;static int audits;
- static void Schedule(Skin skin,SkinnedMeshRenderer mesh){
-  if(pending.Count>=128)return;
-  pending[mesh.GetInstanceID()]=new PendingBody{skin=skin,mesh=mesh,due=Time.unscaledTime+.35f};
- }
- internal static void Tick(){
-  float now=Time.unscaledTime;
-  if(now<next||pending.Count+probes.Count==0)return;
-  next=now+.25f;
-  try{
-   ids.Clear();ids.AddRange(pending.Keys);
-   int work=0;
-   foreach(int id in ids){
-    var task=pending[id];if(now<task.due)continue;
-    if(++work>4)break;
-    try{
-     if(!task.skin||!task.mesh||task.skin._skinnedMeshRenderer!=task.mesh){pending.Remove(id);continue;}
-     if(Retry(task,now)){pending.Remove(id);continue;}
-     if(++task.tries>=4){pending.Remove(id);Warn("no complete animated arm chain: "+task.mesh.name);}
-     else task.due=now+.75f;
-    }catch(Exception e){pending.Remove(id);Warn("retry "+e.Message);}
-   }
-   ids.Clear();ids.AddRange(probes.Keys);var cam=ids.Count>0?Camera.main:null;
-   foreach(int key in ids){
-    var a=probes[key];
-    try{Sample(key,a,now,cam);}catch(Exception e){Drop(a);probes.Remove(key);Warn(e.Message);}
-   }
-  }catch(Exception e){Warn("sampling "+e.Message);}
- }
- static Transform ChainRoot(Transform joint){
-  for(int i=0;joint&&i<20;i++,joint=joint.parent)if(joint.name=="Root_Joint")return joint;
-  return null;
- }
- static Transform Upper(Transform palm,string side){
-  string wanted="Base Human"+side+"Upperarm";
-  for(int depth=0;palm&&depth<9;depth++,palm=palm.parent)if(palm.name==wanted)return palm;
-  return null;
- }
- static bool Retry(PendingBody task,float now){
-  var skin=task.skin;var mesh=task.mesh;
-  var sk=skin._skeleton;if(!sk)return false;
-  Player owner=sk.GetComponentInParent<Player>();
-  if(!owner)owner=mesh.GetComponentInParent<Player>();
-  if(!owner||!owner.gameObject.activeInHierarchy||owner.IsYourPlayer)return false;
-  var settings=owner.Profile?.Info?.Settings;
-  if(settings==null)return false;
-  if(!IsInfected(settings.Role))return true;
-  var pb=owner.PlayerBones;var arms=pb?.Upperarms;
-  if(!pb)return false;
-  var firstArm=Upper(pb.LeftPalm,"L");var secondArm=Upper(pb.RightPalm,"R");
-  if(!firstArm||!secondArm){
-   if(arms==null||arms.Length!=2||!arms[0]||!arms[1])return false;
-   firstArm=arms[0];secondArm=arms[1];
-  }
-  var root=ChainRoot(firstArm);
-  if(!root||root!=ChainRoot(secondArm)||!root.gameObject.activeInHierarchy)return false;
-  var paths=skin._bonePaths;var bound=mesh.bones;
-  if(paths==null||bound==null||paths.Length!=bound.Length)return false;
-  for(int mode=0;mode<2;mode++){
-   bool complete=true,first=false,second=false;
-   var refs=new Transform[paths.Length];
-   for(int i=0;i<paths.Length;i++){
-    var bone=Resolve(root,mode==0?paths[i]:FullPath(paths[i]));
-    if(!bone){complete=false;break;}
-    refs[i]=bone;first|=bone==firstArm;second|=bone==secondArm;
-   }
-   if(!complete||!first||!second)continue;
-   string pivotPath=skin._rootBonePath;
-   var pivot=Resolve(root,mode==0?pivotPath:FullPath(pivotPath));
-   if(!string.IsNullOrEmpty(pivotPath)&&!pivot)continue;
-   int changed=0;
-   for(int i=0;i<refs.Length;i++)if(bound[i]!=refs[i]){bound[i]=refs[i];changed++;}
-   if(changed>0)mesh.bones=bound;
-   if(pivot&&mesh.rootBone!=pivot){mesh.rootBone=pivot;changed++;}
-   int id=owner.GetInstanceID();
-   if(verified++<36)Debug.Log($"[Rig] animated arms id={id} lod={mesh.name} extended={mode==1} corrected={changed} observed={pb.IsObservedPlayer}");
-   if(!probes.ContainsKey(id)&&probes.Count<128)probes[id]=new Motion{owner=owner,left=firstArm,right=secondArm,body=owner.transform,pos=owner.transform.position,l=firstArm.localRotation,r=secondArm.localRotation,until=now+1};
-   if(probes.TryGetValue(id,out var probe)&&!probe.tops.Contains(mesh))probe.tops.Add(mesh);
-   return true;
-  }
-  return false;
- }
- static bool InfectedMesh(string label)=>!string.IsNullOrEmpty(label)&&(label.Contains("zombie",StringComparison.OrdinalIgnoreCase)||label.Contains("infected",StringComparison.OrdinalIgnoreCase));
- static void Warn(string text){if(failures++<24)Debug.LogWarning("[Rig] "+text);}
- static bool Zombie(SkinnedMeshRenderer mesh)=>mesh&&(InfectedMesh(mesh.name)||InfectedMesh(mesh.sharedMesh?.name));
- static string FullPath(string path){
-  if(string.IsNullOrEmpty(path))return path;
-  path=path.Replace("HumanPelvis/Base HumanSpine2","HumanPelvis/Base HumanSpine1/Base HumanSpine2");
-  foreach(string side in new[]{"L","R"}){
-   path=path.Replace("HumanSpine3/Base Human"+side+"Collarbone","HumanSpine3/Base HumanRibcage/Base Human"+side+"Collarbone")
-    .Replace("Human"+side+"Forearm1/Base Human"+side+"Palm","Human"+side+"Forearm1/Base Human"+side+"Forearm2/Base Human"+side+"Forearm3/Base Human"+side+"Palm");
-  }
-  return path;
- }
- static Transform Resolve(Transform root,string path){
-  if(string.IsNullOrEmpty(path))return null;
-  if(path=="Root_Joint")return root;
-  return path.StartsWith("Root_Joint/",StringComparison.Ordinal)?root.Find(path.Substring(11)):null;
- }
- // Keep every renderer on the same hierarchy, including the pelvis and root.
- static bool Exact(Skin skin,SkinnedMeshRenderer mesh,out Transform resolved){
-  resolved=null;
-  var paths=skin._bonePaths;var skeleton=skin._skeleton;
-  if(paths==null||paths.Length==0||!skeleton||skeleton.Bones==null)return false;
-  var owner=skeleton.GetComponentInParent<Player>();
-  if(!owner)return false;
-  Transform chosen=null;
-  foreach(var root in owner.GetComponentsInChildren<Transform>(true)){
-   if(!root||root.name!="Root_Joint"||!root.gameObject.activeInHierarchy)continue;
-   if(!root.Find("Base HumanPelvis/Base HumanSpine2/Base HumanSpine3/Base HumanLCollarbone")||
-      !root.Find("Base HumanPelvis/Base HumanSpine2/Base HumanSpine3/Base HumanRCollarbone"))continue;
-   if(!string.IsNullOrEmpty(skin._rootBonePath)&&!Resolve(root,skin._rootBonePath))continue;
-   bool complete=true;
-   for(int i=0;i<paths.Length;i++)if(!Resolve(root,paths[i])){complete=false;break;}
-   if(!complete)continue;
-   if(chosen&&chosen!=root){Warn("multiple complete zombie hierarchies: "+mesh.name);return false;}
-   chosen=root;
-  }
-  if(!chosen)return false;
-  var bones=skeleton.Bones;
-  // Do not overwrite shared keys used by unrelated skins. Verify replaces renderer bindings locally.
-  for(int i=-1;i<paths.Length;i++){
-   var path=i<0?skin._rootBonePath:paths[i];
-   if(!string.IsNullOrEmpty(path)&&(!bones.ContainsKey(path)||!bones[path]))bones[path]=Resolve(chosen,path);
-  }
-  resolved=chosen;return true;
- }
- static void Verify(Skin __instance,Transform __state){
-  try{
-   var mesh=__instance._skinnedMeshRenderer;if(!Zombie(mesh))return;
-   if((mesh.name+" "+mesh.sharedMesh?.name).IndexOf("top",StringComparison.OrdinalIgnoreCase)>=0)Schedule(__instance,mesh);
-   var paths=__instance._bonePaths;var bones=__instance._skeleton?.Bones;
-   if(paths==null||paths.Length==0||bones==null)return;
-   var bound=mesh.bones;
-   if(bound==null||bound.Length!=paths.Length){Warn("renderer bone count mismatch "+mesh.name);return;}
-   var root=__state;
-   if(!root){
-    // Retry tops after PlayerBones initialization.
-    return;
-   }
-   var pivot=Resolve(root,__instance._rootBonePath);
-   if(!string.IsNullOrEmpty(__instance._rootBonePath)&&!pivot)return;
-   bool changed=false;
-   for(int i=0;i<paths.Length;i++){
-    var match=Resolve(root,paths[i]);
-    if(!match){Warn("incomplete chain "+mesh.name+" "+paths[i]);return;}
-    if(bound[i]!=match){bound[i]=match;changed=true;}
-   }
-   if(changed)mesh.bones=bound;
-   if(pivot&&mesh.rootBone!=pivot)mesh.rootBone=pivot;
-   if(verified++<12)Debug.Log("[Rig] full hierarchy "+mesh.name+" joints="+paths.Length+" rebound="+changed);
-  }catch(Exception e){Warn("verify "+e.Message);}
- }
- static void Check(Skin __instance,out Transform __state){
-  __state=null;
-  try{
-   var mesh=__instance._skinnedMeshRenderer;
-   if(!mesh)return;
-   var label=mesh.name;
-   if(!InfectedMesh(label)){
-    label=mesh.sharedMesh?.name;
-    if(string.IsNullOrEmpty(label)||!InfectedMesh(label))return;
-   }
-   var bones=__instance._skeleton?.Bones;var paths=__instance._bonePaths;if(bones==null||paths==null)return;
-   try{if(Exact(__instance,mesh,out __state))return;}catch(Exception ex){Warn("hierarchy lookup "+ex.Message);}
-   if(seen++<8)Debug.Log($"[Rig] binding {label} paths={paths.Length} bones={bones.Count}");
-   Dictionary<string,Transform> aliases=null;
-   for(int i=-1;i<paths.Length;i++){
-    string path=i<0?__instance._rootBonePath:paths[i];
-    if(string.IsNullOrEmpty(path)||bones.ContainsKey(path)&&bones[path])continue;
-    string leaf=path.Split('/').Last();
-    if(leaf.Length<3)return;
-    Transform found=null;
-    var it=bones.GetEnumerator();
-    while(it.MoveNext()){
-     var entry=it.Current;
-     if(!entry.Value||entry.Value.name!=leaf)continue;
-     if(found&&found!=entry.Value){if(failures++<24)Debug.LogWarning("[Rig] ambiguous "+path);return;}
-     found=entry.Value;
+internal static class RigPlugin
+{
+    sealed class MapHook(MethodBase target) : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        static void Prefix(
+            BotsController __instance,
+            JsonType.LocationSettings.Location.BotLocationEvents __12
+        )
+        {
+            RaidMapAudit.Events(__12);
+            try
+            {
+                mapOwner = __instance.Pointer;
+                mapConfig = __12?.Halloween2024;
+                spawnOwner = IntPtr.Zero;
+            }
+            catch (Exception e)
+            {
+                mapConfig = null;
+                ProbeError(e);
+            }
+        }
     }
-    if(!found){
-     if(failures++<24){
-      var audit=bones.GetEnumerator();var spine=new List<string>();
-      while(audit.MoveNext()&&spine.Count<6)if(audit.Current.Key.EndsWith("Spine3")||audit.Current.Key.EndsWith("Spine2")||audit.Current.Key.EndsWith("Pelvis"))spine.Add(audit.Current.Key);
-      Debug.LogWarning("[Rig] missing "+path+" on "+label+" skeleton="+bones.Count+" spine="+string.Join(" | ",spine));
-     }
-     return;
+
+    static IntPtr mapOwner,
+        spawnOwner;
+    static JsonType.LocationSettings.Location.BotHalloween2024 mapConfig;
+
+    sealed class SpawnHook(MethodBase target) : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        static void Prefix(BotHalloweenWithZombies __instance)
+        {
+            try
+            {
+                spawnOwner = __instance.Pointer;
+                if (nativeCalls++ < 8)
+                    Debug.Log("[RigProbe] native SpawnAction entered");
+            }
+            catch (Exception e)
+            {
+                ProbeError(e);
+            }
+        }
     }
-    (aliases??=new())[path]=found;
-   }
-   if(aliases==null)return;
-   foreach(var kv in aliases)bones[kv.Key]=kv.Value;
-   if(logged++<12)Debug.Log("[Rig] "+mesh.name+" matched original bone names: "+aliases.Count);
-  }catch(Exception e){if(failures++<24)Debug.LogWarning("[Rig] "+e.Message);}
- }
+
+    public static void ForgetMap()
+    {
+        RaidZombiePool.Forget();
+        RaidMapAudit.Clear();
+        auditOwner = IntPtr.Zero;
+        mapConfig = null;
+        mapOwner = spawnOwner = IntPtr.Zero;
+    }
+
+    static CrowdClock clock = new();
+
+    static void InspectClock(BotHalloweenCrowdSpawn c, Player player, int infected)
+    {
+        var timer = c._spawnerPeriodicAction;
+        if (timer == null)
+        {
+            if (Time.time < nextWarning)
+                return;
+            nextWarning = Time.time + 30;
+            Debug.LogWarning("[CrowdClock] missing timer");
+            return;
+        }
+        float before = timer._nextAction;
+        bool due = clock.Due(before, Time.time);
+        if (clock.kicks < 3 && (due || Time.time >= nextWarning))
+        {
+            nextWarning = Time.time + 30;
+            Debug.Log(
+                $"[CrowdClock] next={before:F2} period={timer._preiod:F2} callback={timer._callback != null} overdueUnchanged={due} now={Time.time:F2}"
+            );
+        }
+        if (
+            !due
+            || timer._callback == null
+            || player.HealthController?.IsAlive != true
+            || c._playersInfo == null
+        )
+            return;
+
+        int start = checks;
+        try
+        {
+            c.ManualUpdate();
+        }
+        finally
+        {
+            clock.Result(timer._nextAction, Time.time);
+        }
+        if (clock.kicks <= 3 || clock.kicks % 12 == 0)
+            Debug.Log(
+                $"[CrowdClock] update next={timer._nextAction:F2} checksDelta={checks - start} tracked={c._playersInfo.Count}"
+            );
+        if (
+            crowdCalls != 0
+            || infected > 1
+            || c._playersInfo.Count != 0
+            || c.CalcBotsCanSpawnedPerCrowd() <= 0
+        )
+            return;
+        if (
+            checks == start
+            && timer._nextAction == before
+            && !clock.checkedOnce
+            && crowdCalls == 0
+            && c._playersInfo.Count == 0
+        )
+        {
+            clock.checkedOnce = true;
+            c.CheckSpawn();
+            Debug.Log(
+                $"[CrowdClock] single check tracked={c._playersInfo.Count} calls={crowdCalls}"
+            );
+        }
+        if (clock.registered || crowdCalls != 0 || c._playersInfo.Count != 0 || clock.kicks < 2)
+            return;
+        clock.registered = true;
+        var info = c.GetPlayerCrowdSpawnInfo(player.Cast<IPlayer>());
+        Debug.Log(
+            $"[CrowdClock] native player lookup tracked={c._playersInfo.Count} pending={info?.spawnsRemains} next={info?.nextSpawnsTime}"
+        );
+    }
+
+    static float nextAudit,
+        nextTick,
+        nextWarning;
+    static int lastInfected;
+    static int checks,
+        crowdCalls;
+
+    sealed class CrowdProbe(MethodBase target) : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        static void Prefix(BotHalloweenCrowdSpawn __instance)
+        {
+            if (__instance.Pointer == auditOwner)
+                checks++;
+        }
+    }
+
+    static IntPtr auditOwner;
+
+    public static void AuditCrowd(float now, int kind)
+    {
+        if (now < nextTick)
+            return;
+        nextTick = now + 1;
+        try
+        {
+            var w = Comfort.Common.Singleton<GameWorld>.Instance;
+            var z = Comfort
+                .Common
+                .Singleton<IBotGame>
+                .Instance
+                ?.BotsController
+                ?.EventsController
+                ?.BotHalloweenWithZombies;
+            var c = z?._crowdSpawn;
+            if (!w || !w.MainPlayer || c == null)
+                return;
+            var cfg = c._halloweenConfig;
+            if (
+                !z._isInited
+                || cfg == null
+                || cfg.InfectionPercentage <= 0
+                || kind is not (1 or 10)
+            )
+                return;
+            if (auditOwner != IntPtr.Zero && auditOwner != c.Pointer)
+                return;
+            auditOwner = c.Pointer;
+            if (now < nextAudit)
+            {
+                InspectClock(c, w.MainPlayer, lastInfected);
+                return;
+            }
+            nextAudit = now + 15;
+            var key = w.MainPlayer.ProfileId;
+            var info =
+                c._playersInfo != null && c._playersInfo.ContainsKey(key)
+                    ? c._playersInfo[key]
+                    : null;
+            var players = w.AllAlivePlayersList;
+            int scav = 0,
+                infected = 0,
+                other = 0;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var p = players[i];
+                if (!p || !p.IsAI)
+                    continue;
+                var role = p.Profile?.Info?.Settings?.Role;
+                if (role == WildSpawnType.assault)
+                    scav++;
+                else if (
+                    role?.ToString().StartsWith("infected", StringComparison.OrdinalIgnoreCase)
+                    == true
+                )
+                    infected++;
+                else
+                    other++;
+            }
+
+            lastInfected = infected;
+            InspectClock(c, w.MainPlayer, infected);
+            Debug.Log(
+                $"[CrowdProbe] kind={kind} infected={infected} assault={scav} otherAI={other} checks={checks} doSpawn={crowdCalls} pursuits={c._activePursuits?.Count} capacity={c.CalcBotsCanSpawnedPerCrowd()} tracked={c._playersInfo?.Count} pending={info?.spawnsRemains} next={info?.nextSpawnsTime} gameTime={Time.time:F1} cooldown={cfg.CrowdCooldownPerPlayerSec} blockRadius={cfg.CrowdAttackBlockRadius} limit={cfg.CrowdsLimit} mid={z._midSessionSpawned}"
+            );
+        }
+        catch (Exception e)
+        {
+            ProbeError(e);
+        }
+    }
+
+    static bool tried,
+        done;
+    static float nextCheck,
+        deadline;
+
+    public static void ArmNative(float now)
+    {
+        clock = new();
+        auditOwner = IntPtr.Zero;
+        checks = crowdCalls = 0;
+        lastInfected = 0;
+        nextWarning = 0;
+        nextTick = nextAudit = now + 6;
+        tried = done = false;
+        nextCheck = now + 3;
+        deadline = now + 30;
+    }
+
+    public static void NativeStep(float now, int kind, bool owner, string ticket)
+    {
+        if (done || now < nextCheck)
+            return;
+        nextCheck = now + 1;
+        if (now > deadline)
+        {
+            done = true;
+            Debug.LogWarning("[Resonance] Halloween controller unavailable");
+            return;
+        }
+        try
+        {
+            var world = Comfort.Common.Singleton<GameWorld>.Instance;
+            if (!world || !world.MainPlayer || world.MainPlayer.HealthController?.IsAlive != true)
+                return;
+            var bots = Comfort.Common.Singleton<IBotGame>.Instance?.BotsController;
+            var events = bots?.EventsController;
+            if (events == null || bots.BotSpawner == null || bots.Bots == null)
+                return;
+            var z = events.BotHalloweenWithZombies;
+            var config =
+                bots.Pointer == mapOwner && mapConfig != null ? mapConfig : z?._halloweenConfig;
+            Debug.Log(
+                $"[MapAudit] activation kind={kind} authority={owner} ticket={!string.IsNullOrWhiteSpace(ticket)} ownerMatches={bots.Pointer == mapOwner} captured={mapConfig?.InfectionPercentage} controller={z?._halloweenConfig?.InfectionPercentage} selected={config?.InfectionPercentage}"
+            );
+            if (
+                config == null
+                || !NativeRaidPolicy.Eligible(kind, owner, ticket, config.InfectionPercentage)
+            )
+            {
+                done = true;
+                Debug.LogWarning("[Resonance] Halloween missing positive map config, skipped");
+                return;
+            }
+            if (!tried)
+            {
+                tried = true;
+                bool attach = z == null;
+                if (attach)
+                {
+                    z = new BotHalloweenWithZombies(events, bots.Bots, bots.BotSpawner, config);
+                    events._BotHalloweenWithZombies_k__BackingField = z;
+                }
+                Debug.Log(
+                    $"[Resonance] Halloween raid-only attached={attach} intensity={config.InfectionPercentage} initialized={z._isInited}"
+                );
+                if (!z._isInited)
+                    z.Activate();
+                nextCheck = now + 5;
+                return;
+            }
+            if (z == null || !z._isInited || z._crowdSpawn == null)
+            {
+                done = true;
+                Debug.LogWarning("[Resonance] Halloween not ready after activation");
+                return;
+            }
+            // A full infection event has its own opening and timed waves.
+            if (kind == 10 && config.InfectionPercentage >= 100)
+            {
+                done = true;
+                Debug.Log("[Resonance] native heavy timeline, no forced SpawnAction");
+                return;
+            }
+            if (!NativeRaidPolicy.Request(done, spawnOwner == z.Pointer, false))
+            {
+                done = true;
+                Debug.Log("[Resonance] Halloween already spawning");
+                return;
+            }
+            var players = world.AllAlivePlayersList;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var p = players[i];
+                if (
+                    p
+                    && p.IsAI
+                    && p.Profile?.Info?.Settings?.Role
+                        is WildSpawnType.infectedAssault
+                            or WildSpawnType.infectedCivil
+                            or WildSpawnType.infectedLaborant
+                            or WildSpawnType.infectedPmc
+                )
+                {
+                    done = true;
+                    Debug.Log("[Resonance] Halloween ordinary infected already present");
+                    return;
+                }
+            }
+            done = true;
+            Debug.Log("[Resonance] Halloween requesting one native SpawnAction");
+            z.SpawnAction();
+        }
+        catch (Exception e)
+        {
+            done = true;
+            Debug.LogWarning("[Resonance] Halloween activation failed " + e.Message);
+        }
+    }
+
+    sealed class AmbientHook(System.Reflection.MethodBase target) : ModulePatch
+    {
+        protected override System.Reflection.MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        private static void Prefix()
+        {
+            crowdCalls++;
+            if (nativeCalls++ < 8)
+                Debug.Log("[RigProbe] native crowd DoSpawn");
+        }
+    }
+
+    sealed class OverlayHook(System.Reflection.MethodBase target) : ModulePatch
+    {
+        protected override System.Reflection.MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        private static void Prefix(ref float __0)
+        {
+            try
+            {
+                LimitVision(ref __0);
+            }
+            catch (System.Exception ex)
+            {
+                HookErrors.Report(nameof(OverlayHook), ex);
+            }
+        }
+    }
+
+    sealed class SkinApplyHook(System.Reflection.MethodBase target) : ModulePatch
+    {
+        protected override System.Reflection.MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        private static void Prefix(Skin __instance, out Transform __state)
+        {
+            try
+            {
+                Check(__instance, out __state);
+            }
+            catch (System.Exception ex)
+            {
+                __state = null;
+                HookErrors.Report(nameof(SkinApplyHook), ex);
+            }
+        }
+    }
+
+    sealed class ReceiveHook(System.Reflection.MethodBase target) : ModulePatch
+    {
+        protected override System.Reflection.MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        private static void Prefix(Profile profile, bool isAI, ref bool isZombie)
+        {
+            try
+            {
+                Received(profile, isAI, ref isZombie);
+            }
+            catch (System.Exception ex)
+            {
+                HookErrors.Report(nameof(ReceiveHook), ex);
+            }
+        }
+    }
+
+    static int created,
+        queued,
+        probeErrors;
+
+    sealed class HostProbe(MethodBase target) : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        private static void Prefix(Profile profile)
+        {
+            try
+            {
+                var s = profile?.Info?.Settings;
+                if (s != null && IsInfected(s.Role) && created++ < 24)
+                    Debug.Log(
+                        $"[RigProbe] host before create role={s.Role} simple={s.UseSimpleAnimator}"
+                    );
+            }
+            catch (Exception e)
+            {
+                ProbeError(e);
+            }
+        }
+    }
+
+    static void ProbeError(Exception e)
+    {
+        if (probeErrors++ < 3)
+            Debug.LogWarning("[RigProbe] " + e.Message);
+    }
+
+    static float nextSample,
+        until,
+        previousTime;
+    static int samples,
+        attempts;
+    static Player focus;
+    static Vector3 previousPos;
+    static readonly Dictionary<int, int> bursts = new();
+    static readonly string[] names =
+    {
+        "Pelvis",
+        "Spine2",
+        "Spine3",
+        "Neck",
+        "Head",
+        "LCollarbone",
+        "RCollarbone",
+        "LUpperarm",
+        "RUpperarm",
+        "LForearm1",
+        "RForearm1",
+        "LForearm2",
+        "RForearm2",
+        "LPalm",
+        "RPalm",
+        "LThigh1",
+        "RThigh1",
+        "LCalf",
+        "RCalf",
+        "LFoot",
+        "RFoot",
+        "LDigit11",
+        "LDigit12",
+        "LDigit13",
+        "LDigit21",
+        "LDigit22",
+        "LDigit23",
+        "LDigit41",
+        "LDigit42",
+        "LDigit43",
+        "RDigit11",
+        "RDigit12",
+        "RDigit13",
+        "RDigit21",
+        "RDigit22",
+        "RDigit23",
+        "RDigit41",
+        "RDigit42",
+        "RDigit43",
+    };
+    static readonly (SkinnedMeshRenderer mesh, Transform bone, string joint)[] joints = new (
+        SkinnedMeshRenderer,
+        Transform,
+        string
+    )[names.Length];
+    static readonly Quaternion[] previous = new Quaternion[names.Length],
+        relative = new Quaternion[names.Length];
+    static readonly bool[] valid = new bool[names.Length];
+    static readonly int[] quotas =  { 24, 72, 48 },
+        used = new int[3];
+    static int skinAudits,
+        initAudits;
+    static int lastGrip,
+        gripPlayer;
+    static Vector3 lastOffset;
+    static Quaternion lastRotation;
+    public static bool NativeAudit => mapConfig?.InfectionPercentage > 0;
+    public static bool SampleComplete => samples >= 144 || (!focus && attempts >= 90);
+
+    static void ReleaseFocus()
+    {
+        focus = null;
+        lastGrip = gripPlayer = 0;
+        Array.Clear(joints, 0, joints.Length);
+        Array.Clear(valid, 0, valid.Length);
+    }
+
+    public static void ResetProbe()
+    {
+        ReleaseFocus();
+        bursts.Clear();
+        Array.Clear(used, 0, used.Length);
+        initAudits =
+            skinAudits =
+            nativeCalls =
+            created =
+            queued =
+            samples =
+            attempts =
+            probeErrors =
+                0;
+        nextSample = 0;
+    }
+
+    static string Chain(Transform t)
+    {
+        var path = "";
+        for (int depth = 0; t && depth < 18; depth++, t = t.parent)
+        {
+            var n = t.name;
+            path = n.Replace("Base Human", "") + (path == "" ? "" : "/" + path);
+            if (n == "Root_Joint")
+                return t.GetInstanceID() + ":" + path;
+        }
+        return "?:" + path;
+    }
+
+    // Observe the hierarchy before Player.Init and again after rendering.
+    // Neither probe modifies transforms, items or the animation controller.
+    sealed class InitAudit(MethodBase target) : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() => target;
+
+        [PatchPrefix]
+        static void Prefix(Player __instance, Profile __4)
+        {
+            try
+            {
+                var s = __4?.Info?.Settings;
+                if (!__instance || s == null || !IsInfected(s.Role) || initAudits++ >= 32)
+                    return;
+                var chains = new List<string>();
+                foreach (var t in __instance.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t && t.name is "Base HumanRUpperarm" or "Base HumanRCalf")
+                        chains.Add(
+                            (t.gameObject.activeInHierarchy ? "active=" : "inactive=") + Chain(t)
+                        );
+                }
+                Debug.Log(
+                    $"[InitAudit] id={__instance.GetInstanceID()} object={__instance.gameObject.GetInstanceID()} type={__instance.GetIl2CppType().Name} role={s.Role} requested={s.UseSimpleAnimator} actual={__instance.UsedSimplifiedSkeleton} paths={string.Join(";", chains)}"
+                );
+            }
+            catch (Exception e)
+            {
+                ProbeError(e);
+            }
+        }
+    }
+
+    static void Grip(Player p)
+    {
+        try
+        {
+            var hands = p.HandsController;
+            var bones = p.PlayerBones;
+            var palm = bones?.RightPalm;
+            var tool = hands?.HandsHierarchy?.Self;
+            if (!palm || !tool)
+            {
+                lastGrip = 0;
+                return;
+            }
+            int key = tool.GetInstanceID(),
+                id = p.GetInstanceID();
+            bool changed = lastGrip == 0 || lastGrip != key || gripPlayer != id;
+            var inv = Quaternion.Inverse(palm.rotation);
+            var offset = inv * (tool.position - palm.position);
+            var rotation = inv * tool.rotation;
+            if (changed)
+            {
+                var mount = bones.WeaponMeleeRoot;
+                var mesh = joints[14].bone;
+                Debug.Log(
+                    $"[GripAudit] id={id} hand={hands.GetIl2CppType().Name} item={hands.Item?.StringTemplateId} playerPalm={palm.GetInstanceID()} meshPalm={(mesh ? mesh.GetInstanceID() : 0)} palmPath={Chain(palm)} meleePath={Chain(mount)} toolPath={Chain(tool)} animator={p.EnabledAnimators}"
+                );
+            }
+            else
+            {
+                Debug.Log(
+                    $"[GripDelta] id={id} state={p.CurrentStateName} tool={key} dist={offset.magnitude:F3} shift={Vector3.Distance(offset, lastOffset):F3} angle={Quaternion.Angle(rotation, lastRotation):F2}"
+                );
+            }
+            lastGrip = key;
+            gripPlayer = id;
+            lastOffset = offset;
+            lastRotation = rotation;
+        }
+        catch (Exception e)
+        {
+            lastGrip = 0;
+            ProbeError(e);
+        }
+    }
+
+    static void BindVisible(Player p)
+    {
+        var conflicts = 0;
+        var meshes = new List<string>();
+        foreach (var mesh in p.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+        {
+            if (!mesh || !mesh.enabled || !mesh.isVisible)
+                continue;
+            var label = mesh.name;
+            if (
+                !InfectedMesh(label)
+                && label.IndexOf("Civilian", StringComparison.OrdinalIgnoreCase) < 0
+            )
+                continue;
+            var bones = mesh.bones;
+            if (bones == null)
+                continue;
+            meshes.Add(label);
+            foreach (var bone in bones)
+            {
+                if (!bone)
+                    continue;
+                var name = bone.name;
+                if (!name.StartsWith("Base Human", StringComparison.Ordinal))
+                    continue;
+                int index = Array.IndexOf(names, name.Substring(10));
+                if (index < 0)
+                    continue;
+                if (!joints[index].bone)
+                    joints[index] = (mesh, bone, names[index]);
+                else if (joints[index].bone != bone)
+                    conflicts++;
+            }
+        }
+        if (meshes.Count == 0)
+            return;
+        var paths = new List<string>();
+        foreach (int j in new[] { 4, 7, 8, 13, 14, 19, 20 })
+        {
+            var t = joints[j].bone;
+            if (t)
+                paths.Add(Chain(t));
+        }
+        Debug.Log(
+            $"[BodyAudit] id={p.GetInstanceID()} type={p.GetIl2CppType().Name} requested={p.Profile.Info.Settings.UseSimpleAnimator} actual={p.UsedSimplifiedSkeleton} object={p.gameObject.name} conflicts={conflicts} meshes={string.Join(",", meshes)} chains={string.Join(";", paths)}"
+        );
+    }
+
+    static int Bucket(Player p)
+    {
+        var state = p.CurrentStateName.ToString();
+        if (state.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0)
+            return 0;
+        if (
+            state.IndexOf("Move", StringComparison.OrdinalIgnoreCase) >= 0
+            || state.IndexOf("Run", StringComparison.OrdinalIgnoreCase) >= 0
+            || state.IndexOf("Sprint", StringComparison.OrdinalIgnoreCase) >= 0
+        )
+            return 1;
+        return 2;
+    }
+
+    static string Decision(Player p)
+    {
+        try
+        {
+            var brain = p.AIData?.BotOwner?.Brain?.BaseBrain;
+            return brain?.TryCast<InfectedLayersStrategy>()?.CurrentZombieMode.ToString()
+                ?? brain?.TryCast<InfectedScreamerLayersStrategy>()?.CurrentZombieMode.ToString()
+                ?? "n/a";
+        }
+        catch
+        {
+            return "n/a";
+        }
+    }
+
+    static string Phase(Player p)
+    {
+        try
+        {
+            var animator = p.BodyAnimatorCommon;
+            if (animator == null || animator.layerCount < 1)
+                return "n/a";
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            return $"{animator.enabled}/{state.fullPathHash}/{state.normalizedTime:F3}";
+        }
+        catch
+        {
+            return "n/a";
+        }
+    }
+
+    public static void Sample(Player candidate, float now)
+    {
+        if (SampleComplete || now < nextSample)
+            return;
+        try
+        {
+            if (focus && (now >= until || focus.HealthController?.IsAlive != true))
+                ReleaseFocus();
+            if (!focus)
+            {
+                if (
+                    !candidate
+                    || candidate.Profile?.Info?.Settings is not { } settings
+                    || !IsInfected(settings.Role)
+                )
+                    return;
+                var world = Comfort.Common.Singleton<GameWorld>.Instance;
+                if (
+                    !world
+                    || !world.MainPlayer
+                    || (candidate.Position - world.MainPlayer.Position).sqrMagnitude > 45 * 45
+                )
+                    return;
+                int bucket = Bucket(candidate);
+                if (used[bucket] >= quotas[bucket])
+                    return;
+                int key = candidate.GetInstanceID();
+                int burstKey = unchecked(key * 3 + bucket);
+                if (bursts.TryGetValue(burstKey, out int n) && n >= 4)
+                    return;
+                attempts++;
+                nextSample = now + .5f;
+                ReleaseFocus();
+                BindVisible(candidate);
+                if (!joints.Any(x => x.bone != null))
+                    return;
+                bursts[burstKey] = n + 1;
+                focus = candidate;
+                until = now + 2.1f;
+                previousPos = candidate.Position;
+                previousTime = now;
+                var upper = focus.PlayerBones?.Upperarms;
+                var links = joints.Select(x =>
+                    !x.bone ? "-" : $"{x.mesh.name}/{x.joint}/{x.bone.GetInstanceID()}"
+                );
+                Debug.Log(
+                    $"[MotionStudy] id={key} visible={string.Join(";", links)} playerUpper={(upper?.Length > 0 ? upper[0]?.GetInstanceID() : null)}/{(upper?.Length > 1 ? upper[1]?.GetInstanceID() : null)}"
+                );
+            }
+            var p = focus;
+            nextSample = now + .17f;
+            var s = p.Profile.Info.Settings;
+            var dt = now - previousTime;
+            var pos = p.Position;
+            string speed = dt > 0 ? (Vector3.Distance(pos, previousPos) / dt).ToString("F2") : "-";
+            previousTime = now;
+            previousPos = pos;
+            if (dt < 0)
+                return;
+            int category = Bucket(p);
+            if (used[category] >= quotas[category])
+            {
+                ReleaseFocus();
+                return;
+            }
+            var basis = Quaternion.Inverse(p.transform.rotation);
+            string[] angles = new string[names.Length];
+            int paired = 0;
+            for (int i = 0; i < names.Length; i++)
+            {
+                var pair = joints[i];
+                angles[i] = "-";
+                if (!pair.mesh || !pair.mesh.enabled || !pair.mesh.isVisible || !pair.bone)
+                {
+                    valid[i] = false;
+                    continue;
+                }
+                var q = pair.bone.localRotation;
+                var r = basis * pair.bone.rotation;
+                if (valid[i] && dt > 0)
+                {
+                    paired++;
+                    angles[i] =
+                        Quaternion.Angle(previous[i], q).ToString("F2")
+                        + "/"
+                        + Quaternion.Angle(relative[i], r).ToString("F2");
+                }
+                relative[i] = r;
+                previous[i] = q;
+                valid[i] = true;
+            }
+            if (paired == 0)
+                return;
+            used[category]++;
+            var hands = p.HandsController;
+            Grip(p);
+            Debug.Log(
+                $"[MotionStudy] id={p.GetInstanceID()} role={s.Role} difficulty={s.BotDifficulty} mode={Decision(p)} hands={hands?.GetIl2CppType()?.Name} item={hands?.Item?.StringTemplateId ?? "-"} state={p.CurrentStateName} body={Phase(p)} dt={dt:F2} mps={speed} localAndRelative={string.Join(",", angles)}"
+            );
+            if (++samples >= 144 || used[category] >= quotas[category])
+                ReleaseFocus();
+        }
+        catch (Exception e)
+        {
+            ReleaseFocus();
+            nextSample = now + 5;
+            ProbeError(e);
+        }
+    }
+
+    static int count,
+        logged,
+        seen,
+        failures;
+    static int nativeCalls;
+
+    public static void Install(Client client)
+    {
+        RaidMapAudit.Install();
+
+        try
+        {
+            var init = typeof(Player)
+                .GetMethods(AccessTools.all)
+                .Single(x =>
+                    x.Name == "Init"
+                    && x.DeclaringType == typeof(Player)
+                    && x.GetParameters().Length == 18
+                    && x.GetParameters()[4].ParameterType == typeof(Profile)
+                );
+            new InitAudit(init).Enable();
+        }
+        catch (Exception e)
+        {
+            ProbeError(e);
+        }
+        Debug.Log("[BodyAudit] local/relative degrees, order=" + string.Join(",", names));
+        try
+        {
+            new CrowdProbe(
+                AccessTools.DeclaredMethod(typeof(BotHalloweenCrowdSpawn), "CheckSpawn")
+            ).Enable();
+        }
+        catch (Exception e)
+        {
+            ProbeError(e);
+        }
+        try
+        {
+            new MapHook(AccessTools.DeclaredMethod(typeof(BotsController), "Init")).Enable();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[RigProbe] map hook " + e.Message);
+        }
+        try
+        {
+            new SpawnHook(
+                AccessTools.DeclaredMethod(typeof(BotHalloweenWithZombies), "SpawnAction")
+            ).Enable();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[RigProbe] spawn hook " + e.Message);
+        }
+        foreach (var pair in new[] { (typeof(BotHalloweenCrowdSpawn), "DoSpawn") })
+        {
+            try
+            {
+                new AmbientHook(AccessTools.DeclaredMethod(pair.Item1, pair.Item2)).Enable();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Resonance] ambient spawn hook " + pair.Item2 + " " + ex.Message);
+            }
+        }
+        try
+        {
+            new OverlayHook(
+                AccessTools.PropertySetter(typeof(InfectionEffect), "EffectValue")
+            ).Enable();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Rig] infection overlay " + e.Message);
+        }
+        if (
+            BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey(
+                "sptecho.infectedrig"
+            )
+        )
+        {
+            Debug.LogWarning("[Rig] standalone installed, using external rig");
+            return;
+        }
+        try
+        {
+            new SkinApplyHook(
+                AccessTools.DeclaredMethod(typeof(Skin), "ApplySkin", Type.EmptyTypes)
+            ).Enable();
+            Debug.Log("[Rig] missing path fallback attached");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Rig] ApplySkin unavailable " + e.Message);
+        }
+        client.AddComponent<WaitFika>();
+    }
+
+    static void LimitVision(ref float __0)
+    {
+        if (EventHud.Horde.Heavy && __0 > 0.22f)
+            __0 = 0.22f;
+    }
+
+    public class WaitFika(IntPtr ptr) : MonoBehaviour(ptr)
+    {
+        float next;
+        int tries;
+        bool received;
+
+        public void Update()
+        {
+            if (Time.realtimeSinceStartup < next)
+                return;
+            next = Time.realtimeSinceStartup + 2;
+            try
+            {
+                var t = AppDomain
+                    .CurrentDomain.GetAssemblies()
+                    .FirstOrDefault(x => x.GetName().Name == "Fika.Core")
+                    ?.GetType("Fika.Core.Main.GameMode.HostGameController");
+                if (t != null && !received)
+                {
+                    received = true;
+                    try
+                    {
+                        var bot = t.Assembly.GetType("Fika.Core.Main.Players.FikaBot", true);
+                        var method = bot.GetMethods(AccessTools.all)
+                            .Single(x =>
+                                x.Name == "CreateBot"
+                                && x.GetParameters().Any(p => p.Name == "profile")
+                            );
+                        new HostProbe(method).Enable();
+                        Debug.Log("[RigProbe] host attached");
+                    }
+                    catch (Exception e)
+                    {
+                        ProbeError(e);
+                    }
+                    try
+                    {
+                        var reader = t.Assembly.GetType(
+                            "Fika.Core.Main.Components.CoopHandler",
+                            true
+                        );
+                        var queue = reader
+                            .GetMethods(AccessTools.all)
+                            .Single(x =>
+                                x.Name == "QueueProfile"
+                                && x.GetParameters()
+                                    .Any(p =>
+                                        p.Name == "isZombie" && p.ParameterType == typeof(bool)
+                                    )
+                            );
+                        new ReceiveHook(queue).Enable();
+                        Debug.Log("[Rig] Fika receive attached");
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning("[Rig] receive " + e.Message);
+                    }
+                }
+                if (received || ++tries >= 30)
+                    enabled = false;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Rig] " + e.Message);
+                enabled = false;
+            }
+        }
+    }
+
+    static void Received(Profile profile, bool isAI, ref bool isZombie)
+    {
+        try
+        {
+            if (!isAI || profile == null)
+                return;
+            var s = profile.Info?.Settings;
+            if (s == null || !IsInfected(s.Role))
+                return;
+            if (queued++ < 24)
+                Debug.Log(
+                    $"[RigProbe] receive role={s.Role} simple={s.UseSimpleAnimator} incoming={isZombie}"
+                );
+            if (!isZombie && count++ < 20)
+                Debug.Log("[Rig] corrected Fika IsZombie for " + s.Role);
+            isZombie = true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Rig] queue " + e.Message);
+        }
+    }
+
+    static bool IsInfected(WildSpawnType role) =>
+        role
+            is WildSpawnType.infectedAssault
+                or WildSpawnType.infectedScreamer
+                or WildSpawnType.infectedCivil
+                or WildSpawnType.infectedPmc
+                or WildSpawnType.infectedLaborant;
+
+    // A pooled body may not have its Player or animation hierarchy during ApplySkin.
+    static bool InfectedMesh(string label) =>
+        !string.IsNullOrEmpty(label)
+        && (
+            label.Contains("zombie", StringComparison.OrdinalIgnoreCase)
+            || label.Contains("infected", StringComparison.OrdinalIgnoreCase)
+        );
+
+    static void Warn(string text)
+    {
+        if (failures++ < 24)
+            Debug.LogWarning("[Rig] " + text);
+    }
+
+    static Transform Resolve(Transform root, string path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return null;
+        if (path == "Root_Joint")
+            return root;
+        return path.StartsWith("Root_Joint/", StringComparison.Ordinal)
+            ? root.Find(path.Substring(11))
+            : null;
+    }
+
+    // Keep every renderer on the same hierarchy, including the pelvis and root.
+    static bool Exact(Skin skin, SkinnedMeshRenderer mesh, out Transform resolved)
+    {
+        resolved = null;
+        var paths = skin._bonePaths;
+        var skeleton = skin._skeleton;
+        if (paths == null || paths.Length == 0 || !skeleton || skeleton.Bones == null)
+            return false;
+        var owner = skeleton.GetComponentInParent<Player>();
+        if (!owner)
+            return false;
+        Transform chosen = null;
+        foreach (var root in owner.GetComponentsInChildren<Transform>(true))
+        {
+            if (!root || root.name != "Root_Joint" || !root.gameObject.activeInHierarchy)
+                continue;
+            if (
+                !root.Find(
+                    "Base HumanPelvis/Base HumanSpine2/Base HumanSpine3/Base HumanLCollarbone"
+                )
+                || !root.Find(
+                    "Base HumanPelvis/Base HumanSpine2/Base HumanSpine3/Base HumanRCollarbone"
+                )
+            )
+                continue;
+            if (!string.IsNullOrEmpty(skin._rootBonePath) && !Resolve(root, skin._rootBonePath))
+                continue;
+            bool complete = true;
+            for (int i = 0; i < paths.Length; i++)
+                if (!Resolve(root, paths[i]))
+                {
+                    complete = false;
+                    break;
+                }
+            if (!complete)
+                continue;
+            if (chosen && chosen != root)
+            {
+                Warn("multiple complete zombie hierarchies: " + mesh.name);
+                return false;
+            }
+            chosen = root;
+        }
+        if (!chosen)
+            return false;
+        var bones = skeleton.Bones;
+        // Do not overwrite shared keys used by unrelated skins.
+        for (int i = -1; i < paths.Length; i++)
+        {
+            var path = i < 0 ? skin._rootBonePath : paths[i];
+            if (!string.IsNullOrEmpty(path) && (!bones.ContainsKey(path) || !bones[path]))
+                bones[path] = Resolve(chosen, path);
+        }
+        resolved = chosen;
+        return true;
+    }
+
+    static void Check(Skin __instance, out Transform __state)
+    {
+        __state = null;
+        try
+        {
+            var mesh = __instance._skinnedMeshRenderer;
+            if (!mesh)
+                return;
+            var label = mesh.name;
+            if (!InfectedMesh(label))
+            {
+                label = mesh.sharedMesh?.name;
+                if (string.IsNullOrEmpty(label) || !InfectedMesh(label))
+                    return;
+            }
+            var bones = __instance._skeleton?.Bones;
+            var paths = __instance._bonePaths;
+            if (bones == null || paths == null)
+                return;
+            if (skinAudits++ < 30)
+            {
+                try
+                {
+                    var missing = 0;
+                    string example = "";
+                    foreach (var path in paths)
+                        if (
+                            !string.IsNullOrEmpty(path)
+                            && (!bones.ContainsKey(path) || !bones[path])
+                        )
+                        {
+                            missing++;
+                            if (example == "")
+                                example = path;
+                        }
+                    Debug.Log(
+                        $"[BodyAudit] beforeAlias={label} absent={missing}/{paths.Length} example={example}"
+                    );
+                }
+                catch (Exception ex)
+                {
+                    ProbeError(ex);
+                }
+            }
+            try
+            {
+                if (Exact(__instance, mesh, out __state))
+                    return;
+            }
+            catch (Exception ex)
+            {
+                Warn("hierarchy lookup " + ex.Message);
+            }
+            if (seen++ < 8)
+                Debug.Log($"[Rig] binding {label} paths={paths.Length} bones={bones.Count}");
+            Dictionary<string, Transform> aliases = null;
+            for (int i = -1; i < paths.Length; i++)
+            {
+                string path = i < 0 ? __instance._rootBonePath : paths[i];
+                if (string.IsNullOrEmpty(path) || bones.ContainsKey(path) && bones[path])
+                    continue;
+                string leaf = path.Split('/').Last();
+                if (leaf.Length < 3)
+                    return;
+                Transform found = null;
+                var it = bones.GetEnumerator();
+                while (it.MoveNext())
+                {
+                    var entry = it.Current;
+                    if (!entry.Value || entry.Value.name != leaf)
+                        continue;
+                    if (found && found != entry.Value)
+                    {
+                        if (failures++ < 24)
+                            Debug.LogWarning("[Rig] ambiguous " + path);
+                        return;
+                    }
+                    found = entry.Value;
+                }
+                if (!found)
+                {
+                    if (failures++ < 24)
+                    {
+                        var audit = bones.GetEnumerator();
+                        var spine = new List<string>();
+                        while (audit.MoveNext() && spine.Count < 6)
+                            if (
+                                audit.Current.Key.EndsWith("Spine3")
+                                || audit.Current.Key.EndsWith("Spine2")
+                                || audit.Current.Key.EndsWith("Pelvis")
+                            )
+                                spine.Add(audit.Current.Key);
+                        Debug.LogWarning(
+                            "[Rig] missing "
+                                + path
+                                + " on "
+                                + label
+                                + " skeleton="
+                                + bones.Count
+                                + " spine="
+                                + string.Join(" | ", spine)
+                        );
+                    }
+                    return;
+                }
+                (aliases ??= new())[path] = found;
+            }
+            if (aliases == null)
+                return;
+            foreach (var kv in aliases)
+                bones[kv.Key] = kv.Value;
+            if (logged++ < 12)
+                Debug.Log("[Rig] " + mesh.name + " matched original bone names: " + aliases.Count);
+        }
+        catch (Exception e)
+        {
+            if (failures++ < 24)
+                Debug.LogWarning("[Rig] " + e.Message);
+        }
+    }
 }
-
-
-
-
-
-
-
-
-

@@ -7,17 +7,17 @@ Copyright (c) 2026 Echo. Forks are welcome. Keep the copyright and permission no
 
 欢迎二次开发。按 MIT 许可，在软件副本或实质性部分中保留版权和许可声明。为方便玩家辨认原版，也请标明衍生版本和改动内容。
 
-**S01 · Blockade / 封锁线** · v1.0.2 · SPT 5.0.x · Solo PvE & Fika
+**S01 · Blockade / 封锁线** · v1.0.9 · SPT 5.0.x · Solo PvE & Fika
 
-Client 1.0.2 · Server 1.0.2 / 客户端 1.0.2 · 服务端 1.0.2
+Client 1.0.9 · Server 1.0.9 / 客户端 1.0.9 · 服务端 1.0.9
 
 No extra font installation is required. Numbers use DIN Next LT Pro when available, then Segoe UI or the game font.
 
 无需安装字体。数字优先使用本机 DIN Next LT Pro，缺失时使用 Segoe UI 或游戏字体。
 
-Seasonal legend titles, three badge styles, wheel navigation and an animated wordmark. Existing 1.0.0 installations only need the client update.
+Update both client and server. See [Build and verification](docs/BUILD.md) for the reviewed source. The original 1.0.9 tag points to older code.
 
-新增四季传奇称号、三种徽章样式、滚轮翻页和动态字标。已有 1.0.0 只需更新客户端。
+请同时更新客户端和服务端。原 1.0.9 标签指向旧代码，请使用本分支的源码和[构建说明](docs/BUILD.md)。
 
 [English](#english) · [简体中文](#中文) · [Releases](../../releases) · [Changelog / 更新日志](CHANGELOG.md) · [Build / 编译](docs/BUILD.md)
 
@@ -33,7 +33,7 @@ Seasonal legend titles, three badge styles, wheel navigation and an animated wor
 
 ## English
 
-[1.0.2 release notes](CHANGELOG.md) · Fika live testing pending · 中 / EN / RU
+[1.0.9 release notes](CHANGELOG.md) · Fika live testing pending · 中 / EN / RU
 
 Resonance of Tarkov adds seasonal progression to SPT. Your PMC raids advance a personal battle pass and contribute to a campaign shared by the whole server. Play solo or work with a Fika squad, even if you extract at different times.
 
@@ -70,7 +70,7 @@ Built against SPT 5.0.0 and Fika.Core 3.0.0 on Windows. The declared SPT range i
 
 ## 中文
 
-[1.0.2 更新日志](CHANGELOG.md) · Fika 待实测 · 支持中文、英文及俄语。
+[1.0.9 更新日志](CHANGELOG.md) · Fika 待实测 · 支持中文、英文及俄语。
 
 Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能推进个人通行证，并为全服战役贡献进度。支持单人 PvE 和 Fika 小队，队友可以分批撤离。
 
@@ -113,6 +113,3 @@ Resonance of Tarkov 为 SPT 加入赛季成长系统。每局 PMC 战斗都能�
 
 The MIT license covers this project's code. Game files and third-party dependencies are not included.  
 MIT 许可适用于本项目代码。仓库不包含游戏程序和第三方依赖库。
-
-
-

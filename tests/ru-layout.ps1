@@ -34,7 +34,7 @@ Test-Box Shop 336 88 16 $ru['Collect by mail within 7 days. Each item is limited
 Test-Box Shop 336 56 22 'Запертый ящик со снаряжением (Боевой пропуск, сезон 0)'
 foreach($key in 'Confirm free selection','Server update required','Insufficient funds   /   30 TC','Switch role','Equip free','Confirm 30 TC'){ Test-Box Role 391 30 16 $ru[$key] }
 foreach($key in 'Claim all','Claim reward','Confirm','Redeem','Details','Refresh','Redeemed','Low balance','Sold','Preview'){Test-Box Button 160 36 16 $ru[$key]}
-$names=[regex]::Match((Get-Content src/Client/Dashboard.cs -Raw),'string\[\] en=(\[.*?\]);').Groups[1].Value|ConvertFrom-Json
+$names=[regex]::Match((Get-Content src/Client/Dashboard.cs -Raw),'string\[\] en\s*=\s*(\[[\s\S]*?\]);').Groups[1].Value|ConvertFrom-Json
 foreach($key in $names){
  Test-Box Title 98 30 15 $ru[$key]
  Test-Box ReportTitle 578 49 34 ("Итоги рейда   /   "+$ru[$key])

@@ -1,47 +1,44 @@
-# Build and test / 构建与测试
+# Resonance of Tarkov · Build and verification / 构建与验证
 
-## English
+This tree contains the readable 1.0.9 implementation. The original 1.0.9 Git tag points to an older 1.0.2 tree. Use this revision for review. The original binary archive and its tag have not been replaced. Formatting changes include HTML, JavaScript, CSS and resource JSON. Rebuilt archives will have different hashes.
 
-Use PowerShell 7 on Windows, a .NET 10 SDK, and your own SPT 5.0 installation. Launch the game once to generate BepInEx interop assemblies. The game folder must contain `BepInEx/core`, `BepInEx/interop`, `BepInEx/plugins/sptushonka`, `dotnet`, and `SPT_Runtime` with the SPT server and database. No game libraries are redistributed.
+本目录对应 1.0.9 的可读源码。原 1.0.9 标签误指向 1.0.2，复核时请使用本次整理的提交。原发行包与历史标签保留。网页、脚本、样式和数据文件已重新排版，新构建的压缩包哈希会变化。
 
-From the repository root, replace the example path with your game directory.
+## Requirements / 环境
 
-```powershell
-./build.ps1 -GameRoot 'D:\Games\SPT' -Test -Package
-```
+- Windows, PowerShell 7, .NET 10 SDK or .NET 10 runtime with Microsoft.Net.Compilers.Toolset 4.14.0. The latter was used for verification.
+- SPT 5.0 installed locally. Start the game once to generate BepInEx interop assemblies. The game directory must contain BepInEx/core, BepInEx/interop, BepInEx/plugins/sptushonka, dotnet and SPT_Runtime with its server and database.
+- For the same analyzer checks, extract SPTushonka.Analyzers.IL2CPP 1.3.5.1-48982.8 from the SPT NuGet feed and set ROT_ANALYZER to the extracted DLL.
+- Node.js 24 for the optional web tests. The three HTML pages are the actual packaged sources. They do not need a generator or minifier.
 
-- Omit both switches for a compile-only build. The script writes to `artifacts/` and does not install into your game.
-- Alternatively set `ROT_GAME` to the game root. If using a local Roslyn toolset, set `ROT_CSC` to the full path of `csc.dll` or pass `-CompilerPath`. The tested toolset is Microsoft.Net.Compilers.Toolset 4.14.0 with .NET 10 Runtime. The default SDK path uses the last installed 10.x SDK.
-- `-Test` uses the local SPT database, simulated profiles and a mock rig. Verify real Fika gameplay separately.
-- `-Package` builds the combined installer ZIP. Check that it contains the client DLL and two HTML pages under `BepInEx/plugins/SPTEcho.Seasons/`, and the server DLL under `SPT_Runtime/user/mods/SPTEcho.Seasons/`.
+先运行一次游戏生成互操作程序集。请使用自己的游戏和服务端文件，仓库不分发这些依赖。按实际路径调整以下示例，在仓库根目录执行。使用 .NET 10 SDK 自带的 Roslyn 时可省略 ROT_CSC。
 
-## 中文
-
-使用 Windows、PowerShell 7、.NET 10 SDK 和本机 SPT 5.0。先运行游戏一次，生成 BepInEx 互操作程序集。游戏根目录应包含上面列出的目录，服务端及数据库放在 `SPT_Runtime`。把示例命令中的路径换成自己的游戏根目录，在仓库根目录执行。
-
-- 省略两个开关只编译。输出位于 `artifacts/`，不会自动覆盖游戏文件。
-- 可以用环境变量 `ROT_GAME` 指定游戏目录。已有独立 Roslyn 编译器时，可通过 `-CompilerPath` 或 `ROT_CSC` 指向 `csc.dll`。本次验证使用 4.14.0 工具集与 .NET 10 运行时。
-- `-Test` 读取本机 SPT 数据库，使用模拟档案与模拟骨骼运行回归测试。联机表现需另行实测。
-- `-Package` 生成单人标准目录整合包。上传 Workshop 前核对压缩包内的目录和文件。
-
-## Web panel / 网页面板
-
-The generated pages are tracked. Node.js is only needed after editing the web sources. Run from the repository root before compiling again.  
-已包含生成后的网页，仅修改网页源码时需要 Node.js。在根目录运行下列命令，然后重新编译。
-
-```powershell
-node web/russian.cjs
+~~~powershell
+$env:ROT_CSC = 'D:\tools\tasks\netcore\bincore\csc.dll'
+$env:ROT_ANALYZER = 'D:\tools\SPTushonka.Analyzers.IL2CPP.dll'
+./build.ps1 -GameRoot 'D:\SPT' -Test -Package
+node tests/menu-sync.cjs
+node tests/summit.cjs
 node tests/russian.cjs
-```
+./tests/ru-layout.ps1 -GameRoot 'D:\SPT'
+~~~
 
-Regenerate Pass.ru.html from Pass.en.html and ru.json. The legacy page.cjs overwrites the three-language selector and client code. Do not run it for this release.
+## Outputs / 输出
 
-从英文页面和俄语词典生成俄语网页。旧版 page.cjs 会覆盖三语切换与客户端代码，本版本请勿使用。
+- Compile only by omitting -Test and -Package. The build writes EchoClient.dll and EchoServer.dll to artifacts/ without changing the game installation.
+- -Test uses simulated profiles and the local SPT database. It also checks rig handling, zombie pooling, reward synchronization and provision callbacks. Check live rendering and Fika separately.
+- -Package checks both plugin declarations and assembly versions. The ZIP contains the client DLL and three pages in BepInEx/plugins/SPTEcho.Seasons plus the server DLL in SPT_Runtime/user/mods/SPTEcho.Seasons. Each folder includes the MIT license. Compare Get-FileHash on the ZIP with the adjacent .sha256 file.
 
-## Layout / 目录
+省略两个开关只编译。-Test 使用模拟档案和本地数据库执行测试，-Package 校验插件及程序集版本并输出双端安装包和校验文件。所有产物都在 artifacts/，不会安装到游戏。实机渲染和联机需另外测试。
 
-- `src/Client` — BepInEx plugin, menus, HUD, visual effects / 客户端插件、菜单与特效
-- `src/Server` — SPT plugin, events, progression, payouts / 服务端、事件、成长与结算
-- `src/Shared` — catalog and season definitions compiled into both plugins / 双端共用数据
-- `assets` — embedded icons and quest data / 嵌入图标与任务数据
-- `tests` — simulation and rig checks / 模拟结算与骨骼检查
+## Review map / 源码导航
+
+- src/Client/Client.cs, Menu.cs, Banner.cs — startup, loopback web panel and pass entry / 启动、本机网页面板与通行证入口
+- src/Client/Dashboard.cs, Inspect.cs — store and previews / 商店和预览
+- src/Server/Server.cs, Rules.cs — request validation, wallet, deliveries and save state / 请求校验、扣款、发货与存档
+- src/Server/RaidEvents.cs, Coop.cs — event and squad processing / 战局事件和组队结算
+- src/Shared — catalog and season data, including [season weapons](../SeasonWeapons.md) / 双端共用配置
+- assets, web — embedded icons, quest data, translations and readable web panels / 图标、任务数据、翻译和网页
+- tests/fixtures — C# stubs for focused simulations / 独立模拟用的测试代码
+
+For future releases, commit the full tree first. Build from a clean checkout of that commit, run tests, tag that exact commit and compare the published ZIP hash against the local package before submitting for review.

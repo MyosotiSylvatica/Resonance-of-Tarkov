@@ -1,5 +1,35 @@
 # Changelog / 更新日志
 
+## 1.0.9 · 独立通行证入口与赛季武器
+
+**本次请同时更新客户端和服务端。** 联机玩家更新 BepInEx，服主同步更新 SPT_Runtime。
+
+### 主菜单
+
+如果 UI Cleanup 将原版通行证移到了底栏，或其他模组的切换箭头与横幅重叠，可以在 **F12 → Resonance of Tarkov → Interface** 开启 **Standalone Battle Pass tile**。Resonance 会回到原来的独立位置。默认关闭，继续使用双横幅切换。
+
+### 军火库
+
+- 「赛季武器」首批上架丰和 20 式（120 TC）和北方工业 QBZ-191（150 TC）。两把枪均使用游戏默认预设，含一个随枪空弹匣，无通行证等级要求。往季武器会保留在商店中。
+- 赛季武器和竞技场套件均为每款每周限购一次。雷电 Model 1 FA 仍需 40 级、220 TC。旧版的赛季购买记录不占用更新后的本周额度。
+
+感染者中弹后跑开又折返的问题仍在排查中。
+
+## 1.0.9 · Standalone pass tile and season weapons
+
+**Update both the client and the server.** Players need the BepInEx folder. Server hosts also need to update SPT_Runtime.
+
+### Main menu
+
+If UI Cleanup moves the original pass to the bottom bar or another mod’s arrows overlap the banner, enable **Standalone Battle Pass tile** under **F12 → Resonance of Tarkov → Interface**. This restores Resonance to its own menu position. The shared banner remains the default.
+
+### Armory
+
+- Season Weapons debuts with the Howa Type 20 (120 TC) and Norinco QBZ-191 (150 TC). Both use the game’s default preset with one fitted empty magazine and no pass level requirement. Earlier weapons stay available in later seasons.
+- Each season weapon and arena kit can be purchased once per week. The Radian Model 1 FA still costs 220 TC and requires level 40. Purchases under its previous seasonal limit do not count against this week’s allowance.
+
+We’re still investigating reports of infected turning away after being hit and then returning to the chase.
+
 ## 1.0.2 — Maintenance update
 
 No new gameplay features. Client patches now use SPT ModulePatch. This update also improves error handling and cleanup, reduces repeated lookups in health timers and UAV rendering, and adds optional CPU diagnostics in F12 (Pass CPU samples, off by default).
@@ -371,5 +401,3 @@ Redesigned daily market, ranks, tasks, campaign and orders. Supply orders now sh
 
 - Added experimental visual compensation for stiff infected arms.
 - 新增实验性感染者摆臂补偿。
-
-
