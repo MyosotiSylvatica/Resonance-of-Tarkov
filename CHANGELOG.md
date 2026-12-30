@@ -1,5 +1,37 @@
 # Changelog / 更新日志
 
+## 1.1.0 · 黑狐猎杀与每日黑市 / Black Fox Hunt & Daily Market
+
+**请同步更新服务端和所有客户端，包括 Fika 独立主机。** 保留现有存档和配置。旧客户端无法显示完整的新货架。
+
+### 每日黑市 / Daily Market
+
+黑市有 3,351 种候选商品，服务端从中筛选可上跳蚤市场或黑商在售的商品，排除破片、测试物品和缺失模型的模板。六个货位中保留一个原黑市货位，另外五个从扩展池抽取。选择弹药、日用品、医疗或装备可让两个货位优先抽取该类。偏好在下次刷新时生效，缺货时回到随机抽取。
+
+每天首次刷新免费，之后每次 5 TC。同款每天限购一次，刷新不会重置限购。最高段位达到老兵 III 后，货架有机会出现一件稀有商品，稀有商品合计每个赛季周限购三件。兑换后请在七天内领取邮件。
+
+**Update the server and all clients, including Fika headless hosts.** Keep existing profiles and configuration. Older clients cannot display the full shelf.
+
+The expanded pool has 3,351 candidates, filtered by flea eligibility or standalone Fence stock, model availability and preset validity. One slot retains the original selection. Two of the other five slots can favor ammo, household goods, medical supplies or gear on the next reroll. Unavailable categories fall back to random offers. The first reroll each day is free, then 5 TC each. Each offer can be bought once a day. Rare stock unlocks at peak rank III and shares a three-item limit per season week. Collect orders by mail within seven days.
+
+### 特殊行动与战局卡牌 / Special Ops & Raid Cards
+
+行动列表支持滚动，重度感染区和黑狐猎杀各有动态角标。战局卡牌更新了卡背和正面插画。预约黑狐后先进入其他地图会保留当天预约，不扣黑狐行动费。
+
+The operation list now scrolls and shows animated badges. Raid cards have new artwork on both sides. Visiting another map before Labs keeps the Black Fox reservation for the day without charging its entry fee.
+
+特殊行动列表可预约重度感染区或黑狐猎杀。两项共用每日首次免费，之后每次 15 TC，仅房主支付。一次预约一项，换项前先取消。黑狐猎杀只在普通实验室 PMC 生效。AllowBlackFoxSelection 可单独关闭预约。
+
+侦查手每 60 秒独立扫描 50 米内所有敌对 AI。感染 UAV 只标记感染者。黑狐 UAV 只标记 Wedge、护卫和其他黑狐。个人强化黑狐 UAV 在下一次猎杀时扣 10 TC，每 15 秒标记 7 秒，侦查手每 12 秒标记 8 秒。余额不足时保留免费扫描。
+
+Special Ops supports one reservation at a time. Heavy Infection and Black Fox share one free entry per day, then 15 TC per operation for the host. Recon independently scans all hostile AI within 50 m every 60 s. The optional personal Black Fox UAV costs 10 TC on the next hunt and marks the faction for 7 s every 15 s, or 8 s every 12 s for Recon.
+
+普通实验室 PMC 战局在其他随机事件前独立抽取黑狐猎杀。服务端 events.json 的 BlackFoxPercent 默认为 15，设为 0 关闭，100 适合本地验证。缺少有效暗区实验室模板或可用区域时跳过。保留原生护卫和地图其他波次。免费 UAV 每 30 秒标记存活目标 5 秒。小队击杀 Wedge 后每名撤离或阵亡成员获得 60 TC，另外击杀全部三名护卫再得 40 TC。中途退出不计。
+
+斩首行动筛选有效区域，在战局开始时请求指定原生小队。修正奖励提示。感染者受击折返仍在调查，参见[可选诊断](docs/INFECTED-AI.md)。待验证单机与 Fika 实际出生、瞄具标记和跨客户端结算。
+
+Regular PMC Labs can roll Black Fox Hunt before other random events. Set BlackFoxPercent in events.json to 0 to disable or 100 for testing (default 15). The free UAV marks living Black Division targets for 5 seconds every 30 seconds. Each surviving or killed teammate earns 60 TC for Wedge and another 40 TC for clearing all three guards. Leavers are excluded. Decapitation checks native zones and requests a starting squad. Infected behavior remains under investigation. Solo and Fika live tests pending.
+
 ## 1.0.9 · 独立通行证入口与赛季武器
 
 **本次请同时更新客户端和服务端。** 联机玩家更新 BepInEx，服主同步更新 SPT_Runtime。

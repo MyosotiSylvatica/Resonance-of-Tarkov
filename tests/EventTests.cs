@@ -347,6 +347,8 @@ static class EventTests
         var config = parser.DeserializeFromFile<SeasonalEventConfig>(
             data + "configs/seasonalevents.json"
         );
+        BlackFoxTests.Run(parser, data);
+        DecapTests.Run(parser, data);
         var loc = parser.DeserializeFromFile<LocationBase>(
             data + "database/locations/bigmap/base.json"
         );

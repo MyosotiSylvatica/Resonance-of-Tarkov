@@ -1471,8 +1471,22 @@
           .join("")
       );
     }
+    function marketStock() {
+      return (data.supply32 || []).concat(
+        (data.goods || []).map((good) => ({
+          id: good.Sku,
+          zh: good.Zh,
+          en: good.En,
+          ru: good.Ru,
+          units: good.Qty,
+          parts: [],
+          gate: 0,
+          rare: good.Rare,
+        })),
+      );
+    }
     function order32(id, price, daily) {
-      const item = data.supply32.find((v) => v.id === id);
+      const item = marketStock().find((v) => v.id === id);
       if (item && confirm("Купить " + item.ru + " / " + price + " TC ?"))
         request(daily ? "bazaar" : "supply32", {
           Choice: id,
@@ -1502,7 +1516,8 @@
           sold || data.balance < data.prices[j],
         );
       };
-      const stock = data.supply32 || [];
+      const stock = marketStock();
+      const offers = data.shelf || data.bazaar;
       const label32 = (id) =>
         stock.find((v) => v.id === id)?.ru ||
         { 142: "Propital", 143: "SJ6", 144: "Zagustin", 190: "xTG-12" }[id];
@@ -1510,7 +1525,9 @@
         v.cap -
         s.Receipts.filter((k) => k.startsWith("twitch:" + s.Week + ":" + v.id + ":")).length;
       const card32 = (v, daily = false) => {
-        const price = daily ? data.bazaar[data.bazaar.indexOf(v.id) + 2] : v.price;
+        const price = daily
+          ? offers[offers.findIndex((id, i) => i % 3 === 0 && id === v.id) + 2]
+          : v.price;
         const title = label32(v.id) + (v.units > 1 ? " ×" + v.units : "") + " · " + price + " TC";
         const detail = v.parts.length
           ? v.parts.map(label32).join(" + ")
@@ -1521,6 +1538,7 @@
           s.Level < v.gate ||
           data.balance < price ||
           (v.cap && left32(v) <= 0) ||
+          (daily && v.rare && s.BazaarRare >= data.rareLimit) ||
           (daily && s.BazaarSold.includes(v.id));
         return controls(
           safe(title) + (detail ? "<br><small>" + safe(detail) + "</small>" : ""),
@@ -1529,9 +1547,7 @@
         );
       };
       const daily32 =
-        s.Peak >= 1
-          ? stock.filter((v) => data.bazaar.some((id, i) => i % 3 === 0 && id === v.id))
-          : [];
+        s.Peak >= 1 ? stock.filter((v) => offers.some((id, i) => i % 3 === 0 && id === v.id)) : [];
       const extra = stock.length
         ? [
             [0, 6],

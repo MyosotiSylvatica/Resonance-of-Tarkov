@@ -553,6 +553,39 @@ class Test
             Check(buyer.ReserveBox(sku), "new week");
         }
         Check(!market29.TradeDaily("p", fees29, 21, 0, -1, out _), "market locked");
+        var expanded = new BazaarCatalog(_ => true);
+        var shopper = new State { Peak = 6, Xp = 100000 };
+        shopper.Roll(0);
+        for (int roll = 0; roll < 300; roll++)
+        {
+            var shelf = expanded.Shelf(shopper, "shopper", fees29);
+            var skus = shelf.Where((_, i) => i % 3 == 0).ToArray();
+            Check(
+                skus.Distinct().Count() == 6 && !skus.Any(shopper.BazaarSold.Contains),
+                "market distinct"
+            );
+            Check(!expanded.Trade(shopper, "shopper", fees29, 0, roll, 99999, out _), "forged SKU");
+            foreach (int sku in skus.Where(x => expanded.Goods.TryGetValue(x, out var g) && g.Rare))
+            {
+                bool canBuy = shopper.BazaarRare < BazaarCatalog.WeeklyLimit;
+                Check(
+                    expanded.Trade(shopper, "shopper", fees29, 0, roll, sku, out _) == canBuy,
+                    "rare cap"
+                );
+            }
+            Check(
+                expanded.Trade(shopper, "shopper", fees29, 0, roll, -1 - roll % 5, out _),
+                "refresh"
+            );
+        }
+        shopper.Roll(1);
+        Check(
+            shopper.BazaarRare == 3 && shopper.BazaarGroup == 0 && shopper.BazaarSold.Count == 0,
+            "daily reset"
+        );
+        shopper.Roll(7);
+        Check(shopper.BazaarRare == 0, "weekly reset");
+        Console.WriteLine("Bazaar: 300 rolls, rare cap, forged SKU, daily and weekly reset passed");
         market29.Peak = 6;
         market29.Xp = 100000;
         for (int day29 = 21; day29 < 121; day29++)

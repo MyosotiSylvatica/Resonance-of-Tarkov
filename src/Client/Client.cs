@@ -14,12 +14,12 @@ using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
 
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Echo")]
-[assembly: System.Reflection.AssemblyVersion("1.0.9.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.9.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 namespace Echo;
 
-[BepInPlugin("sptecho.seasons", "Resonance of Tarkov", "1.0.9")]
+[BepInPlugin("sptecho.seasons", "Resonance of Tarkov", "1.1.0")]
 public sealed class Client : BasePlugin
 {
     [DllImport("user32.dll")]
@@ -39,6 +39,7 @@ public sealed class Client : BasePlugin
     {
         if (Environment.CommandLine.Contains("-batchmode", StringComparison.OrdinalIgnoreCase))
             return;
+        InfectedDecisionTrace.Install(this);
         PassSample.Enabled = Config.Bind(
             "Diagnostics",
             "Pass CPU samples",

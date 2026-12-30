@@ -520,6 +520,114 @@ static class Mock
             {
                 clockField.SetValue(null, originalEpoch);
             }
+            foreach (var item in itemDoc.RootElement.EnumerateObject())
+                templatesKit[new MongoId(item.Name)] =
+                    Empty<SPTarkov.Server.Core.Models.Eft.Common.Tables.TemplateItem>();
+            var catalog = new BazaarCatalog(_ => true);
+            foreach (var good in catalog.Goods.Values)
+            {
+                var rawItem = itemDoc.RootElement.GetProperty(good.Tpl);
+                templatesKit[new MongoId(good.Tpl)] =
+                    parserKit.Deserialize<SPTarkov.Server.Core.Models.Eft.Common.Tables.TemplateItem>(
+                        rawItem.GetRawText()
+                    );
+                var props = rawItem.GetProperty("_props");
+                if (
+                    string.IsNullOrWhiteSpace(
+                        props.GetProperty("Prefab").GetProperty("path").GetString()
+                    )
+                    || good.Tpl == "5943d9c186f7745a13413ac9"
+                    || good.En.Contains("Shrapnel", StringComparison.OrdinalIgnoreCase)
+                    || good.Tc <= 0
+                    || good.Qty < 1
+                    || good.Qty > props.GetProperty("StackMaxSize").GetInt32()
+                )
+                    throw new Exception("market quantity " + good.Tpl);
+                if (good.Preset == "")
+                    continue;
+                var preset = parserKit.Deserialize<SPTarkov.Server.Core.Models.Spt.Tables.Preset>(
+                    kitDoc
+                        .RootElement.GetProperty("ItemPresets")
+                        .GetProperty(good.Preset)
+                        .GetRawText()
+                );
+                allKit[preset.Id] = preset;
+            }
+            AccessTools.Field(typeof(Engine), "market").SetValue(storeKit, null);
+            var player = new State { Peak = 6, Xp = 100000 };
+            player.Roll((int)AccessTools.Property(typeof(Engine), "Day").GetValue(null));
+            profile.ExtensionData["echoSeason01"] = JsonSerializer.SerializeToElement(player);
+            profile.CharacterData.PmcData.TarCoinBalance = 1000;
+            string Order(int sku, int roll, int revision) =>
+                storeKit
+                    .Handle(
+                        id,
+                        new()
+                        {
+                            Action = "bazaar",
+                            Track = earlyDay(),
+                            Level = roll,
+                            Choice = sku,
+                            Revision = revision,
+                        }
+                    )
+                    .GetAwaiter()
+                    .GetResult();
+            var stockSnapshot = JsonSerializer.Deserialize<JsonElement>(Order(-2, 0, 0));
+            if (stockSnapshot.TryGetProperty("error", out var failureMarket))
+                throw new Exception(failureMarket.ToString());
+            var activeStock = (BazaarCatalog)
+                AccessTools.Field(typeof(Engine), "market").GetValue(storeKit);
+            if (
+                activeStock.Goods.Count == 0
+                || activeStock.Goods.Values.Any(g =>
+                    templatesKit[new MongoId(g.Tpl)].Properties.CanSellOnRagfair != true
+                )
+            )
+                throw new Exception("Non-flea stock without a Fence listing");
+            if (!Order(0, 1, 1).Contains("error"))
+                throw new Exception("Unknown market order");
+            var shelf = stockSnapshot.GetProperty("shelf");
+            var ammoSku = shelf[3].GetInt32();
+            var ammoGood = catalog.Goods[ammoSku];
+            int balanceBefore = wallet.GetBalance(id);
+            if (
+                ammoGood.Group != 1
+                || catalog.Goods[shelf[6].GetInt32()].Group != 1
+                || balanceBefore != 1000
+                || shelf.GetArrayLength() != 18
+            )
+                throw new Exception("market preference");
+            kitMailFailure = true;
+            try
+            {
+                if (!Order(ammoSku, 1, 1).Contains("refunded") || wallet.GetBalance(id) != 1000)
+                    throw new Exception("market refund");
+            }
+            finally
+            {
+                kitMailFailure = false;
+            }
+            var purchased = JsonSerializer.Deserialize<JsonElement>(Order(ammoSku, 1, 1));
+            if (
+                purchased.GetProperty("shelf").GetRawText() != shelf.GetRawText()
+                || wallet.GetBalance(id) != 1000 - shelf[5].GetInt32()
+                || rootTpl != ammoGood.Tpl
+                || stack != ammoGood.Qty
+                || !Order(ammoSku, 1, 2).Contains("error")
+                || !Order(-3, 0, 2).Contains("error")
+                || !Order(-6, 1, 2).Contains("error")
+            )
+                throw new Exception("market delivery or stale order");
+            var next = JsonSerializer
+                .Deserialize<JsonElement>(Order(-3, 1, 2))
+                .GetProperty("shelf");
+            if (
+                wallet.GetBalance(id) != 995 - shelf[5].GetInt32()
+                || catalog.Goods[next[3].GetInt32()].Group != 2
+            )
+                throw new Exception("market paid refresh");
+            Console.WriteLine("Bazaar: real templates, group, mail, refund, stock and cost passed");
             profile.CharacterData.PmcData.TarCoinBalance = kitOldBalance;
             messages = oldMessages;
             Console.WriteLine(
@@ -2992,6 +3100,7 @@ static class Mock
                 throw new Exception("UAV insufficient funds");
             var incomplete36 = Read28(id);
             incomplete36.Perks = [30];
+            var savedSkills = profiles[id].CharacterData.PmcData.Skills;
             profiles[id].CharacterData.PmcData.Skills = null;
             profiles[id].ExtensionData["echoSeason01"] = JsonSerializer.SerializeToElement(
                 incomplete36
@@ -3010,6 +3119,120 @@ static class Mock
                 "Stale ticket, room reuse, replay, individual UAV and insufficient TC passed"
             );
             Console.WriteLine("Daily reset, expired queue, host-first and guest queue preserved");
+            profiles[id].CharacterData.PmcData.Skills = savedSkills;
+            var parserFox = new SPTarkov.Server.Core.Utils.JsonUtil([
+                new SPTarkov.Server.Core.Utils.Json.SptJsonConverterRegistrator(),
+            ]);
+            SPTarkov.Server.Core.Models.Eft.Common.LocationBase Lab(string map) =>
+                parserFox.DeserializeFromFile<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(
+                    System.Environment.GetEnvironmentVariable("ROT_RUNTIME")
+                        + "/SPT_Data/database/locations/"
+                        + map
+                        + "/base.json"
+                );
+            var lab = Lab("laboratory");
+            odds28.InfectionPercent = 0;
+            op28 = new RaidEvents(
+                odds28,
+                cfg28,
+                factory: factoryMap,
+                laboratoryDark: Lab("laboratory_dark")
+            );
+            AccessTools.Field(typeof(Engine), "rolls").SetValue(engine, op28);
+            profiles[id].ExtensionData["echoSeason01"] = JsonSerializer.SerializeToElement(
+                new State { PerkMode = rules.Season }
+            );
+            profiles[id].CharacterData.PmcData.TarCoinBalance = 100;
+            bool SetFoxScan(int on) =>
+                !engine
+                    .Handle(
+                        id,
+                        new()
+                        {
+                            Action = "foxUav",
+                            Choice = on,
+                            Level = 10,
+                            Revision = Read28(id).Revision,
+                        }
+                    )
+                    .GetAwaiter()
+                    .GetResult()
+                    .Contains("\"error\"");
+            bool FoxSync() =>
+                JsonSerializer
+                    .Deserialize<JsonElement>(
+                        engine
+                            .Handle(
+                                id,
+                                new()
+                                {
+                                    Action = "event",
+                                    FoxSupport = true,
+                                    SupportV1 = true,
+                                    Host = id.ToString(),
+                                    Room = "",
+                                }
+                            )
+                            .GetAwaiter()
+                            .GetResult()
+                    )
+                    .GetProperty("uav")
+                    .GetBoolean();
+            void StartLab(string raid)
+            {
+                var res = new SPTarkov.Server.Core.Models.Eft.Match.StartLocalRaidResponseData
+                {
+                    ServerId = raid,
+                    LocationLoot = lab,
+                };
+                engine
+                    .StartOperation(id, new() { Location = "laboratory", PlayerSide = "Pmc" }, res)
+                    .GetAwaiter()
+                    .GetResult();
+                if (
+                    op28.Lookup(id.ToString(), raid) != 12
+                    || res.LocationLoot.BossLocationSpawn.Count(b => BlackFox.IsLeader(b.BossName))
+                        != 1
+                )
+                    throw new Exception("Booked lab wave");
+            }
+            if (!Order28(id, 0, 0, 2))
+                throw new Exception(
+                    "book Fox " + op28.AllowFoxSelection + " " + Read28(id).Revision
+                );
+            if (Order28(id, 0))
+                throw new Exception("conflicting booking");
+            if (!Order28(id, 0, 0, 0) || !Order28(id, 0, 0, 2))
+                throw new Exception("cancel Fox");
+            if (!Queue36(id))
+                throw new Exception("infection support");
+            if (!SetFoxScan(1) || !SetFoxScan(0) || !SetFoxScan(1))
+                throw new Exception("enhanced support");
+            Run28(id, "not-lab");
+            if (Read28(id).OpDay < 0 || !Read28(id).FoxUavQueued || wallet.GetBalance(id) != 100)
+                throw new Exception("wrong map consumed Fox reservation");
+            StartLab("fox1");
+            StartLab("fox1");
+            if (
+                Read28(id).OpDay >= 0
+                || Read28(id).OpFreeDay < 0
+                || Sync36(id, "")
+                || !FoxSync()
+                || !FoxSync()
+                || !Read28(id).UavQueued
+                || Read28(id).FoxUavQueued
+                || wallet.GetBalance(id) != 90
+            )
+                throw new Exception("Fox scan charged incorrectly");
+            if (!Order28(id, 15, 0, 2) || !SetFoxScan(1))
+                throw new Exception("second hunt");
+            profiles[id].CharacterData.PmcData.TarCoinBalance = 20;
+            StartLab("fox2");
+            if (FoxSync() || Read28(id).FoxUavQueued || wallet.GetBalance(id) != 5)
+                throw new Exception("Fox fallback");
+            Console.WriteLine(
+                "Black Fox reservations, separate paid scans, repeat sync and low balance passed"
+            );
             Console.WriteLine(
                 "Operations: cancel, free, unsupported, Scav, quote, guest-first, duplicate, insufficient TC and disabled passed"
             );

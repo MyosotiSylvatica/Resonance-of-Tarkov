@@ -10,7 +10,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using Label = UnityEngine.UI.Text;
+using Label = TMPro.TextMeshProUGUI;
 using Object = UnityEngine.Object;
 
 namespace Echo;
@@ -53,8 +53,8 @@ static class Banner
     static Label rank,
         unit,
         status;
-    static Font face;
     static TMP_FontAsset font;
+    internal static Font TimerTypeface => font ? font.sourceFontFile : null;
     static (int, int, int, int, int, bool, bool, bool) last;
     static bool ready;
 
@@ -89,12 +89,13 @@ static class Banner
     {
         var label = rt.gameObject.AddComponent<Label>();
         label.raycastTarget = false;
-        label.font = face;
+        label.font = font;
         label.fontSize = size;
-        label.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
-        label.resizeTextForBestFit = true;
-        label.resizeTextMinSize = 12;
-        label.resizeTextMaxSize = size;
+        label.alignment = left ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
+        label.enableWordWrapping = false;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 12;
+        label.fontSizeMax = size;
         label.color = size == 17 ? new Color(.7f, .72f, .71f) : new Color(.9f, .9f, .87f);
         return label;
     }
@@ -144,7 +145,7 @@ static class Banner
         rail.rectTransform.anchoredPosition = new Vector2(6, -168.5f);
         head = Image(Node(hint, "Cursor", 6, 166, 5, 5), Color.white);
         prompt = Caption(Node(hint, "Action", 714, 154, 198, 29), 18);
-        prompt.alignment = TextAnchor.MiddleRight;
+        prompt.alignment = TextAlignmentOptions.Right;
         above = Image(Node(hint, "SignalA", 137, 68, 310, 4), Color.white);
         below = Image(Node(hint, "SignalB", 137, 96, 310, 6), Color.white);
         hovering = settled = false;
@@ -285,13 +286,6 @@ static class Banner
         native = menu._seasonWidget;
         anchor = native.GetComponent<RectTransform>();
         font = native._timerLabel.font;
-        if (!face)
-        {
-            face = Font.CreateDynamicFontFromOSFont("SimSun", 18);
-            if (!face || !face.HasCharacter('春'))
-                face = Font.CreateDynamicFontFromOSFont("Microsoft YaHei UI", 18);
-            face.hideFlags = HideFlags.HideAndDontSave;
-        }
         holder = Node(anchor.parent, "ResonanceSwitch", 0, 0, 1048, 149);
         holder.gameObject.SetActive(false);
         holder.anchorMin = holder.anchorMax = new Vector2(.5f, .5f);
@@ -532,7 +526,7 @@ static class ClassicBanner
     }
 
     static void Text(int x, int y, int w, int h, string text, int size, int color, int align = 0) =>
-        UI.Label(X + x, Y + y, w, h, text, size, color, align, true);
+        UI.Label(X + x, Y + y, w, h, text, size, color, align, true, native: true);
 
     static string Local(string zh, string en, string ru) =>
         Language.Russian ? ru
@@ -566,7 +560,7 @@ static class ClassicBanner
             level = Math.Clamp(state.GetProperty("Level").GetInt32(), 0, 100);
             int span = level.ToString().Length * 18;
             int start = 402 - (span + 42) / 2;
-            UI.PixelDigits(X + start, Y + 35, level, accent);
+            Text(start, 29, span, 34, level.ToString(), 24, accent, 1);
             Text(start + span, 29, 44, 34, "/ 100", 15, dim, 1);
             int day = root.GetProperty("day").GetInt32(),
                 left = 60 - day;
@@ -584,7 +578,7 @@ static class ClassicBanner
                 int digits = left < 10 ? 18 : 36,
                     unitWidth = Language.English ? 47 : 22;
                 int x = 525 - (digits + unitWidth) / 2;
-                UI.PixelDigits(X + x, Y + 35, left, accent);
+                Text(x, 29, digits, 34, left.ToString(), 24, accent, 1);
                 Text(x + digits, 29, unitWidth, 34, unit, 15, dim, 1);
             }
         }

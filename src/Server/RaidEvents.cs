@@ -17,6 +17,7 @@ public sealed class EventOdds
 {
     public bool EnableInfectedZone { get; set; } = true;
     public bool EnableHeavyInfectedZone { get; set; } = true;
+    public bool AllowBlackFoxSelection { get; set; } = true;
     public bool AllowHeavySelection { get; set; } = true;
     public bool RandomHeavy { get; set; } = false;
     public int SoloInfectedLimit { get; set; } = 10;
@@ -25,6 +26,7 @@ public sealed class EventOdds
     public int HeavySquadLimit { get; set; } = 18;
     public int HeavyInfectionPercent { get; set; } = 5;
     public int InfectionPercent { get; set; } = 15;
+    public int BlackFoxPercent { get; set; } = 15;
     public int DoubleXpPercent { get; set; } = 20;
     public int SkillXpSharePercent { get; set; } = 50;
     public int InfectionIntensity { get; set; } = 30;
@@ -63,6 +65,7 @@ public sealed class EventOdds
             || SpecialWaveLimit is < 1 or > 8
             || CoopPercent is < 0 or > 100
             || InfectionPercent is < 0 or > 100
+            || BlackFoxPercent is < 0 or > 100
             || DoubleXpPercent is < 0 or > 100
             || DoubleXpPercent + InfectionPercent > 100
             || InfectionIntensity is < 1 or > 100
@@ -185,6 +188,8 @@ public sealed class EventOdds
                 EnableInfectedZone = false,
                 EnableHeavyInfectedZone = false,
                 AllowHeavySelection = false,
+                BlackFoxPercent = 0,
+                AllowBlackFoxSelection = false,
                 HeavyInfectionPercent = 0,
                 InfectionPercent = 0,
                 DoubleXpPercent = 0,
@@ -199,7 +204,8 @@ public sealed class RaidEvents(
     SeasonalEventConfig config,
     string file = null,
     LocationBase factory = null,
-    LocationBase laboratory = null
+    LocationBase laboratory = null,
+    LocationBase laboratoryDark = null
 )
 {
     sealed class Ticket(string raid, string map, string profile, int kind)
@@ -315,10 +321,41 @@ public sealed class RaidEvents(
                 && b.BossChance > 0
                 && b.Time is -1 or 0
                 && string.IsNullOrEmpty(b.TriggerName)
-                && !string.IsNullOrWhiteSpace(b.BossZone)
+                && string.IsNullOrEmpty(b.TriggerId)
+                && HuntZones(loc, b).Any()
             )
             .ToArray();
         return candidates?.Length > 0 ? candidates[Random.Shared.Next(candidates.Length)] : null;
+    }
+
+    static IEnumerable<string> HuntZones(LocationBase location, BossLocationSpawn row) =>
+        (row.BossZone ?? "")
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(zone =>
+                location.SpawnPointParams == null
+                || location.SpawnPointParams.Any(p =>
+                    string.Equals(p?.BotZoneName, zone, StringComparison.OrdinalIgnoreCase)
+                )
+            );
+
+    public static LocationBase ForceHuntTarget(LocationBase location, BossLocationSpawn target)
+    {
+        // Request a start wave using the native squad and its available zones only.
+        var rows = location.BossLocationSpawn.ToList();
+        int index = rows.FindIndex(row => ReferenceEquals(row, target));
+        if (index < 0 || target == null)
+            return location;
+        rows[index] = target with
+        {
+            BossZone = string.Join(",", HuntZones(location, target)),
+            BossChance = 100,
+            ForceSpawn = true,
+            IsRandomTimeSpawn = false,
+            Time = -1,
+            Delay = 0,
+            IgnoreMaxBots = true,
+        };
+        return location with { BossLocationSpawn = rows };
     }
 
     sealed class Lobby
@@ -428,7 +465,7 @@ public sealed class RaidEvents(
         lock (gate)
             return atMenu
                 && fika == false
-                && action is "operation" or "uav"
+                && action is "operation" or "uav" or "foxUav"
                 && interrupted.TryGetValue(user, out var raid)
                 && current.TryGetValue(user, out var t)
                 && t.Raid == raid
@@ -620,7 +657,7 @@ public sealed class RaidEvents(
         lock (gate)
             return
                 current.TryGetValue(user, out var t)
-                && t.Kind == 4
+                && t.Kind is 4 or BlackFox.Event
                 && (raid == null || t.Raid == raid)
                 ? t.Squad.Mark
                 : "";
@@ -758,7 +795,7 @@ public sealed class RaidEvents(
                 now
             )
             {
-                Mark = t.Kind == 4 ? t.Squad.Mark : "",
+                Mark = t.Kind is 4 or BlackFox.Event ? t.Squad.Mark : "",
                 HuntMask = r.HuntMask,
                 Guards = r.Guards ?? [],
             };
@@ -816,6 +853,10 @@ public sealed class RaidEvents(
             return current.TryGetValue(user, out var t) && t.ManagedInfection && t.Kind is 1 or 10;
     }
 
+    public bool FoxAvailable =>
+        odds.BlackFoxPercent > 0
+        && laboratoryDark?.BossLocationSpawn?.Any(b => BlackFox.IsLeader(b?.BossName)) == true;
+    public bool AllowFoxSelection => odds.AllowBlackFoxSelection && FoxAvailable;
     public bool AllowSelection => odds.EnableHeavyInfectedZone && odds.AllowHeavySelection;
 
     public bool LobbyReady(string user)
@@ -1012,7 +1053,8 @@ public sealed class RaidEvents(
         StartLocalRaidRequestData request,
         StartLocalRaidResponseData response,
         bool enabled,
-        Func<bool, bool> activate = null
+        Func<bool, bool> activate = null,
+        Func<bool, bool> activateFox = null
     )
     {
         lock (gate)
@@ -1098,24 +1140,32 @@ public sealed class RaidEvents(
                 : groups.GetValueOrDefault(key)
                     ?? current.Values.FirstOrDefault(x => x.Room == room && x.Map == map);
             var target = Target(loc, map, sharedTicket?.Squad.Mark);
+            var fox =
+                map == "laboratory" && odds.BlackFoxPercent > 0
+                    ? BlackFox.Plan(loc, laboratoryDark)
+                    : null;
             bool rolled = false;
             string ownerKey = room == "" ? profile : room.Split('/')[0];
             var history = rooms.Recent.GetValueOrDefault(ownerKey) ?? new History();
             if (current.TryGetValue(user, out var prior) && prior.Raid == response.ServerId)
                 kind = prior.Kind;
             else if (
-                eligible
+                owner
                 && !(room != "" && groups.ContainsKey(key))
-                && activate?.Invoke(room != "") == true
+                && (
+                    fox != null && AllowFoxSelection
+                        ? activateFox?.Invoke(room != "") == true
+                        : eligible && activate?.Invoke(room != "") == true
+                )
             )
             {
-                kind = 10;
+                kind = fox != null ? BlackFox.Event : 10;
                 // A joining client may have requested its location before the simulation host.
                 if (room != "")
                     foreach (
                         var member in current.Values.Where(t => t.Room == room && t.Map == map)
                     )
-                        member.Kind = 10;
+                        member.Kind = kind;
             }
             else if (room != "" && groups.TryGetValue(key, out var entry))
                 kind = entry.Kind;
@@ -1128,26 +1178,31 @@ public sealed class RaidEvents(
                 kind = 1;
             else
             {
-                kind = Draw(history, supported, outdoor, target != null, canHeavy);
+                kind =
+                    fox != null && Random.Shared.Next(100) < odds.BlackFoxPercent
+                        ? BlackFox.Event
+                        : Draw(history, supported, outdoor, target != null, canHeavy);
                 rolled = true;
             }
             kind = odds.Filter(kind);
+            if (kind == BlackFox.Event)
+            {
+                if (fox != null)
+                {
+                    response.LocationLoot = loc = loc with
+                    {
+                        BossLocationSpawn = loc.BossLocationSpawn.Append(fox).ToList(),
+                    };
+                    Console.WriteLine(
+                        $"[Resonance] Black Fox requested map={map} role={fox.BossName} guards={fox.BossEscortAmount} zones={fox.BossZone}"
+                    );
+                }
+                else if (loc.BossLocationSpawn?.Any(b => BlackFox.IsLeader(b?.BossName)) != true)
+                    kind = 0;
+            }
             if (kind == 4 && target != null)
             {
-                response.LocationLoot = loc = loc with
-                {
-                    BossLocationSpawn = loc
-                        .BossLocationSpawn.Select(b =>
-                            ReferenceEquals(b, target)
-                                ? b with
-                                {
-                                    BossChance = 100,
-                                    ForceSpawn = true,
-                                }
-                                : b
-                        )
-                        .ToList(),
-                };
+                response.LocationLoot = loc = ForceHuntTarget(loc, target);
                 Console.WriteLine(
                     $"[Resonance] decapitation requested map={map} role={target.BossName} chance=100"
                 );
@@ -1343,6 +1398,8 @@ public sealed class RaidEvents(
             }
             if (kind == 4 && target != null && ticket.Squad.Mark == "")
                 ticket.Squad.Mark = target.BossName;
+            if (kind == BlackFox.Event)
+                ticket.Squad.Mark = BlackFox.Leader;
             current[user] = ticket;
             if (room != "" && (room.StartsWith(profile + "/") || room.StartsWith(user + "/")))
                 groups[key] = ticket;

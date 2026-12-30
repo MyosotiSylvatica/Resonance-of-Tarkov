@@ -60,6 +60,8 @@ internal sealed class Dashboard
 
     public void Reset()
     {
+        operationPage = 0;
+        firstOperation = 0;
         warningCard = 0;
         foxPage = -1;
         summitOpen = false;
@@ -313,7 +315,7 @@ internal sealed class Dashboard
                         SoundFx.Curse();
                 }
                 bool on = id == selected;
-                UI.Deal(elapsed, i, on, now - highlightAt, q);
+                UI.Deal(elapsed, i, on, now - highlightAt, q, id);
                 if (elapsed < 6.64f + .34f * i)
                     continue;
                 UI.Label(x - 190, 570, 380, 23, type[i] + "   /   " + rarities[q], 15, c, 1);
@@ -492,166 +494,574 @@ internal sealed class Dashboard
         }
     }
 
-    void Operations()
+    int operationPage,
+        firstOperation;
+    const int VisibleOperations = 2;
+
+    // IDs are reservation keys, never display indices. Keep new details and actions
+    // behind their own callback so scrolling or reordering cannot change what is booked.
+    sealed record OperationEntry(
+        int Id,
+        string Code,
+        Func<string> Name,
+        Func<string> Subtitle,
+        int Accent,
+        int Card,
+        int Banner,
+        UI.OperationBadge Badge,
+        Action<Dashboard, OperationEntry, int, int> Draw
+    );
+
+    static readonly OperationEntry[] operationEntries =
+    [
+        new(
+            1,
+            "INFECTION",
+            () => L("重度感染区", "Heavy infection"),
+            () => Tx("多图 · 感染者清剿", "Maps / Infected", "Карты / Заражённые"),
+            0xb7d880,
+            129,
+            131,
+            UI.OperationBadge.Radiation,
+            (ui, entry, day, reserved) => ui.OperationDetails(entry, day, reserved, false)
+        ),
+        new(
+            2,
+            "BLACK FOX",
+            () => Tx("黑狐猎杀", "Black Fox Hunt", "Охота на лиса"),
+            () => Tx("实验室 · 首领猎杀", "Labs / Boss hunt", "Лаборатория / Босс"),
+            OpsGold,
+            130,
+            132,
+            UI.OperationBadge.Alert,
+            (ui, entry, day, reserved) => ui.OperationDetails(entry, day, reserved, true)
+        ),
+    ];
+
+    const int OpsMint = 0x84ddcc,
+        OpsGold = 0xebc57c,
+        OpsLine = 0x37484a;
+
+    static void OpsFrame(int x, int y, int w, int h, int color)
     {
-        bool enabled = data.TryGetProperty("operation", out var op) && op.GetBoolean();
-        int day = data.GetProperty("day").GetInt32();
-        bool queued = s.TryGetProperty("OpDay", out var d) && d.GetInt32() == day && day >= 0;
-        int fee = s.TryGetProperty("OpFreeDay", out var free) && free.GetInt32() == day ? 15 : 0;
-        void Caption(int x, int y, int w, string text, int size, int col) =>
-            UI.Label(x, y, w, 38, text, size, col);
-        UI.Fill(46, 152, 790, 565, Ink, .88f);
-        UI.Fill(854, 152, 540, 341, Ink, .92f);
-        UI.Fill(854, 506, 540, 211, Ink, .92f);
-        UI.Fill(46, 152, 5, 565, Gold);
-        UI.Fill(854, 152, 540, 3, queued ? Sea : Edge);
-        Caption(
-            82,
-            183,
-            716,
-            CycleUI.Code
-                + "    /    "
-                + L("特殊行动    ·    高风险", "SPECIAL OPERATIONS    /    HIGH RISK"),
-            16,
-            Gold
+        UI.Fill(x, y, w, 1, color);
+        UI.Fill(x, y + h - 1, w, 1, color);
+        UI.Fill(x, y, 1, h, color);
+        UI.Fill(x + w - 1, y, 1, h, color);
+    }
+
+    static void OpsText(
+        int x,
+        int y,
+        int w,
+        int h,
+        string text,
+        int size = 16,
+        int color = Text,
+        int align = 0
+    ) => UI.Label(x, y, w, h, text, size, color, align, true);
+
+    static void OpsPanel(int x, int w, string title, string status, int statusColor = Dim)
+    {
+        UI.Fill(x, 154, w, 574, 0x101d20, .94f);
+        OpsFrame(x, 154, w, 574, OpsLine);
+        if (title == "")
+            return;
+        UI.Fill(x + 1, 155, w - 2, 50, 0xaecad0, .045f);
+        UI.Fill(x, 205, w, 1, OpsLine);
+        OpsText(x + 18, 155, w - 151, 50, title, 19);
+        OpsText(x + w - 134, 155, 116, 50, status, 14, statusColor, 2);
+    }
+
+    void ScrollOperations()
+    {
+        int count = operationEntries.Length;
+        int last = count - VisibleOperations;
+        if (last <= 0)
+        {
+            firstOperation = 0;
+            return;
+        }
+        var input = UnityEngine.Event.current;
+        bool wheel = input.type == UnityEngine.EventType.ScrollWheel;
+        if ((wheel || input.type == UnityEngine.EventType.Repaint) && UI.Hover(45, 206, 308, 337))
+        {
+            int frame = UnityEngine.Time.frameCount;
+            float dy = wheel ? input.delta.y : -UnityEngine.Input.mouseScrollDelta.y;
+            if (dy != 0 && wheelFrame != frame)
+            {
+                firstOperation += Math.Sign(dy);
+                wheelFrame = frame;
+            }
+            if (wheel)
+                input.Use();
+        }
+        // Snap to full cards. Keep the controls outside both hit boxes and the rules below.
+        const int track = 304;
+        int thumb = Math.Max(18, track * VisibleOperations / count);
+        firstOperation = Math.Clamp(firstOperation, 0, last);
+        int offset = (track - thumb) * firstOperation / last;
+        if (offset > 0 && UI.Hit(342, 218, 11, offset))
+            firstOperation--;
+        if (offset + thumb < track && UI.Hit(342, 218 + offset + thumb, 11, track - offset - thumb))
+            firstOperation++;
+        UI.Fill(346, 218, 3, track, OpsLine);
+        UI.Fill(346, 218 + (track - thumb) * firstOperation / last, 3, thumb, OpsMint);
+    }
+
+    void OperationList(int reserved)
+    {
+        int count = operationEntries.Length;
+        OpsPanel(
+            44,
+            310,
+            Tx("行动列表", "Operations", "Операции"),
+            "OPS / " + count.ToString("00")
         );
-        UI.InfectionMark(638, 174, 168);
-        Caption(82, 236, 538, L("重度感染区", "HEAVY INFECTION"), 32, Text);
-        Caption(
-            82,
-            289,
-            532,
-            L(
-                "雾天    /    仅感染者    /    通行证经验 +50%",
-                "Fog   /   Infected only   /   +50% pass XP"
-            ),
-            19,
-            Sea
-        );
-        UI.Fill(82, 363, 714, 1, Edge);
-        UI.Fill(82, 382, 349, 58, Gold, .075f);
-        UI.Fill(445, 382, 351, 58, Sea, .075f);
-        Caption(98, 392, 316, L("单人 4 TC / 只", "Solo 4 TC per kill"), 19, Gold);
-        Caption(461, 392, 320, L("小队 2 TC / 只（每人）", "Squad 2 TC per kill each"), 19, Sea);
-        UI.Fill(82, 497, 714, 1, Edge);
-        UI.Image(95, 82, 520, 64, 64);
-        Caption(
-            82,
-            444,
-            710,
-            L(
-                "击杀上限 120 TC    ·    阵亡减半    ·    成功撤离 +15 TC",
-                "120 TC kill cap    /    Half on death    /    Extract +15 TC"
-            ),
-            17,
-            Text
-        );
-        Caption(
-            164,
-            507,
-            630,
-            L("满档清剿    单人 30 只 / 小队 60 只", "Full sweep    /    30 solo or 60 as a squad"),
-            18,
-            Gold
-        );
-        Caption(
-            164,
-            549,
-            630,
-            L(
-                "累计 1,500 XP + Twitch 普通箱和稀有箱各一件",
-                "1,500 XP + common and rare Twitch crates"
-            ),
-            17,
-            Text
-        );
-        Caption(
-            82,
-            642,
-            710,
-            L(
-                "从原版选图进入，工厂、实验室及不支持感染的地图不消耗次数。",
-                "Use normal map selection. Factory, Labs and unsupported maps are skipped."
+        ScrollOperations();
+        for (int row = 0; row < VisibleOperations && firstOperation + row < count; row++)
+        {
+            var entry = operationEntries[firstOperation + row];
+            bool chosen = operationPage == entry.Id;
+            int y = 218 + row * 158,
+                accent = entry.Accent;
+            bool hot = UI.Hover(57, y, 284, 146);
+            UI.OperationArt(entry.Card, entry.Badge, 57, y, 284, 146, true);
+            if (hot)
+                UI.Fill(57, y, 284, 146, accent, .08f);
+            OpsFrame(57, y, 284, 146, chosen || hot ? accent : OpsLine);
+            if (chosen)
+                UI.Fill(57, y, 4, 146, accent);
+            if (reserved == entry.Id)
+            {
+                UI.Fill(74, y + 16, 100, 28, 0x0b191d, .94f);
+                OpsFrame(74, y + 16, 100, 28, 0x43665f);
+                OpsText(
+                    77,
+                    y + 16,
+                    94,
+                    28,
+                    Tx("✓ 已预约", "✓ Queued", "✓ В очереди"),
+                    14,
+                    OpsMint,
+                    1
+                );
+            }
+            else
+                OpsText(
+                    74,
+                    y + 14,
+                    136,
+                    26,
+                    entry.Id.ToString("00") + "   /   " + entry.Code,
+                    14,
+                    chosen ? accent : Dim
+                );
+            OpsText(74, y + 52, 134, 41, entry.Name(), 24);
+            OpsText(74, y + 95, 134, 30, entry.Subtitle(), 14, 0xc5cdca);
+            if (!busy && UI.Hit(57, y, 284, 146))
+            {
+                operationPage = entry.Id;
+                confirm = -1;
+            }
+        }
+        UI.Fill(64, 544, 270, 1, OpsLine);
+        UI.Image(97, 64, 564, 23, 23);
+        OpsText(96, 557, 235, 36, Tx("组队预约规则", "Squad reservations", "Правила группы"), 17);
+        UI.Label(
+            64,
+            595,
+            271,
+            53,
+            Tx(
+                "一次可预约一项行动。房主支付行动费，队员免费跟随。",
+                "One reservation at a time. Only the host pays for the operation.",
+                "Одна операция. Платит только лидер группы."
             ),
             15,
-            Dim
+            Dim,
+            0,
+            false,
+            true
         );
-        Caption(888, 164, 475, L("下一场 PMC 战局", "NEXT PMC RAID"), 18, Dim);
-        Caption(
-            888,
-            201,
-            475,
-            !enabled ? L("服务器未开放", "Disabled")
-                : queued ? L("已预约重度感染区", "Heavy infection queued")
-                : L("随机事件", "Random events"),
-            25,
-            queued ? Sea : Text
+        UI.Label(
+            64,
+            650,
+            271,
+            59,
+            Tx(
+                "每日首次免费，之后每次 15 TC。\n每日 00:00 重置（UTC+8）。",
+                "First daily entry free, then 15 TC.\nResets at 00:00 UTC+8.",
+                "Первый раз бесплатно, далее 15 TC.\nСброс в 00:00 UTC+8."
+            ),
+            15,
+            Dim,
+            0,
+            false,
+            true
         );
-        Caption(
-            888,
-            245,
-            475,
-            fee == 0
-                ? L("今日首次免费", "First operation today is free")
-                : L("本次费用    15 TC", "Entry fee    15 TC"),
+    }
+
+    static void OperationBrief(OperationEntry entry, bool fox)
+    {
+        OpsPanel(370, 616, "", "");
+        int accent = entry.Accent;
+        UI.OperationArt(entry.Banner, entry.Badge, 371, 155, 614, 242, false);
+        OpsText(
+            397,
+            174,
+            540,
+            35,
+            "OP. " + entry.Id.ToString("00") + "    /    " + entry.Code,
+            16,
+            accent
+        );
+        OpsText(397, 224, 265, 62, entry.Name(), 42);
+        OpsText(
+            397,
+            287,
+            267,
+            34,
+            fox
+                ? Tx("普通实验室   /   PMC 战局", "Regular Labs   /   PMC", "Лаборатория   /   ЧВК")
+                : Tx(
+                    "支持感染的地图   /   PMC 战局",
+                    "Supported maps   /   PMC",
+                    "Карты с заражением   /   ЧВК"
+                ),
+            17
+        );
+        for (int i = 0; i < 3; i++)
+            UI.Cut(397 + 13 * i, 365, 10, 9, accent);
+        OpsText(
+            447,
+            350,
+            342,
+            38,
+            fox
+                ? Tx("高危  ·  首领猎杀", "High risk  /  Boss hunt", "Высокий риск  /  Босс")
+                : Tx(
+                    "高危  ·  浓雾  ·  仅感染者",
+                    "High risk  /  Fog  /  Infected only",
+                    "Высокий риск  /  Туман  /  Заражённые"
+                ),
+            16,
+            accent
+        );
+        OpsText(790, 350, 168, 38, fox ? "LABS   /   WEDGE" : "PASS XP   /   +50%", 14, Text, 2);
+        UI.Fill(370, 397, 616, 1, OpsLine);
+        OpsText(395, 407, 308, 48, Tx("小队目标与奖励", "Squad objectives", "Задачи отряда"), 20);
+        OpsText(
+            703,
+            407,
+            255,
+            48,
+            fox
+                ? Tx("每人最高 100 TC", "Up to 100 TC each", "До 100 TC каждому")
+                : Tx("撤离 +15 TC", "Extract +15 TC", "Выход +15 TC"),
             19,
-            Gold
+            OpsGold,
+            2
         );
-        Caption(
-            888,
-            286,
-            475,
-            L("仅房主付费，队友自动跟随。", "Only the host pays. Squadmates join for free."),
-            16,
-            Text
+        void Row(int y, int icon, string name, string detail, string amount)
+        {
+            UI.Image(icon, 396, y + 18, 39, 39);
+            OpsText(449, y + 6, 346, 31, name, 18);
+            OpsText(449, y + 36, 510, 32, detail, 14, Dim);
+            OpsText(798, y + 6, 160, 33, amount, 19, OpsGold, 2);
+            UI.Fill(395, y + 76, 565, 1, OpsLine);
+        }
+        if (fox)
+        {
+            Row(
+                455,
+                90,
+                Tx("击杀 Wedge", "Eliminate Wedge", "Убить Wedge"),
+                Tx(
+                    "小队任意一人击杀即可",
+                    "Any squad member can secure the kill.",
+                    "Засчитывается убийство любым членом отряда."
+                ),
+                "60 TC"
+            );
+            Row(
+                532,
+                97,
+                Tx("清除 3 名直属护卫", "Eliminate all 3 guards", "Убить 3 охранников"),
+                Tx(
+                    "须击杀 Wedge，其他黑狐成员不计入",
+                    "Requires Wedge. Other Black Division kills do not count.",
+                    "Требуется убить Wedge. Прочие бойцы не учитываются."
+                ),
+                "+40 TC"
+            );
+        }
+        else
+        {
+            Row(
+                455,
+                93,
+                Tx("清剿感染者", "Eliminate infected", "Убить заражённых"),
+                Tx(
+                    "单人每只 4 TC，小队每人每只 2 TC",
+                    "4 TC per kill solo, 2 TC each in a squad.",
+                    "4 TC за убийство в одиночку, 2 TC каждому в группе."
+                ),
+                Tx("上限 120 TC", "Cap 120 TC", "До 120 TC")
+            );
+            Row(
+                532,
+                95,
+                Tx("完成清剿目标", "Full sweep", "Зачистка"),
+                Tx(
+                    "单人 30 只或小队 60 只，另获 Twitch 普通箱、稀有箱各一件",
+                    "30 solo or 60 in a squad, plus common and rare Twitch crates.",
+                    "30 в одиночку или 60 группой и два ящика Twitch."
+                ),
+                "1,500 XP"
+            );
+        }
+        UI.Fill(395, 625, 565, 78, OpsMint, .055f);
+        UI.Fill(395, 625, 2, 78, OpsMint);
+        OpsText(
+            410,
+            633,
+            535,
+            30,
+            fox
+                ? Tx(
+                    "撤离和阵亡队员均可获得小队奖励，中途退出不计。",
+                    "Extracted and killed members earn rewards. Leavers do not.",
+                    "Награды за выход или гибель. Покинувшим рейд не платят."
+                )
+                : Tx(
+                    "阵亡时击杀奖励减半，成功撤离额外获得 15 TC。",
+                    "Half kill rewards on death. Extract for another 15 TC.",
+                    "При гибели половина награды. Выход даёт ещё 15 TC."
+                ),
+            15,
+            0xc1ccc9
         );
-        Caption(
-            888,
-            323,
-            475,
-            L(
-                "服务器创建有效战局时扣费，可提前取消。",
-                "Charged at raid creation. Cancel before start."
-            ),
-            16,
-            Text
+        OpsText(
+            410,
+            664,
+            535,
+            30,
+            fox
+                ? Tx(
+                    "仅普通实验室消耗预约，其他地图保留。",
+                    "Only regular Labs consumes this reservation.",
+                    "Бронь действует только в обычной Лаборатории."
+                )
+                : Tx(
+                    "工厂、实验室和不支持感染的地图保留预约。",
+                    "Factory, Labs and unsupported maps keep your reservation.",
+                    "Завод, Лаборатория и карты без заражения сохраняют бронь."
+                ),
+            15,
+            0xc1ccc9
         );
-        Caption(
-            888,
-            358,
-            475,
-            L(
-                "预约与免费次数每日 00:00（UTC+8）重置。",
-                "Queue and free entry reset at 00:00 UTC+8."
-            ),
+    }
+
+    bool OperationFlag(string key) =>
+        data.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
+
+    void Operations()
+    {
+        int day = data.GetProperty("day").GetInt32();
+        bool live = day >= 0 && day < 60;
+        int reserved =
+            live && s.TryGetProperty("OpDay", out var d) && d.GetInt32() == day
+                ? (
+                    s.TryGetProperty("OpChoice", out var choice) && choice.GetInt32() > 0
+                        ? choice.GetInt32()
+                        : 1
+                )
+                : 0;
+        if (operationPage == 0)
+        {
+            int initial =
+                reserved != 0 ? reserved
+                : OperationFlag("operation") || !OperationFlag("foxAvailable") ? 1
+                : 2;
+            int index = Array.FindIndex(operationEntries, entry => entry.Id == initial);
+            operationPage = operationEntries[Math.Max(0, index)].Id;
+            firstOperation = Math.Max(0, index + 1 - VisibleOperations);
+        }
+        OperationList(reserved);
+        foreach (var entry in operationEntries)
+            if (entry.Id == operationPage)
+            {
+                entry.Draw(this, entry, day, reserved);
+                return;
+            }
+    }
+
+    void OperationDetails(OperationEntry entry, int day, int reserved, bool fox)
+    {
+        bool live = day >= 0 && day < 60;
+        bool queued = reserved == entry.Id,
+            blocked = reserved != 0 && !queued;
+        OperationBrief(entry, fox);
+        bool enabled = OperationFlag(fox ? "foxOperation" : "operation");
+        int fee = s.TryGetProperty("OpFreeDay", out var free) && free.GetInt32() == day ? 15 : 0;
+        bool paid =
+            s.TryGetProperty(fox ? "FoxUavQueued" : "UavQueued", out var q)
+            && q.ValueKind == JsonValueKind.True;
+        int cost = fox ? 10 : 5,
+            supportConfirm = fox ? 37 : 36;
+        int total = fee + (paid ? cost : 0);
+        bool ready =
+            live
+            && OperationFlag(fox ? "foxAvailable" : "uavAvailable")
+            && balance >= cost + (reserved != 0 ? fee : 0);
+        bool canBook = live && enabled && !blocked && balance >= fee;
+        OpsPanel(
+            1002,
+            394,
+            Tx("行动预约", "Reservation", "Бронирование"),
+            queued ? Tx("已预约", "Queued", "В очереди")
+                : blocked ? Tx("另有预约", "Other queued", "Занято")
+                : !enabled ? L("不可用", "Unavailable")
+                : Tx("未预约", "Not queued", "Свободно"),
+            OpsMint
+        );
+        UI.Image(89, 1022, 220, 36, 36);
+        OpsText(1069, 217, 299, 42, Tx("个人 UAV 支援", "Personal UAV", "Личный БПЛА"), 18);
+        OpsText(
+            1022,
+            259,
+            354,
+            34,
+            fox
+                ? Tx(
+                    "仅标记 Wedge、直属护卫和其他黑狐成员。",
+                    "Only Wedge, guards and Black Division.",
+                    "Только Wedge, охрана и Black Division."
+                )
+                : Tx(
+                    "仅标记感染者，侦查手的全目标扫描独立生效。",
+                    "Infected only. Recon scans all AI separately.",
+                    "Только заражённые. Разведка работает отдельно."
+                ),
             14,
             Dim
         );
-        Caption(
-            888,
-            391,
-            475,
-            L(
-                "Fika 需同步房间，未同步时保留预约。",
-                "Fika requires a synced lobby. Otherwise kept."
-            ),
-            15,
-            Dim
+        UI.Fill(1022, 300, 354, 110, 0x060e12, .4f);
+        UI.Fill(1022, 300, 354, 1, OpsLine);
+        UI.Fill(1022, 410, 354, 1, OpsLine);
+        void Mode(int y, string name, string timing, int color = Text)
+        {
+            OpsText(1033, y, 147, 35, name, 15, color);
+            OpsText(1181, y, 184, 35, timing, 15, color, 2);
+        }
+        string Timing(int duration, int interval) =>
+            Tx(
+                $"每 {interval} 秒标记 {duration} 秒",
+                $"{duration}s every {interval}s",
+                $"{duration} с каждые {interval} с"
+            );
+        if (fox)
+        {
+            Mode(302, Tx("基础 · 免费", "Free", "Бесплатно"), Timing(5, 30));
+            Mode(338, Tx("强化", "Enhanced", "Усиление"), Timing(7, 15));
+            Mode(374, Tx("侦查手 · 强化", "Recon +", "Разведчик +"), Timing(8, 12), OpsMint);
+        }
+        else
+        {
+            Mode(
+                302,
+                Tx("扫描间隔", "Interval", "Интервал"),
+                Tx("每 30 秒", "Every 30s", "Каждые 30 с")
+            );
+            Mode(
+                338,
+                Tx("普通", "Base", "Обычный"),
+                Tx("100 米 / 2.5 秒", "100 m / 2.5 s", "100 м / 2,5 с")
+            );
+            Mode(
+                374,
+                Tx("侦查手", "Recon", "Разведчик"),
+                Tx("125 米 / 3.5 秒", "125 m / 3.5 s", "125 м / 3,5 с"),
+                OpsMint
+            );
+        }
+        bool hot = !busy && (paid || ready) && UI.Hover(1022, 424, 354, 43);
+        UI.Fill(1022, 424, 354, 43, OpsMint, hot ? .18f : .05f);
+        OpsFrame(1022, 424, 354, 43, hot ? OpsMint : 0x517873);
+        string supportLabel =
+            paid ? Tx("已预约  /  取消付费支援", "Cancel paid support", "Отменить поддержку")
+            : !ready
+                ? Tx(
+                    "支援不可用或余额不足",
+                    "Unavailable or insufficient TC",
+                    "Недоступно или мало TC"
+                )
+            : (
+                confirm == supportConfirm ? Tx("确认预约 UAV", "Confirm UAV", "Подтвердить БПЛА")
+                : fox ? Tx("预约强化 UAV", "Queue enhanced UAV", "Усилить БПЛА")
+                : Tx("预约感染区 UAV", "Queue infected UAV", "БПЛА для заражённых")
+            )
+                + "   +"
+                + cost
+                + " TC";
+        OpsText(1030, 424, 338, 43, supportLabel, 16, paid || ready ? OpsMint : Dim, 1);
+        if (hot && UI.Hit(1022, 424, 354, 43))
+        {
+            if (!paid && confirm != supportConfirm)
+            {
+                confirm = supportConfirm;
+                return;
+            }
+            confirm = -1;
+            send(fox ? "foxUav" : "uav", paid ? 0 : 1, cost, 0);
+            return;
+        }
+        UI.Fill(1022, 484, 354, 1, OpsLine);
+        void Price(int y, string name, string value, int size = 15, int color = Text)
+        {
+            OpsText(1022, y, 220, 32, name, size);
+            OpsText(1244, y, 132, 32, value, size, color, 2);
+        }
+        Price(
+            493,
+            fee == 0
+                ? Tx("行动费 · 今日首次", "First entry today", "Первый вход")
+                : Tx("行动费 · 房主支付", "Entry · Host only", "Вход · Лидер"),
+            fee == 0 ? Tx("免费", "Free", "Бесплатно") : fee + " TC"
         );
-        bool ok = enabled && balance >= fee && day >= 0 && day < 60;
+        Price(
+            524,
+            Tx("个人 UAV", "Personal UAV", "Личный БПЛА"),
+            paid ? cost + " TC"
+                : fox ? Tx("基础免费", "Free", "Бесплатно")
+                : Tx("未预约", "Not queued", "Не заказан")
+        );
+        Price(
+            561,
+            Tx("预计入局扣费", "Estimated entry", "Итого"),
+            blocked || !enabled && !queued ? "—" : total + " TC",
+            19,
+            OpsGold
+        );
         string label =
             queued ? L("取消预约", "Cancel operation")
-            : !enabled ? L("不可用", "Unavailable")
-            : !ok ? L("余额不足或赛季未开放", "Insufficient TC or inactive season")
-            : fee == 0 ? L("免费预约", "Queue for free")
-            : confirm == 28 ? L("确认预约    15 TC", "Confirm    15 TC")
-            : L("预约行动    15 TC", "Queue    15 TC");
+            : blocked
+                ? Tx(
+                    "请先取消另一项行动",
+                    "Cancel the other operation first",
+                    "Отмените другую операцию"
+                )
+            : !enabled ? L("服务器未开放", "Disabled")
+            : !canBook ? L("余额不足或赛季未开放", "Insufficient TC or inactive season")
+            : fee > 0 && confirm == 28 ? L("确认预约    15 TC", "Confirm    15 TC")
+            : Tx("预约", "Queue ", "Заказать ") + entry.Name() + "   ›";
         ActionButton(
-            888,
-            438,
-            470,
+            1022,
+            607,
+            354,
             label,
-            queued || ok,
+            queued || canBook,
             () =>
             {
                 if (!queued && fee > 0 && confirm != 28)
@@ -660,67 +1070,54 @@ internal sealed class Dashboard
                     return;
                 }
                 confirm = -1;
-                send("operation", queued ? 0 : 1, fee, EventHud.UsesFika ? 1 : 0);
+                send("operation", queued ? 0 : entry.Id, fee, EventHud.UsesFika ? 1 : 0);
             },
-            queued ? Sea : Gold
+            queued ? OpsMint : OpsGold
         );
-        UI.Fill(854, 506, 540, 2, Sea);
-        bool booked = s.TryGetProperty("UavQueued", out var q) && q.GetBoolean();
-        bool available = data.TryGetProperty("uavAvailable", out var av) && av.GetBoolean();
-        int budget = balance - (queued ? fee : 0);
-        UI.Image(89, 884, 512, 52, 52);
-        Caption(
-            948,
-            514,
-            404,
-            L("个人 UAV    /    下次感染战局", "Personal UAV    /    Next infection raid"),
-            18,
-            Sea
-        );
-        Caption(
-            888,
-            553,
-            475,
-            L(
-                "每 30 秒扫描 100 米，侦查手 125 米。",
-                "Every 30 s within 100 m, or 125 m for Recon."
-            ),
-            15,
-            Text
-        );
-        Caption(
-            888,
-            588,
-            475,
-            L(
-                "进局扣 5 TC，余额不足自动取消，普通局保留。",
-                "5 TC on entry. Kept for normal raids. No TC, no scan."
-            ),
+        OpsText(
+            1015,
+            658,
+            368,
+            29,
+            paid && balance < total
+                    ? Tx(
+                        "余额不足时自动取消付费支援",
+                        "Low balance cancels paid support",
+                        "Без средств поддержка отменяется"
+                    )
+                : paid
+                    ? Tx(
+                        "付费支援独立预约，取消行动后仍保留",
+                        "Paid support stays if you cancel the operation.",
+                        "Отмена операции сохраняет поддержку."
+                    )
+                : Tx(
+                    "进入对应战局时扣费，可提前取消",
+                    "Charged at raid creation. Cancel before start.",
+                    "Оплата при создании рейда."
+                ),
             14,
-            Dim
+            Dim,
+            1
         );
-        bool ready = available && budget >= 5 && day >= 0 && day < 60;
-        ActionButton(
-            888,
-            644,
-            470,
-            booked ? L("已预约 UAV    /    取消", "UAV queued    /    Cancel")
-                : !available ? L("不可用", "Unavailable")
-                : !ready ? L("余额不足或赛季未开放", "Insufficient TC or inactive season")
-                : confirm == 36 ? L("确认预约 UAV    5 TC", "Confirm UAV    5 TC")
-                : L("预约 UAV    5 TC", "Queue UAV    5 TC"),
-            booked || ready,
-            () =>
-            {
-                if (!booked && confirm != 36)
-                {
-                    confirm = 36;
-                    return;
-                }
-                confirm = -1;
-                send("uav", booked ? 0 : 1, 5, 0);
-            },
-            Sea
+        OpsText(
+            1015,
+            685,
+            368,
+            28,
+            EventHud.UsesFika
+                ? L(
+                    "Fika 需同步房间，未同步时保留预约。",
+                    "Fika requires a synced lobby. Otherwise kept."
+                )
+                : Tx(
+                    "侦查手独立扫描 · 每 60 秒探测 50 米内敌对 AI",
+                    "Recon · All hostile AI within 50 m every 60s",
+                    "Разведчик · Враги в 50 м каждые 60 с"
+                ),
+            13,
+            OpsMint,
+            1
         );
     }
 
@@ -750,6 +1147,25 @@ internal sealed class Dashboard
     }
 
     public void Paint(
+        JsonElement json,
+        string status,
+        bool waiting,
+        Action<string, int, int, int> call,
+        Action close
+    )
+    {
+        UI.PassTypography = true;
+        try
+        {
+            PaintDashboard(json, status, waiting, call, close);
+        }
+        finally
+        {
+            UI.PassTypography = false;
+        }
+    }
+
+    void PaintDashboard(
         JsonElement json,
         string status,
         bool waiting,
@@ -788,6 +1204,8 @@ internal sealed class Dashboard
             && (
                 json.TryGetProperty("operation", out var opEnabled)
                     && opEnabled.ValueKind == JsonValueKind.True
+                || json.TryGetProperty("foxAvailable", out var foxAccess)
+                    && foxAccess.ValueKind == JsonValueKind.True
                 || json.TryGetProperty("uavAvailable", out var support)
                     && support.ValueKind == JsonValueKind.True
             );
@@ -2179,7 +2597,7 @@ internal sealed class Dashboard
                 45,
                 focus ? Sea : 0x879291,
                 focus ? .16f
-                    : UI.Hover(913, y, 473, 45) ? .15f
+                    : UI.Hover(913, y, 473, 45) ? 0.15f
                     : .045f
             );
             if (focus)
@@ -3886,14 +4304,19 @@ internal sealed class Dashboard
     int dailyDay = -1,
         dailyRoll = -1;
 
+    int marketGroup;
+
     void DailyShop(JsonElement offers)
     {
         int day = data.GetProperty("day").GetInt32(),
             roll = s.GetProperty("BazaarRoll").GetInt32(),
             peak = s.GetProperty("Peak").GetInt32();
+        bool expanded = data.TryGetProperty("goods", out var goods) && goods.GetArrayLength() > 0;
         if (day != dailyDay || roll != dailyRoll)
         {
             Reset();
+            Inspect.ClearStock();
+            marketGroup = expanded ? s.GetProperty("BazaarGroup").GetInt32() : 0;
             dailyDay = day;
             dailyRoll = roll;
             product = offers[0].GetInt32();
@@ -3902,7 +4325,8 @@ internal sealed class Dashboard
         UI.Image(36, 615, 222, 416, 498);
         UI.Image(38, 1046, 222, 350, 498);
         UI.Image(39, 1047, 223, 348, 48);
-        UI.Label(60, 231, 230, 32, L("今日货架", "Daily stock"), 18, Text);
+        if (!expanded || peak < 1)
+            UI.Label(60, 231, 230, 32, L("今日货架", "Daily stock"), 18, Text);
         UI.Label(1067, 231, 230, 32, L("兑换详情", "Offer details"), 18, Text);
         var time = DateTime.UtcNow.AddHours(8);
         UI.Label(
@@ -3949,9 +4373,77 @@ internal sealed class Dashboard
             );
             return;
         }
+        JsonElement Good(int sku) =>
+            expanded && sku >= 100000
+                ? goods.EnumerateArray().FirstOrDefault(g => g.GetProperty("Sku").GetInt32() == sku)
+                : default;
+        string Name(int sku, bool brief = false)
+        {
+            var g = Good(sku);
+            if (g.ValueKind != JsonValueKind.Object)
+                return MedName(sku);
+            string name = Tr32(
+                g.GetProperty("Zh").GetString(),
+                g.GetProperty("En").GetString(),
+                g.GetProperty("Ru").GetString()
+            );
+            int amount = g.GetProperty("Qty").GetInt32();
+            if (brief && name.Length > 14)
+                name = name.Substring(0, 13) + "…";
+            return name + (amount > 1 ? " ×" + amount : "");
+        }
+        int rareLeft = expanded
+            ? data.GetProperty("rareLimit").GetInt32() - s.GetProperty("BazaarRare").GetInt32()
+            : 0;
+        bool Rare(int sku) =>
+            Good(sku) is { ValueKind: JsonValueKind.Object } entry
+            && entry.GetProperty("Rare").GetBoolean();
+        if (expanded)
+        {
+            foreach (var g in goods.EnumerateArray())
+                Inspect.Stock(
+                    g.GetProperty("Sku").GetInt32(),
+                    g.GetProperty("Tpl").GetString(),
+                    g.GetProperty("Preset").GetString() != ""
+                );
+            string[] groups =
+            {
+                L("随机", "Any"),
+                L("弹药", "Ammo"),
+                L("日用品", "Goods"),
+                L("医疗", "Meds"),
+                L("装备", "Gear"),
+            };
+            UI.Label(57, 223, 151, 41, L("下次刷新偏好", "Next reroll"), 15, Dim);
+            for (int j = 0; j < groups.Length; j++)
+            {
+                int left = 202 + j * 76;
+                bool chosen = marketGroup == j;
+                UI.Fill(left, 227, 72, 34, chosen ? Sea : Edge, chosen ? .22f : .45f);
+                UI.Label(left, 227, 72, 34, groups[j], 15, chosen ? Sea : Text, 1);
+                if (!busy && UI.Hit(left, 227, 72, 34))
+                {
+                    marketGroup = j;
+                    confirm = -1;
+                }
+            }
+            UI.Label(
+                57,
+                636,
+                520,
+                21,
+                L(
+                    "偏好影响两个货位   ·   稀有商品本周剩余 ",
+                    "Two preferred slots   ·   Rare left this week "
+                ) + rareLeft,
+                13,
+                Sea
+            );
+        }
         var sold = s.GetProperty("BazaarSold");
         bool Taken(int id) =>
-            Market.Twitch(id) && BoxLeft(id) == 0
+            Rare(id) && rareLeft <= 0
+            || Market.Twitch(id) && BoxLeft(id) == 0
             || sold.EnumerateArray().Any(v => v.GetInt32() == id);
         int selectedDay = -1,
             remaining = 0,
@@ -3970,7 +4462,8 @@ internal sealed class Dashboard
             product = offers[0].GetInt32();
             Reset();
         }
-        UI.Label(460, 232, 125, 32, "0" + remaining + "   /   0" + count, 14, Dim, 2);
+        if (!expanded)
+            UI.Label(460, 232, 125, 32, "0" + remaining + "   /   0" + count, 14, Dim, 2);
         for (int k = 0; k < count; k++)
         {
             int i = k * 3,
@@ -3984,7 +4477,17 @@ internal sealed class Dashboard
             if (focus)
                 UI.Fill(x, y, 169, 178, Sea, .12f);
             UI.Fill(x, y, 169, focus ? 3 : 1, focus ? Sea : Edge);
-            UI.Label(x + 10, y + 5, 80, 23, "-" + offers[i + 1] + "%", 14, Gold);
+            UI.Label(
+                x + 10,
+                y + 5,
+                80,
+                23,
+                offers[i + 1].GetInt32() > 0 ? "-" + offers[i + 1] + "%" : L("原价", "Base"),
+                14,
+                Gold
+            );
+            if (Rare(id))
+                UI.Label(x + 80, y + 5, 78, 23, L("稀有", "Rare"), 14, Gold, 2);
             Inspect.Icon(
                 id is >= 153 and <= 155 ? Market.Kits[id - 153][0] : id,
                 Icon(id),
@@ -3993,13 +4496,25 @@ internal sealed class Dashboard
                 149,
                 89
             );
-            UI.Label(x + 6, y + 117, 157, 28, MedName(id), 15, taken ? Dim : Text, 1, true);
+            UI.Label(
+                x + 6,
+                y + 117,
+                157,
+                28,
+                Name(id, true),
+                expanded ? 13 : 15,
+                taken ? Dim : Text,
+                1,
+                true
+            );
             UI.Label(
                 x + 6,
                 y + 144,
                 157,
                 28,
-                taken ? L("已售出", "Sold") : offers[i + 2] + " TC",
+                Rare(id) && rareLeft <= 0 ? L("本周已达上限", "Weekly limit")
+                    : taken ? L("已售出", "Sold")
+                    : offers[i + 2] + " TC",
                 15,
                 taken ? Dim : Gold,
                 1
@@ -4012,11 +4527,14 @@ internal sealed class Dashboard
             }
         }
         int cost = offers[selectedDay + 2].GetInt32(),
-            fee = roll == 0 ? 0 : 15;
+            fee = roll == 0 ? 0
+            : expanded ? data.GetProperty("marketFee").GetInt32()
+            : 15;
         int original =
-            product >= 140
-                ? Market.Price(product, Array.Empty<int>())
-                : data.GetProperty("prices")[product].GetInt32();
+            Good(product) is { ValueKind: JsonValueKind.Object } offer
+                ? offer.GetProperty("Tc").GetInt32()
+            : product >= 140 ? Market.Price(product, Array.Empty<int>())
+            : data.GetProperty("prices")[product].GetInt32();
         bool gone = Taken(product);
         string index = (selectedDay / 3 + 1).ToString("00");
         UI.Label(632, 251, 205, 30, "SUPPLY    /    " + index, 13, Sea);
@@ -4026,9 +4544,9 @@ internal sealed class Dashboard
             Icon(product),
             true
         );
-        UI.Label(622, 623, 402, 37, MedName(product), 23, Text, 1);
+        UI.Label(622, 623, 402, 37, Name(product), 20, Text, 1, true);
         UI.Label(1270, 231, 103, 32, index + "   /   06", 13, Dim, 2);
-        UI.Label(1069, 285, 302, 58, MedName(product), 22, Text);
+        UI.Label(1069, 285, 302, 58, Name(product), 17, Text, 0, false, true);
         UI.Label(
             1069,
             342,
@@ -4113,8 +4631,8 @@ internal sealed class Dashboard
             525,
             !refresh ? Tx("暂无新商品", "No new items", "Нет новых товаров")
                 : fee == 0 ? L("换一批    /    今日免费 1 次", "Reroll   /   1 free today")
-                : confirm == -2 ? L("确认扣除 15 TC", "Confirm 15 TC")
-                : L("刷新   /   15 TC", "Reroll   /   15 TC"),
+                : confirm == -2 ? L("确认扣除 ", "Confirm ") + fee + " TC"
+                : L("刷新   /   ", "Reroll   /   ") + fee + " TC",
             refresh && balance >= fee,
             () =>
             {
@@ -4124,7 +4642,7 @@ internal sealed class Dashboard
                     return;
                 }
                 Reset();
-                send("bazaar", -1, roll, day);
+                send("bazaar", expanded ? -1 - marketGroup : -1, roll, day);
             },
             Sea
         );
@@ -4132,7 +4650,8 @@ internal sealed class Dashboard
             1069,
             659,
             302,
-            gone ? L("已售出", "Sold")
+            Rare(product) && rareLeft <= 0 ? L("本周已达上限", "Weekly limit")
+                : gone ? L("已售出", "Sold")
                 : balance < cost ? L("余额不足", "Insufficient")
                 : confirm == product ? L("确认扣除 ", "Confirm ") + cost + " TC"
                 : L("兑换商品", "Redeem"),
@@ -4468,7 +4987,10 @@ internal sealed class Dashboard
         bool supported =
             data.TryGetProperty("deals", out var specials) && specials.GetArrayLength() == 6;
         bool daily =
-            data.TryGetProperty("bazaar", out var offers)
+            (
+                data.TryGetProperty("shelf", out var offers)
+                || data.TryGetProperty("bazaar", out offers)
+            )
             && offers.GetArrayLength() is > 0 and <= 18
             && offers.GetArrayLength() % 3 == 0;
         bool armory =
@@ -4869,6 +5391,12 @@ internal sealed class Dashboard
 
     internal static void Number(int x, int y, int value, int step, int color)
     {
+        if (UI.PassTypography)
+        {
+            string text = value.ToString();
+            UI.Label(x, y - step, text.Length * 4 * step, 7 * step, text, 6 * step, color, 1, true);
+            return;
+        }
         foreach (char ch in value.ToString())
         {
             var rows = digits[ch - '0'];
@@ -5199,10 +5727,15 @@ internal sealed class Dashboard
             {
                 Stat(0, L("枪械人机功效", "Weapon ergonomics"), "+20", c);
                 Stat(1, L("感知半径", "Detection range"), "50 m", c);
-                Stat(2, L("每 60 秒自动感知", "Auto scan every 60 s"), L("持续 2 秒", "2 s"), c);
+                Stat(
+                    2,
+                    L("每 60 秒自动感知", "Auto scan every 60 s"),
+                    Tx("持续 2.5 秒", "2.5 s", "2,5 с"),
+                    c
+                );
                 note = L(
-                    "仅自己可见。预约 UAV 增强至 125 米 / 3.5 秒。",
-                    "Private scan. Booked UAV reaches 125 m / 3.5 s."
+                    "全目标侦察独立生效。感染 UAV 125 米，强化黑狐 UAV 每 12 秒标记 8 秒。",
+                    "Independent recon. Infected UAV 125 m. Black Fox+ 8 s every 12 s."
                 );
             }
             UI.Label(x + 24, 607, 389, 47, note, 14, Dim);

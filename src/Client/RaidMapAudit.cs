@@ -131,6 +131,18 @@ internal static class RaidMapAudit
         {
             foreach (var wave in received.BossLocationSpawn)
             {
+                // The regular Lab has no matching original row to compare against.
+                if (
+                    string.Equals(received.Id, "laboratory", StringComparison.OrdinalIgnoreCase)
+                    && wave?.BossName == "bossWedgeLab"
+                    && wave.BossEscortType == "followerWedgeLab"
+                    && wave.BossChance == 100
+                    && wave.ForceSpawn
+                )
+                {
+                    Note("Black Fox wave selected before scenario creation");
+                    return received;
+                }
                 if (
                     wave == null
                     || !wave.ForceSpawn
@@ -143,7 +155,13 @@ internal static class RaidMapAudit
                     if (
                         prior != null
                         && prior.BossName == wave.BossName
-                        && (!prior.ForceSpawn || prior.BossChance < 100)
+                        && (
+                            !prior.ForceSpawn
+                            || prior.BossChance < 100
+                            || prior.Time != wave.Time
+                            || prior.Delay != wave.Delay
+                            || prior.IgnoreMaxBots != wave.IgnoreMaxBots
+                        )
                     )
                     {
                         Note("forced boss wave " + wave.BossName);

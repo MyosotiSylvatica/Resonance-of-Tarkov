@@ -703,6 +703,12 @@ public class State
     public int Rp { get; set; }
     public int HonorStars { get; set; }
     public int HonorClaimed { get; set; }
+    public int BazaarGroup { get; set; }
+    public int BazaarRare { get; set; }
+    public bool BazaarRareExhausted { get; set; }
+
+    internal IEnumerable<int> LegacyUnavailable() => BazaarPool().Where(Unavailable);
+
     public int BazaarRoll { get; set; }
     public HashSet<int> BazaarSold { get; set; } = new();
 
@@ -892,6 +898,10 @@ public class State
     public int WageCap => (50 + Boost * 5) * (Global.Contains(8) ? 2 : 1);
     public Dictionary<int, int> RebirthGifts { get; set; } = new();
     public int CampaignCrates => Receipts.Count(x => x.StartsWith("cycle-crate-"));
+    public int OpChoice { get; set; } = 1;
+    public int OpRaidChoice { get; set; } = 1;
+    public bool FoxUavQueued { get; set; }
+    public string FoxUavRaid { get; set; } = "";
     public bool UavQueued { get; set; }
     public string UavRaid { get; set; } = "";
     public int OpDay { get; set; } = -1;
@@ -1067,6 +1077,8 @@ public class State
         UpdateHonor();
         if (day != Day)
         {
+            BazaarRareExhausted = day / 7 == Week && BazaarRare >= BazaarCatalog.WeeklyLimit;
+            BazaarGroup = 0;
             BazaarRoll = 0;
             BazaarSold.Clear();
             BazaarExcluded.Clear();
@@ -1076,6 +1088,7 @@ public class State
         }
         if (day / 7 != Week)
         {
+            BazaarRare = 0;
             Week = day / 7;
             Weekly = new int[7];
             Delivered = new int[8];

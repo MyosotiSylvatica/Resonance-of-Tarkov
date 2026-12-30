@@ -8,6 +8,42 @@ using System.Threading.Tasks;
 
 namespace Echo;
 
+internal static class ScanPolicy
+{
+    public static (int Interval, int Duration) FoxTiming(bool paid, bool recon) =>
+        !paid ? (30, 5)
+        : recon ? (12, 8)
+        : (15, 7);
+
+    public static bool Fox(string role) =>
+        role
+            is "bossWedgeLab"
+                or "followerWedgeLab"
+                or "pmcBotBlackDiv"
+                or "blackDivision"
+                or "bossBullyBlackDiv"
+                or "followerBullyBlackDiv"
+                or "bossWedge";
+
+    public static bool Infected(string role) =>
+        role
+            is "infectedAssault"
+                or "infectedScreamer"
+                or "infectedCivil"
+                or "infectedPmc"
+                or "infectedLaborant"
+                or "infectedTagilla";
+
+    public static bool InRange(bool recon, bool hasPerk, float squaredDistance, string role)
+    {
+        int radius =
+            recon ? 50
+            : hasPerk ? 125
+            : 100;
+        return squaredDistance <= radius * radius && (recon || Infected(role));
+    }
+}
+
 internal static class ScanViewport
 {
     public static bool BadgePoint(

@@ -1,21 +1,21 @@
 # Resonance of Tarkov · Build and verification / 构建与验证
 
-This tree contains the readable 1.0.9 implementation. The original 1.0.9 Git tag points to an older 1.0.2 tree. Use this revision for review. The original binary archive and its tag have not been replaced. Formatting changes include HTML, JavaScript, CSS and resource JSON. Rebuilt archives will have different hashes.
+The 1.1.0 release builds on the readable 1.0.9 revision (8a54f4a). The original 1.0.9 Git tag points to an older 1.0.2 tree. Use 8a54f4a for historical review. The original binary archive and its tag have not been replaced. Formatting changes include HTML, JavaScript, CSS and resource JSON. Rebuilt archives will have different hashes.
 
-本目录对应 1.0.9 的可读源码。原 1.0.9 标签误指向 1.0.2，复核时请使用本次整理的提交。原发行包与历史标签保留。网页、脚本、样式和数据文件已重新排版，新构建的压缩包哈希会变化。
+1.1.0 版基于可读版 1.0.9（8a54f4a）。原 1.0.9 标签误指向 1.0.2，复核时请使用8a54f4a。原发行包与历史标签保留。网页、脚本、样式和数据文件已重新排版，新构建的压缩包哈希会变化。
 
 ## Requirements / 环境
 
 - Windows, PowerShell 7, .NET 10 SDK or .NET 10 runtime with Microsoft.Net.Compilers.Toolset 4.14.0. The latter was used for verification.
 - SPT 5.0 installed locally. Start the game once to generate BepInEx interop assemblies. The game directory must contain BepInEx/core, BepInEx/interop, BepInEx/plugins/sptushonka, dotnet and SPT_Runtime with its server and database.
-- For the same analyzer checks, extract SPTushonka.Analyzers.IL2CPP 1.3.5.1-48982.8 from the SPT NuGet feed and set ROT_ANALYZER to the extracted DLL.
+- For a separate analyzer pass, extract SPTushonka.Analyzers.IL2CPP 1.3.5.1-48982.8 from the SPT NuGet feed and set ROT_ANALYZER to the extracted DLL.
 - Node.js 24 for the optional web tests. The three HTML pages are the actual packaged sources. They do not need a generator or minifier.
 
 先运行一次游戏生成互操作程序集。请使用自己的游戏和服务端文件，仓库不分发这些依赖。按实际路径调整以下示例，在仓库根目录执行。使用 .NET 10 SDK 自带的 Roslyn 时可省略 ROT_CSC。
 
 ~~~powershell
 $env:ROT_CSC = 'D:\tools\tasks\netcore\bincore\csc.dll'
-$env:ROT_ANALYZER = 'D:\tools\SPTushonka.Analyzers.IL2CPP.dll'
+$env:ROT_ANALYZER = $null  # Release build. Run the optional analyzer separately.
 ./build.ps1 -GameRoot 'D:\SPT' -Test -Package
 node tests/menu-sync.cjs
 node tests/summit.cjs

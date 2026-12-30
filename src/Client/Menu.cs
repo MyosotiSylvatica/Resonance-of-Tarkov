@@ -253,6 +253,7 @@ public sealed class SeasonMenu(IntPtr ptr) : MonoBehaviour(ptr)
     {
         using var sample = PassSample.Logic.Start();
         EventHud.Tick();
+        InfectedDecisionTrace.Tick();
         RaidPerks.Tick();
         if ((menu || shown || reporting || shopWasOpen || ModalInput.Blocked) && ShopOpen())
         {

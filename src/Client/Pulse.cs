@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 
 namespace Echo;
 
-internal static class Pulse
+internal sealed class Pulse
 {
     internal static BepInEx.Configuration.ConfigEntry<bool> flip;
 
@@ -22,7 +22,7 @@ internal static class Pulse
         public int count;
     }
 
-    static readonly List<Part> active = new();
+    readonly List<Part> active = new();
 
     sealed class Target
     {
@@ -30,22 +30,33 @@ internal static class Pulse
         public List<Part> parts = new();
     }
 
-    static readonly List<Target> targets = new();
-    static Material edge,
+    readonly List<Target> targets = new();
+    readonly List<Target> missingMeshes = new();
+    Material edge,
         center;
-    static RenderTexture mask;
-    static CommandBuffer cmd;
-    static float started,
+    RenderTexture mask;
+    CommandBuffer cmd;
+    float started,
         ready;
-    static int frame;
-    static bool visible,
+    int frame;
+    bool visible,
         personal,
         logged;
-    static Camera.CameraCallback renderScan;
-    static int sourceCamera;
-    static Rect output;
-    internal static bool Visible => visible;
-    static float duration = 2.5f;
+    Camera.CameraCallback renderScan;
+    int sourceCamera;
+    Rect output;
+    static readonly Pulse reconScan = new() { personal = true };
+    static readonly Pulse infectionScan = new();
+    internal static bool Visible => reconScan.visible || infectionScan.visible;
+
+    static bool Enemy(Player me, Player p) =>
+        Alive(p)
+        && p != me
+        && !p.IsYourPlayer
+        && p.IsAI
+        && (string.IsNullOrEmpty(me.GroupId) || me.GroupId == "0" || me.GroupId != p.GroupId);
+
+    float duration = 2.5f;
 
     static void Tell(string zh, string en) =>
         NotificationManager.DisplayMessageNotification(
@@ -85,7 +96,7 @@ internal static class Pulse
         return new Rect(r.x, r.y, r.width, r.height);
     }
 
-    static void Stop()
+    void Stop()
     {
         visible = false;
         frame = -1;
@@ -96,6 +107,7 @@ internal static class Pulse
         }
         targets.Clear();
         active.Clear();
+        missingMeshes.Clear();
         if (cmd != null)
         {
             cmd.Release();
@@ -116,8 +128,11 @@ internal static class Pulse
 
     internal static void Reset()
     {
-        ready = 0;
-        Stop();
+        reconScan.ready = infectionScan.ready = 0;
+        foxReady = foxUntil = 0;
+        foxTargets.Clear();
+        reconScan.Stop();
+        infectionScan.Stop();
     }
 
     static Material Ink(Shader s, Color color)
@@ -137,13 +152,26 @@ internal static class Pulse
 
     internal static void Tick(float now, bool infection)
     {
+        reconScan.Advance(now, RaidPerks.Recon);
+        infectionScan.Advance(now, infection);
+    }
+
+    void Advance(float now, bool enabled)
+    {
         try
         {
+            if (!enabled)
+            {
+                if (visible)
+                    Stop();
+                ready = 0;
+                return;
+            }
             if (!visible && now < ready)
                 return;
             var world = Singleton<GameWorld>.Instance;
             var me = world ? world.MainPlayer : null;
-            if (!Alive(me) || !infection && !RaidPerks.Recon)
+            if (!Alive(me))
             {
                 if (visible)
                     Stop();
@@ -156,7 +184,7 @@ internal static class Pulse
                 return;
             }
             bool first = ready == 0;
-            personal = !infection;
+
             int radius =
                 personal ? 50
                 : RaidPerks.Recon ? 125
@@ -178,31 +206,17 @@ internal static class Pulse
                 return;
             }
             var list = world.AllAlivePlayersList;
-            string group = personal ? me.GroupId : null;
             for (int i = 0; i < list.Count; i++)
             {
                 var p = list[i];
                 if (
-                    !p
-                    || p == me
-                    || p.IsYourPlayer
-                    || !p.IsAI
-                    || (p.Position - me.Position).sqrMagnitude > radius * radius
-                    || !Alive(p)
-                )
-                    continue;
-                if (personal && !string.IsNullOrEmpty(group) && group != "0" && p.GroupId == group)
-                    continue;
-                if (
-                    !personal
-                    && p.Profile?.Info?.Settings?.Role
-                        is not (
-                            WildSpawnType.infectedAssault
-                            or WildSpawnType.infectedScreamer
-                            or WildSpawnType.infectedCivil
-                            or WildSpawnType.infectedPmc
-                            or WildSpawnType.infectedLaborant
-                        )
+                    !Enemy(me, p)
+                    || !ScanPolicy.InRange(
+                        personal,
+                        RaidPerks.Recon,
+                        (p.Position - me.Position).sqrMagnitude,
+                        personal ? null : p.Profile?.Info?.Settings?.Role.ToString()
+                    )
                 )
                     continue;
                 var t = new Target { player = p };
@@ -233,8 +247,7 @@ internal static class Pulse
                             new Part { renderer = item, count = filter.sharedMesh.subMeshCount }
                         );
                 }
-                if (t.parts.Count > 0)
-                    targets.Add(t);
+                targets.Add(t);
             }
             int n = targets.Count;
             if (RaidPerks.Recon)
@@ -277,7 +290,7 @@ internal static class Pulse
         }
     }
 
-    static void Fail(Exception e)
+    void Fail(Exception e)
     {
         Stop();
         Debug.LogWarning("[Resonance] UAV " + e.Message);
@@ -289,7 +302,7 @@ internal static class Pulse
     }
 
     // Build the mask while the world camera still owns this frame's pose and projection.
-    static void Capture(Camera cam)
+    void Capture(Camera cam)
     {
         try
         {
@@ -335,6 +348,7 @@ internal static class Pulse
                     if (!Alive(targets[i].player))
                         targets.RemoveAt(i);
                 active.Clear();
+                missingMeshes.Clear();
                 foreach (var target in targets)
                 {
                     int start = active.Count;
@@ -359,6 +373,8 @@ internal static class Pulse
                             continue;
                         active.Add(part);
                     }
+                    if (active.Count == start)
+                        missingMeshes.Add(target);
                 }
                 if (active.Count == 0)
                     return;
@@ -412,7 +428,41 @@ internal static class Pulse
         return badgeMask;
     }
 
-    static void ScanBadges(Camera cam, Player me, Color tint)
+    static readonly List<Target> foxTargets = new();
+    static float foxReady,
+        foxUntil;
+
+    // Independent of the Recon perk and the infected UAV. Snapshot only living squad members.
+    internal static void TrackBlackFox(float now, bool paid)
+    {
+        var timing = ScanPolicy.FoxTiming(paid, RaidPerks.Recon);
+        if (foxReady == 0)
+        {
+            foxReady = now + timing.Interval;
+            return;
+        }
+        if (now >= foxUntil && foxTargets.Count != 0)
+            foxTargets.Clear();
+        if (now < foxReady)
+            return;
+        var world = Singleton<GameWorld>.Instance;
+        if (!world || !Alive(world.MainPlayer))
+            return;
+        foxReady = now + timing.Interval;
+        foxUntil = now + timing.Duration;
+        var list = world.AllAlivePlayersList;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var p = list[i];
+            if (
+                Enemy(world.MainPlayer, p)
+                && ScanPolicy.Fox(p.Profile?.Info?.Settings?.Role.ToString())
+            )
+                foxTargets.Add(new Target { player = p });
+        }
+    }
+
+    static void ScanBadges(Camera cam, Player me, Color tint, List<Target> subjects)
     {
         var saved = GUI.color;
         try
@@ -430,7 +480,10 @@ internal static class Pulse
                 cy = 0,
                 r = 0;
             var scope = me.ProceduralWeaponAnimation?.CurrentScope;
-            if (scope?.IsOptic == true || scope?.UsesOpticCamera == true)
+            if (
+                me.ProceduralWeaponAnimation?.IsAiming == true
+                && (scope?.IsOptic == true || scope?.UsesOpticCamera == true)
+            )
             {
                 var manager = EFT.CameraControl.CameraManager.Instance?.OpticCameraManager;
                 if (manager == null)
@@ -465,15 +518,16 @@ internal static class Pulse
                 if (!(r > 18 && r < height * .8f))
                     return;
             }
-            foreach (var target in targets)
+            foreach (var target in subjects)
             {
                 var p = target.player;
                 if (!Alive(p))
                     continue;
                 var head = p.PlayerBones?.Head;
-                if (head == null)
-                    continue;
-                var pos = head.position + Vector3.up * .19f;
+                var pos =
+                    head == null
+                        ? p.Position + Vector3.up * 1.9f
+                        : head.position + Vector3.up * .19f;
                 var point = (optic ? optic : cam).WorldToViewportPoint(pos);
                 if (
                     !ScanViewport.BadgePoint(
@@ -511,7 +565,14 @@ internal static class Pulse
 
     internal static void Draw()
     {
-        if (!visible || Event.current.type != EventType.Repaint)
+        infectionScan.Render();
+        reconScan.Render();
+    }
+
+    void Render()
+    {
+        bool fox = personal && foxTargets.Count > 0 && Time.unscaledTime < foxUntil;
+        if ((!visible && !fox) || Event.current.type != EventType.Repaint)
             return;
         var tint = GUI.color;
         int depth = GUI.depth;
@@ -522,6 +583,18 @@ internal static class Pulse
             var me = Singleton<GameWorld>.Instance?.MainPlayer;
             if (!cam || !Alive(me))
                 return;
+            if (fox)
+            {
+                GUI.depth = -850;
+                ScanBadges(
+                    cam,
+                    me,
+                    new Color(1f, .65f, .18f, Mathf.Clamp01((foxUntil - Time.unscaledTime) * 3)),
+                    foxTargets
+                );
+                if (!visible)
+                    return;
+            }
             var rect = output;
             float age = Time.unscaledTime - started;
             if (age >= duration)
@@ -534,7 +607,7 @@ internal static class Pulse
 
             if (me.ProceduralWeaponAnimation?.IsAiming == true)
             {
-                ScanBadges(cam, me, GUI.color);
+                ScanBadges(cam, me, GUI.color, targets);
                 return;
             }
             if (
@@ -544,12 +617,18 @@ internal static class Pulse
                 || mask.width != Screen.width
                 || mask.height != Screen.height
             )
+            {
+                ScanBadges(cam, me, GUI.color, targets);
                 return;
+            }
             GUI.DrawTextureWithTexCoords(
                 rect,
                 mask,
                 flip?.Value == true ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1)
             );
+            // A disabled LOD must not silently drop a detected target.
+            if (missingMeshes.Count > 0)
+                ScanBadges(cam, me, GUI.color, missingMeshes);
         }
         catch (Exception e)
         {

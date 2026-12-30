@@ -39,6 +39,26 @@ static class Inspect
         "5d03794386f77420415576f5",
     ];
 
+    static readonly Dictionary<int, (string tpl, bool preset)> stock = new();
+
+    public static void Stock(int sku, string tpl, bool preset)
+    {
+        stock[sku] = (tpl, preset);
+    }
+
+    public static void ClearStock()
+    {
+        foreach (var sku in stock.Keys)
+        {
+            items.Remove(sku);
+            icons.Remove(sku);
+            missing.Remove(sku);
+            if (selected == sku)
+                Close();
+        }
+        stock.Clear();
+    }
+
     static Item Get(int i)
     {
         if (items.TryGetValue(i, out var item))
@@ -46,6 +66,14 @@ static class Inspect
         var factory = Singleton<ItemFactory>.Instance;
         if (factory == null)
             return null;
+        if (stock.TryGetValue(i, out var good))
+        {
+            var part = good.preset ? factory.GetPresetItem(good.tpl) : null;
+            return items[i] =
+                part != null && part.StringTemplateId == good.tpl
+                    ? part
+                    : factory.CreateItem(MongoID.Generate().ToString(), good.tpl, null);
+        }
         if (i >= Armory.Preview)
         {
             var kit = Armory.PreviewKit(i);
@@ -151,7 +179,8 @@ static class Inspect
             }
         }
         string tag =
-            id >= Armory.Preview ? ((id - Armory.Preview) % 2 == 0 ? "KIT" : "MAG")
+            stock.ContainsKey(id) ? "TC"
+            : id >= Armory.Preview ? ((id - Armory.Preview) % 2 == 0 ? "KIT" : "MAG")
             : id >= 20000 ? "FIR"
             : id == 22 ? "TC"
             : id == 0 ? "RUB"
@@ -177,7 +206,7 @@ static class Inspect
         bool arsenal = false
     )
     {
-        bool kit = arsenal || id >= Armory.Preview;
+        bool kit = arsenal || id >= Armory.Preview && !stock.ContainsKey(id);
         void Still() =>
             Icon(
                 id,

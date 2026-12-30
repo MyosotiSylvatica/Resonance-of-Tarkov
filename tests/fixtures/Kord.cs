@@ -64,6 +64,9 @@ public class KordTest
     // INSERT_PRODUCTION_METHODS
     public static void Run()
     {
+        // Add-Type can reuse this fixture across consecutive builds in one shell.
+        unlocked.Clear();
+        confirmedPmc = null;
         var b = new SeasonalRewardBook();
         BookLoaded(b);
         const string a = "6a4dfeed8f8e957fd91ed127",

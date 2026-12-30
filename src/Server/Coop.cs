@@ -105,8 +105,13 @@ public static class Coop
         int guards = 0;
         if (mine.Kind == 4 && mine.Mark != "")
         {
-            var hunters = eligible.Where(x => x.Mark == mine.Mark).ToArray();
-            progress = Hunt.Members(hunters.Aggregate(0, (mask, x) => mask | x.HuntMask));
+            var hunters = eligible
+                .Where(x => string.Equals(x.Mark, mine.Mark, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            int validMask = Hunt.Trio(mine.Mark) ? 7 : 1;
+            progress = Hunt.Members(
+                hunters.Aggregate(0, (mask, x) => mask | x.HuntMask) & validMask
+            );
             guards = Math.Min(
                 Hunt.GuardCap(mine.Mark),
                 hunters
@@ -116,9 +121,19 @@ public static class Coop
                     .Count()
             );
         }
+        if (mine.Kind == BlackFox.Event && BlackFox.IsLeader(mine.Mark))
+        {
+            var squad = eligible.Where(x => BlackFox.IsLeader(x.Mark)).ToArray();
+            progress = squad.Any(x => (x.HuntMask & 1) != 0) ? 1 : 0;
+            guards = squad
+                .SelectMany(x => x.Guards ?? [])
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+        }
         bool done = mine.Kind switch
         {
-            1 or 3 or 4 or 6 or 7 or 8 or 10 => progress >= target,
+            1 or 3 or 4 or 6 or 7 or 8 or 10 or BlackFox.Event => progress >= target,
             5 => all && group.All(x => x.Winner),
             _ => false,
         };
@@ -132,6 +147,7 @@ public static class Coop
         {
             tc = mine.Kind switch
             {
+                BlackFox.Event => 60,
                 1 => 30,
                 4 => 25,
                 3 or 6 => 10,
@@ -142,7 +158,7 @@ public static class Coop
                 xp = 500;
             if (mine.Kind == 8)
                 box = Market.Boxes[Random.Shared.Next(2) == 0 ? 0 : 2];
-            if (mine.Dead)
+            if (mine.Dead && mine.Kind != BlackFox.Event)
             {
                 tc /= 2;
                 xp /= 2;
@@ -162,6 +178,17 @@ public static class Coop
             int due = mine.Dead ? (25 + extra) / 2 - 25 / 2 : extra;
             tc += Math.Max(0, due - mine.HuntBonus);
             mine.HuntBonus = Math.Max(mine.HuntBonus, due);
+        }
+        if (
+            mine.Kind == BlackFox.Event
+            && done
+            && mine.Eligible
+            && guards >= BlackFox.EscortCount
+            && mine.HuntBonus == 0
+        )
+        {
+            tc += 40;
+            mine.HuntBonus = 40;
         }
         // Only confirmed raid results count. Keep a per-profile watermark for late teammates.
         if (mine.Kind == 10 && mine.Eligible)
@@ -220,7 +247,7 @@ public static class Coop
         bool final =
             ended
             || !mine.Eligible
-            || mine.Kind != 4
+            || mine.Kind is not (4 or BlackFox.Event)
                 && mine.PayDay < 0
                 && ((mine.Paid || mine.Kind is 0 or 2 or 8) && mine.Assisted);
         if (state.LatestGroup == mine.Group && state.Report is { } r)

@@ -99,6 +99,7 @@ public class ProvisionRegression
     // INSERT_PRODUCTION_METHODS
     public static void Run()
     {
+        Singleton<GameWorld>.Instance = new GameWorld();
         var hp = Singleton<GameWorld>.Instance.ActiveHealthController;
         var item = new EFT.InventoryLogic.Item();
         var original = fishView;

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 // https://github.com/MyosotiSylvatica/Resonance-of-Tarkov
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -10,7 +11,8 @@ namespace Echo;
 
 internal static class UI
 {
-    static Texture2D[] art = new Texture2D[129];
+    const int CardFaceOffset = 134;
+    static Texture2D[] art = new Texture2D[CardFaceOffset + 31];
     static readonly string[] RankFiles =
     [
         "6a9ea2bb05dd081b7c075474.png",
@@ -309,6 +311,246 @@ internal static class UI
     }
 
     static readonly GUIStyle[] faces = new GUIStyle[4];
+    internal static bool PassTypography;
+    static GUIStyle passLatin,
+        passChinese,
+        passBold;
+    static bool fontsChecked;
+
+    static GUIStyle PassStyle(Font source)
+    {
+        var style = new GUIStyle(Face(1));
+        style.font = source;
+        style.fontStyle = FontStyle.Normal;
+        return style;
+    }
+
+    static void LoadPassFonts()
+    {
+        if (fontsChecked)
+            return;
+        fontsChecked = true;
+        try
+        {
+            // TMP atlases cannot be drawn by IMGUI. Use their source fonts when available.
+            Font latin = Banner.TimerTypeface;
+            if (!latin || !latin.dynamic || !latin.HasCharacter('A'))
+                latin = null;
+            Font chinese = null;
+            foreach (var f in Resources.FindObjectsOfTypeAll<Font>())
+            {
+                if (!f || !f.dynamic)
+                    continue;
+                var name = f.name.ToLowerInvariant();
+                if (name.Contains("bender") && !name.Contains("italic") && f.HasCharacter('8'))
+                {
+                    if (name.Contains("bold"))
+                        passBold = PassStyle(f);
+                    else if (!latin)
+                        latin = f;
+                }
+                if (name == "simsun-chinese" && f.HasCharacter('战'))
+                    chinese = f;
+            }
+            if (latin)
+                passLatin = PassStyle(latin);
+            if (!chinese)
+                chinese = Font.CreateDynamicFontFromOSFont("SimSun", 18);
+            if (chinese && chinese.HasCharacter('战'))
+                passChinese = PassStyle(chinese);
+            Debug.Log(
+                "[Resonance] pass fonts: Latin="
+                    + (latin ? latin.name : "fallback")
+                    + ", Bold="
+                    + (passBold != null ? passBold.font.name : "regular")
+                    + ", Chinese="
+                    + (passChinese != null ? chinese.name : "fallback")
+            );
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning("[Resonance] pass font fallback: " + ex.Message);
+        }
+    }
+
+    static readonly Dictionary<(char, bool), int> passGlyphSlots = new();
+
+    static int PassGlyph(char c, bool bold)
+    {
+        if (passGlyphSlots.TryGetValue((c, bold), out int slot))
+            return slot;
+        bool Has(GUIStyle style) => style != null && style.font && style.font.HasCharacter(c);
+        slot =
+            c >= 0x3000 && Has(passChinese) ? 4
+            : bold && Has(passBold) ? 6
+            : Has(passLatin) ? 5
+            : Has(passChinese) ? 4
+            : c >= 0x3000 ? 0
+            : 1;
+        return passGlyphSlots[(c, bold)] = slot;
+    }
+
+    static GUIStyle Typeface(int slot) =>
+        slot switch
+        {
+            4 => passChinese,
+            5 => passLatin,
+            6 => passBold,
+            _ => Face(slot),
+        };
+
+    // Keep each line aligned as a unit, even when a number uses a different face.
+    sealed class PassLine
+    {
+        internal float Width;
+        internal readonly List<(int Slot, string Text, float Width)> Runs = new();
+    }
+
+    sealed class PassLayout
+    {
+        internal int Size,
+            Height;
+        internal readonly List<PassLine> Lines = new();
+    }
+
+    static readonly Dictionary<(string, int, int, int, bool), PassLayout> layouts = new();
+
+    static PassLayout LayoutPass(string text, int w, int h, int size, bool single)
+    {
+        var key = (text, w, h, size, single);
+        if (layouts.TryGetValue(key, out var layout))
+            return layout;
+        bool bold = size >= 20;
+        var pieces = new List<(int Slot, string Text)>();
+        for (int start = 0; start < text.Length; )
+        {
+            char c = text[start];
+            int slot = c == '\n' ? -1 : PassGlyph(c, bold);
+            int end = start + 1;
+            while (
+                end < text.Length
+                && slot >= 0
+                && text[end] != '\n'
+                && PassGlyph(text[end], bold) == slot
+            )
+                end++;
+            pieces.Add((slot, text.Substring(start, end - start)));
+            start = end;
+        }
+        probe ??= new GUIContent();
+        for (int pt = size; ; pt--)
+        {
+            layout = new PassLayout { Size = pt, Height = pt };
+            var line = new PassLine();
+            layout.Lines.Add(line);
+            bool overflow = false;
+            foreach (var (slot, run) in pieces)
+            {
+                if (slot < 0)
+                {
+                    layout.Lines.Add(line = new PassLine());
+                    continue;
+                }
+                var style = Typeface(slot);
+                style.fontSize = pt;
+                style.wordWrap = false;
+                string rest = run;
+                while (rest.Length > 0)
+                {
+                    probe.text = rest;
+                    var bounds = style.CalcSize(probe);
+                    layout.Height = Math.Max(layout.Height, Mathf.CeilToInt(bounds.y));
+                    int count = rest.Length;
+                    if (line.Width + bounds.x > w - 3 && !single)
+                    {
+                        // Split at word boundaries for Latin text and between Chinese characters.
+                        while (count > 0 && line.Width + bounds.x > w - 3)
+                        {
+                            count--;
+                            if (slot != 4)
+                                while (count > 0 && !char.IsWhiteSpace(rest[count - 1]))
+                                    count--;
+                            probe.text = rest.Substring(0, count);
+                            bounds = style.CalcSize(probe);
+                        }
+                        if (count == 0 && line.Runs.Count == 0)
+                        {
+                            count = rest.Length;
+                            probe.text = rest;
+                            bounds = style.CalcSize(probe);
+                        }
+                    }
+                    if (count > 0)
+                    {
+                        line.Runs.Add((slot, rest.Substring(0, count), bounds.x));
+                        line.Width += bounds.x;
+                        overflow |= line.Width > w - 3;
+                    }
+                    rest = rest.Substring(count).TrimStart();
+                    if (rest.Length > 0)
+                        layout.Lines.Add(line = new PassLine());
+                }
+            }
+            if (pt <= 9 || (!overflow && layout.Height * layout.Lines.Count <= h))
+                break;
+        }
+        probe.text = "";
+        if (layouts.Count >= 2048)
+            layouts.Clear();
+        return layouts[key] = layout;
+    }
+
+    static void DrawPassLabel(
+        int x,
+        int y,
+        int w,
+        int h,
+        string text,
+        int size,
+        int color,
+        int align,
+        bool single
+    )
+    {
+        LoadPassFonts();
+        var layout = LayoutPass(text, w, h, size, single);
+        int top = y + Math.Max(0, (h - layout.Height * layout.Lines.Count) / 2);
+        foreach (var line in layout.Lines)
+        {
+            if (top >= y + h)
+                break;
+            float left =
+                x
+                + Math.Max(0, w - line.Width)
+                    * (
+                        align == 1 ? .5f
+                        : align == 2 ? 1f
+                        : 0f
+                    );
+            foreach (var (slot, run, width) in line.Runs)
+            {
+                if (left >= x + w)
+                    break;
+                var style = Typeface(slot);
+                style.fontSize = layout.Size;
+                style.wordWrap = false;
+                style.alignment = TextAnchor.MiddleLeft;
+                style.normal.textColor = Tint(color);
+                GUI.Label(
+                    new Rect(
+                        left,
+                        top - 1,
+                        Math.Min(width + 2, x + w - left),
+                        Math.Min(layout.Height, y + h - top) + 2
+                    ),
+                    run,
+                    style
+                );
+                left += width;
+            }
+            top += layout.Height;
+        }
+    }
 
     static bool IsMetric(string text)
     {
@@ -479,7 +721,7 @@ internal static class UI
         float size,
         float angle,
         float flip,
-        int face,
+        int cardId,
         int depth,
         float shine = 0
     )
@@ -508,7 +750,8 @@ internal static class UI
             }
             float lum = 1 - .4f * Mathf.Abs(Mathf.Sin(flip));
             GUI.color = new Color(lum, lum, lum, 1);
-            Image(side < 0 ? 48 + face : 47, l, t, w, h);
+            // All unrevealed cards share a back. The front follows the card, not its position.
+            Image(side < 0 && cardId is >= 1 and <= 30 ? CardFaceOffset + cardId : 47, l, t, w, h);
             if (shine > 0 && shine < 1)
             {
                 int mid = (int)((w + 80) * shine) - 40;
@@ -571,7 +814,14 @@ internal static class UI
         }
     }
 
-    public static void Deal(float time, int j, bool selected, float highlight, int quality)
+    public static void Deal(
+        float time,
+        int j,
+        bool selected,
+        float highlight,
+        int quality,
+        int cardId
+    )
     {
         if (Event.current.type != EventType.Repaint)
             return;
@@ -615,18 +865,62 @@ internal static class UI
             .73f + .13f * settle + .11f * arc + .045f * lift,
             -.11f * (1 - p) + arc * (.24f + j * .12f) + turn * .04f,
             q * Mathf.PI,
-            j
-                + (
-                    quality == 4 ? 3
-                    : quality == 3 ? 6
-                    : 0
-                ),
+            cardId,
             0,
             selected ? highlight / .74f : 0
         );
     }
 
     public static void Image(int i, int x, int y, int w, int h) => DrawArt(i, x, y, w, h, -1);
+
+    internal enum OperationBadge
+    {
+        None,
+        Radiation,
+        Alert,
+    }
+
+    // Keep the mark separate from the 2x artwork so it stays sharp as it moves.
+    internal static void OperationArt(
+        int image,
+        OperationBadge badge,
+        int x,
+        int y,
+        int w,
+        int h,
+        bool card
+    )
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        Image(image, x, y, w, h);
+        int inset = card ? 21 : 31;
+        int cx = x + w - inset,
+            cy = y + inset;
+        if (badge == OperationBadge.Radiation)
+        {
+            int radius = card ? 15 : 22;
+            InfectionMark(cx - radius, cy - radius, radius * 2);
+        }
+        else if (badge == OperationBadge.Alert)
+        {
+            // Keep the warning readable even at the dimmest point of the pulse.
+            int radius = card ? 14 : 20;
+            int halo = card ? 20 : 28;
+            Image(133, cx - radius, cy - radius, radius * 2, radius * 2);
+            var tint = GUI.color;
+            try
+            {
+                float wave = .5f - .5f * Mathf.Cos(Time.unscaledTime * Mathf.PI);
+                GUI.color = new Color(1f, 1f, 1f, tint.a * (.12f + .83f * wave * wave));
+                Image(134, cx - halo, cy - halo, halo * 2, halo * 2);
+            }
+            finally
+            {
+                GUI.color = tint;
+            }
+        }
+    }
 
     public static void FoxPortrait(int role, int x, int y, int w, int h) =>
         DrawArt(46, x, y, w, h, role);
@@ -741,7 +1035,13 @@ internal static class UI
                 (Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)bytes.ToArray(),
                 true
             );
-            tex.filterMode = i >= 12 ? FilterMode.Bilinear : FilterMode.Point;
+            if (i is 47 or 87 or 88 or >= 129)
+            {
+                tex.filterMode = FilterMode.Trilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+            }
+            else
+                tex.filterMode = i >= 12 ? FilterMode.Bilinear : FilterMode.Point;
             tex.hideFlags = HideFlags.HideAndDontSave;
             art[i] = tex;
         }
@@ -776,7 +1076,8 @@ internal static class UI
         int c,
         int align = 0,
         bool fitLine = false,
-        bool fitBlock = false
+        bool fitBlock = false,
+        bool native = false
     )
     {
         if (Event.current.type != EventType.Repaint)
@@ -785,12 +1086,17 @@ internal static class UI
             label = Language.Text(label);
         if (w <= 0 || h <= 0 || string.IsNullOrEmpty(label))
             return;
+        bool single = fitLine || (!fitBlock && h < size * 2 + 4 && !label.Contains('\n'));
+        if (PassTypography || native)
+        {
+            DrawPassLabel(x, y, w, h, label, size, c, align, single);
+            return;
+        }
         int slot =
             IsMetric(label) ? (size >= 20 ? 3 : 2)
             : Language.English ? 1
             : 0;
         var style = Face(slot);
-        bool single = fitLine || (!fitBlock && h < size * 2 + 4 && !label.Contains('\n'));
         style.wordWrap = !single;
         style.fontSize = FitLabel(style, label, w, h, size, single, slot);
         style.alignment =
@@ -799,7 +1105,7 @@ internal static class UI
             : TextAnchor.MiddleRight;
         style.normal.textColor = Tint(c);
         // Give the ascenders and descenders room without changing the hit rectangle.
-        int inset = slot != 0 ? 0 : Math.Max(1, style.fontSize / 16);
+        int inset = slot is 0 or 4 ? Math.Max(1, style.fontSize / 16) : 0;
         GUI.Label(new Rect(x, y - inset - 2, w, h + 4), label, style);
     }
 

@@ -527,6 +527,7 @@ internal static class EventHud
                                 Room = c,
                                 Humans = humans,
                                 SupportV1 = true,
+                                FoxSupport = true,
                             }
                         )
                     )
@@ -595,6 +596,7 @@ internal static class EventHud
 
     static void Reset()
     {
+        foxPaid = false;
         current = amount = required = 0;
         team = mark = description = "";
         objective = null;
@@ -736,7 +738,7 @@ internal static class EventHud
             string progress = current switch
             {
                 1 or 10 => Horde.Counter,
-                4 => amount > 0 ? $"{amount} / {required}"
+                4 => amount > 0 ? $"✓ {amount} / {required}"
                 : seen ? Local("已确认目标", "Target spotted", "Цель обнаружена")
                 : Local("等待确认", "Unconfirmed", "Нет данных"),
                 6 => aidToken == "" ? "✓" : $"{(int)restored} / 5 HP",
@@ -846,6 +848,8 @@ internal static class EventHud
             {
                 Audit(now);
                 Horde.Tick(now);
+                if (current == 12)
+                    Pulse.TrackBlackFox(now, foxPaid);
                 Medical();
                 Track(now);
                 return;
@@ -869,7 +873,7 @@ internal static class EventHud
                     if (data.TryGetProperty("s", out var selection))
                         RaidPerks.BeginRaid(selection);
                     int value = data.GetProperty("kind").GetInt32();
-                    if (value is >= 0 and <= 8 or 10 or 11)
+                    if (value is >= 0 and <= 8 or 10 or 11 or 12)
                     {
                         if (sync.Sent > 1 || now - sentAt > 2)
                             UnityEngine.Debug.Log(
@@ -892,6 +896,10 @@ internal static class EventHud
                             samples = 3;
                             auditAt = now + 30;
                         }
+                        foxPaid =
+                            value == 12
+                            && data.TryGetProperty("uav", out var enhanced)
+                            && enhanced.ValueKind == JsonValueKind.True;
                         current = value;
                         started = Time.time;
                         team = data.TryGetProperty("token", out var group)
@@ -933,6 +941,8 @@ internal static class EventHud
         }
     }
 
+    static bool foxPaid;
+
     static void Notify(int kind)
     {
         string text = Language.English
@@ -942,7 +952,7 @@ internal static class EventHud
                 11 => "Double skill XP · Bonus applied at raid end",
                 2 => "Double pass XP · Mission rewards excluded",
                 3 => "Sweep · 10 AI kills as a squad / 4 solo · 10 TC",
-                4 => "Decapitation · Kill a boss together · 15 TC",
+                4 => "Decapitation · Eliminate the designated target · 25 TC",
                 5 => "All out · Everyone must survive and extract · 20 TC",
                 6 => "Field care · Recover 5 HP within 8 m of a teammate or alone if solo · 10 TC",
                 7 => "Hold out · 30 combined minutes / 10 solo · 500 pass XP",
@@ -958,7 +968,7 @@ internal static class EventHud
                 11 => "双倍技能经验 · 结算时额外获得一份本局基础技能经验",
                 2 => "双倍通行证经验 · 任务奖励不翻倍",
                 3 => "联合清剿 · 全队击杀 10 名 AI，单人 4 名 · 10 TC",
-                4 => "斩首行动 · 任意队员击杀首领 · 15 TC",
+                4 => "斩首行动 · 任意队员击杀指定目标 · 25 TC",
                 5 => "全员撤离 · 全员成功撤离 · 20 TC",
                 6 => "战地救援 · 队友 8 米内恢复 5 点生命，单排自疗 · 10 TC",
                 7 => "坚守阵地 · 全队累计生存 30 分钟，单人 10 分钟 · 500 XP",
@@ -992,7 +1002,24 @@ internal static class EventHud
                             )
                 );
         }
-        description = Language.Local(text);
+        description =
+            kind == 12
+                ? Local(
+                    "黑狐猎杀 · 击杀 Wedge 60 TC，清除全部 3 名护卫再得 40 TC · 每 30 秒标记 5 秒",
+                    "Black Fox Hunt · Wedge 60 TC, all 3 guards +40 TC · Marked 5s every 30s",
+                    "Охота на лиса · Wedge 60 TC, все 3 охранника +40 TC · Метки на 5 с каждые 30 с"
+                )
+                : Language.Local(text);
+        if (kind == 12 && foxPaid)
+        {
+            var timing = ScanPolicy.FoxTiming(true, RaidPerks.Recon);
+            description =
+                Local(
+                    "黑狐猎杀 · Wedge 60 TC，清除全部护卫 +40 TC · 强化 UAV",
+                    "Black Fox Hunt · Wedge 60 TC, all guards +40 TC · Enhanced UAV",
+                    "Охота на лиса · Wedge 60 TC, охрана +40 TC · БПЛА+"
+                ) + $" {timing.Duration}s / {timing.Interval}s";
+        }
         try
         {
             NotificationManager.DisplayMessageNotification(

@@ -42,6 +42,7 @@ $serverRefs+=Get-Item "$runtime\SPTarkov*.dll",
     "$runtime\0Harmony.dll"
 BuildEcho Server $serverRefs @(
     'src/Server/RaidEvents.cs'
+    'src/Server/BlackFox.cs'
     'src/Server/Economy.cs'
     'src/Server/Coop.cs'
     'src/Server/S2.cs'
@@ -52,6 +53,8 @@ BuildEcho Server $serverRefs @(
     '/resource:assets/data/Chain.json,Chain.json'
     '/resource:assets/data/ChainLabels.json,ChainLabels.json'
     'src/Shared/Catalog.cs'
+    'src/Server/Bazaar.cs'
+    '/resource:assets/data/Bazaar.json,Bazaar.json'
     'src/Server/Rules.cs'
 )
 & {
@@ -75,7 +78,8 @@ BuildEcho Server $serverRefs @(
     "$root\BepInEx\interop\UnityEngine.InputLegacyModule.dll",
     "$root\BepInEx\interop\UnityEngine.UIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\UnityEngine.AudioModule.dll"
- $assets=0..128 | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
+ $assets=0..134 | Where-Object { $_ -lt 48 -or $_ -gt 56 } | ForEach-Object {"/resource:assets/icons/echo$_.png,echo$_.png"}
+ $assets+=1..30 | ForEach-Object {"/resource:assets/cards/face$_.png,echo$($_ + 134).png"}
  $clientRefs+=Get-Item "$root\BepInEx\interop\PlayerEnums.dll",
     "$root\BepInEx\interop\UnityEngine.AIModule.dll"
  $clientRefs+=Get-Item "$root\BepInEx\interop\Unity.TextMeshPro.dll",
@@ -89,6 +93,7 @@ BuildEcho Server $serverRefs @(
     'src/Client/SyncWindow.cs'
     'src/Client/NativeRank.cs'
     'src/Client/Pulse.cs'
+    'src/Client/InfectedDecisionTrace.cs'
     'src/Client/InfectionRig.cs'
     'src/Client/RaidMapAudit.cs'
     'src/Client/RaidZombiePool.cs'
@@ -118,7 +123,7 @@ BuildEcho Server $serverRefs @(
   & ./tests/provision-regression.ps1
  }
  if($Package){
-  $version='1.0.9'
+  $version='1.1.0'
   $clientSource = Get-Content src/Client/Client.cs -Raw
   $serverSource = Get-Content src/Server/Server.cs -Raw
   $expected = [regex]::Escape($version)

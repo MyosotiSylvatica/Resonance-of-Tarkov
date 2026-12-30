@@ -29,8 +29,8 @@ using Production31 = SPTarkov.Server.Core.Helpers.Profile.HideoutHelper;
 using Profile26 = SPTarkov.Server.Core.Models.Eft.Profile.SptProfile;
 
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Echo")]
-[assembly: System.Reflection.AssemblyVersion("1.0.9.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.9.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 namespace Echo;
 
@@ -71,15 +71,7 @@ public static class ArmoryMail
 
     public static List<Item> Create(Armory.Kit kit, List<Item> rows, JsonUtil json)
     {
-        // Preserve native durability and the entire mod tree. Never mutate a shared preset.
-        var copy = json.Deserialize<List<Item>>(json.Serialize(rows, false));
-        var ids = copy.ToDictionary(x => x.Id.ToString(), x => new MongoId());
-        foreach (var part in copy)
-        {
-            part.Id = ids[part.Id.ToString()];
-            if (!string.IsNullOrEmpty(part.ParentId))
-                part.ParentId = ids[part.ParentId].ToString();
-        }
+        var copy = CopyTree(rows, json);
         for (int n = 0; n < kit.Spares; n++)
             copy.Add(
                 new Item
@@ -89,6 +81,20 @@ public static class ArmoryMail
                     Upd = new Upd { StackObjectsCount = 1 },
                 }
             );
+        return copy;
+    }
+
+    public static List<Item> CopyTree(List<Item> rows, JsonUtil json)
+    {
+        // Preserve native durability and the entire mod tree. Never mutate a shared preset.
+        var copy = json.Deserialize<List<Item>>(json.Serialize(rows, false));
+        var ids = copy.ToDictionary(x => x.Id.ToString(), x => new MongoId());
+        foreach (var part in copy)
+        {
+            part.Id = ids[part.Id.ToString()];
+            if (!string.IsNullOrEmpty(part.ParentId))
+                part.ParentId = ids[part.ParentId].ToString();
+        }
         return copy;
     }
 
@@ -118,7 +124,7 @@ public record Metadata : IModMetadata
     public string Name { get; init; } = "Resonance of Tarkov";
     public string Author { get; init; } = "SPTEcho";
     public List<string> Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("1.0.9", false);
+    public SemanticVersioning.Version Version { get; init; } = new("1.1.0", false);
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0", false);
     public bool HasPrepatcher { get; init; }
     public List<string> Incompatibilities { get; init; }
@@ -130,6 +136,7 @@ public record Metadata : IModMetadata
 public class Input : IRequestData
 {
     public string PreviewRaid { get; set; } = "";
+    public bool FoxSupport { get; set; }
     public bool SupportV1 { get; set; }
     public bool? LobbyRequired { get; set; }
     public bool AtMenu { get; set; }
@@ -171,7 +178,9 @@ public class Engine(
     SPTarkov.Server.Core.Models.Spt.Tables.GlobalTable globals,
     SPTarkov.Server.Core.Models.Spt.Tables.SeasonTable seasons = null,
     SPTarkov.Server.Core.Helpers.Server.NotificationSendHelper notifier = null,
-    SPTarkov.Server.Core.Models.Spt.Tables.LocationTable locations = null
+    SPTarkov.Server.Core.Models.Spt.Tables.LocationTable locations = null,
+    SPTarkov.Server.Core.Helpers.Ragfair.RagfairServerHelper ragfair = null,
+    FenceService fenceService = null
 ) : IOnLoad
 {
     static readonly (int Rank, string Id, string Type)[] Cosmetics =
@@ -658,7 +667,8 @@ public class Engine(
             events,
             System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path), "rooms-s01.json"),
             locations?.FactoryEvent?.Base,
-            locations?.LaboratoryEvent?.Base
+            locations?.LaboratoryEvent?.Base,
+            locations?.LaboratoryDark?.Base
         );
         rolls.Prune();
         Console.WriteLine(
@@ -769,33 +779,38 @@ public class Engine(
             int day = Day;
             bool used = false;
             State state = null;
+            bool Activate(int choice, bool room)
+            {
+                state = Read(id);
+                if (state.OpRaid == result.ServerId)
+                    return state.OpRaidChoice == choice;
+                if (state.OpChoice != choice)
+                    return false;
+                if (state.OpDay != day || state.OpRoom && !room)
+                    return false;
+                if (state.OpFreeDay == day)
+                {
+                    if (wallet.GetBalance(id) < 15 || !wallet.TrySpend(id, 15))
+                        return false;
+                }
+                else
+                    state.OpFreeDay = day;
+                state.OpRaidChoice = choice;
+                state.OpRaid = result.ServerId;
+                state.OpDay = -1;
+                state.Revision++;
+                used = true;
+                full.ExtensionData[key] = JsonSerializer.SerializeToElement(state);
+                return true;
+            }
             rolls.Start(
                 id.ToString(),
                 full.CharacterData.PmcData.Id.ToString(),
                 req,
                 result,
                 day >= 0 && day < 60,
-                room =>
-                {
-                    state = Read(id);
-                    if (state.OpRaid == result.ServerId)
-                        return true;
-                    if (state.OpDay != day || state.OpRoom && !room)
-                        return false;
-                    if (state.OpFreeDay == day)
-                    {
-                        if (wallet.GetBalance(id) < 15 || !wallet.TrySpend(id, 15))
-                            return false;
-                    }
-                    else
-                        state.OpFreeDay = day;
-                    state.OpRaid = result.ServerId;
-                    state.OpDay = -1;
-                    state.Revision++;
-                    used = true;
-                    full.ExtensionData[key] = JsonSerializer.SerializeToElement(state);
-                    return true;
-                }
+                room => Activate(1, room),
+                room => Activate(2, room)
             );
             if (
                 day >= 0
@@ -833,7 +848,7 @@ public class Engine(
         {
             var service = active;
             if (
-                service.rolls.AllowSelection
+                (service.rolls.AllowSelection || service.rolls.AllowFoxSelection)
                 && req.PlayerSide?.Equals("pmc", StringComparison.OrdinalIgnoreCase) == true
                 && service.Store.GetProfile(id)?.ExtensionData?.TryGetValue(key, out var saved)
                     == true
@@ -1014,6 +1029,14 @@ public class Engine(
                     var victim = v.ProfileId?.ToString();
                     if (victim != null && people.Contains(victim))
                         continue;
+                    if (BlackFox.IsLeader(mark))
+                    {
+                        if (BlackFox.IsLeader(v.Role))
+                            mask |= 1;
+                        if (BlackFox.IsGuard(v.Role) && !string.IsNullOrWhiteSpace(victim))
+                            guards.Add(victim);
+                        continue;
+                    }
                     mask |= Hunt.Member(mark, v.Role);
                     if (Hunt.Guard(mark, v.Role) && !string.IsNullOrWhiteSpace(victim))
                         guards.Add(victim);
@@ -1233,7 +1256,8 @@ public class Engine(
                 );
             rolls.Count(id.ToString(), req.Humans);
             bool uav = false;
-            if (req.SupportV1 && activeSeason && kind is 1 or 10)
+            bool foxScan = kind == BlackFox.Event && req.FoxSupport;
+            if (activeSeason && (foxScan || req.SupportV1 && kind is 1 or 10))
             {
                 await gate.WaitAsync();
                 try
@@ -1242,18 +1266,28 @@ public class Engine(
                     if (raidId != "")
                     {
                         var state = Read(id);
-                        uav = state.UavRaid == raidId;
+                        uav = (foxScan ? state.FoxUavRaid : state.UavRaid) == raidId;
                         if (
                             !uav
-                            && state.UavQueued
+                            && (foxScan ? state.FoxUavQueued : state.UavQueued)
                             && !state.Raids.Contains(raidId)
                             && !state.PreviousRaids.Contains(raidId)
                         )
                         {
-                            uav = wallet.GetBalance(id) >= 5 && wallet.TrySpend(id, 5);
-                            state.UavQueued = false;
-                            if (uav)
-                                state.UavRaid = raidId;
+                            int cost = foxScan ? 10 : 5;
+                            uav = wallet.GetBalance(id) >= cost && wallet.TrySpend(id, cost);
+                            if (foxScan)
+                            {
+                                state.FoxUavQueued = false;
+                                if (uav)
+                                    state.FoxUavRaid = raidId;
+                            }
+                            else
+                            {
+                                state.UavQueued = false;
+                                if (uav)
+                                    state.UavRaid = raidId;
+                            }
                             state.Revision++;
                             saves.GetProfile(id).ExtensionData[key] =
                                 JsonSerializer.SerializeToElement(state);
@@ -1449,7 +1483,8 @@ public class Engine(
                 {
                     case "bazaar":
                         if (
-                            !s.TradeDaily(
+                            !MarketStock.Trade(
+                                s,
                                 id.ToString(),
                                 prices,
                                 requestTrack,
@@ -1461,7 +1496,25 @@ public class Engine(
                             return Error(
                                 "黑市已更新、已售出或未解锁 / Refresh market or check rank"
                             );
-                        item = requestChoice;
+                        if (MarketStock.Goods.TryGetValue(requestChoice, out var good))
+                        {
+                            if (!AvailableGood(good))
+                                return Error("商品不可用 / Unavailable");
+                            arenaItems =
+                                good.Preset != ""
+                                    ? ArmoryMail.CopyTree(GoodPreset(good), json)
+                                    : new List<Item>
+                                    {
+                                        new Item
+                                        {
+                                            Id = new MongoId(),
+                                            Template = new MongoId(good.Tpl),
+                                            Upd = new Upd { StackObjectsCount = good.Qty },
+                                        },
+                                    };
+                        }
+                        else
+                            item = requestChoice;
                         msg = "黑市已刷新 / Market refreshed";
                         break;
                     case "card":
@@ -1523,21 +1576,48 @@ public class Engine(
                             ? "已预约个人 UAV / Personal UAV queued"
                             : "已取消 UAV / UAV cancelled";
                         break;
+                    case "foxUav":
+                        if (
+                            requestChoice is not (0 or 1)
+                            || requestChoice == 1
+                                && (
+                                    rolls?.FoxAvailable != true
+                                    || requestLevel != 10
+                                    || wallet.GetBalance(id) < 10
+                                )
+                        )
+                            return Error(
+                                "支援不可用或余额不足 / UAV unavailable or insufficient TC"
+                            );
+                        s.FoxUavQueued = requestChoice == 1;
+                        msg = s.FoxUavQueued
+                            ? "已预约黑狐强化 UAV / Black Fox UAV queued"
+                            : "已取消黑狐强化 UAV / Black Fox UAV cancelled";
+                        break;
                     case "operation":
-                        if (requestChoice is not (0 or 1))
+                        if (requestChoice is not (0 or 1 or 2))
                             return Error("Invalid operation");
-                        if (requestChoice == 1)
+                        if (requestChoice != 0)
                         {
-                            if (rolls?.AllowSelection != true)
+                            if (s.OpDay == day && s.OpChoice != requestChoice)
+                                return Error(
+                                    "请先取消当前预约 / Cancel the existing operation first"
+                                );
+                            if (
+                                requestChoice == 2
+                                    ? rolls?.AllowFoxSelection != true
+                                    : rolls?.AllowSelection != true
+                            )
                                 return Error("服务器未开放 / Disabled");
                             int price = s.OpFreeDay == day ? 15 : 0;
                             if (req.Level != price || wallet.GetBalance(id) < price)
                                 return Error("余额不足或价格已变化 / Refresh balance and price");
                         }
-                        s.OpDay = requestChoice == 1 ? day : -1;
-                        s.OpRoom = requestChoice == 1 && (req.LobbyRequired ?? (requestTrack == 1));
+                        s.OpChoice = requestChoice == 2 ? 2 : 1;
+                        s.OpDay = requestChoice != 0 ? day : -1;
+                        s.OpRoom = requestChoice != 0 && (req.LobbyRequired ?? (requestTrack == 1));
                         msg =
-                            requestChoice == 1
+                            requestChoice != 0
                                 ? "下一场有效战局已预约 / Operation queued"
                                 : "已恢复随机模式 / Random mode";
                         break;
@@ -2007,8 +2087,9 @@ public class Engine(
                     {
                         mail.SendSystemMessageToPlayer(
                             id,
-                            req.Action == "seasonGun"
-                                ? "Resonance / 赛季武器 · Season Weapons"
+                            req.Action == "bazaar" ? "Resonance / 每日黑市 · Daily market"
+                                : req.Action == "seasonGun"
+                                    ? "Resonance / 赛季武器 · Season Weapons"
                                 : "Resonance / 竞技场军械库 · Arena Armory",
                             arenaItems,
                             604800
@@ -2022,9 +2103,10 @@ public class Engine(
                         return Error("套件发放失败，TC 已退回 / Kit delivery failed, TC refunded");
                     }
                     msg =
-                        req.Action == "seasonGun"
+                        req.Action == "bazaar" ? "黑市商品已邮寄 / Market order mailed"
+                        : req.Action == "seasonGun"
                             ? "武器已发送，请在 7 天内领取 / Weapon mailed, collect within 7 days"
-                            : "套件已发送，请在 7 天内领取 / Kit mailed, collect within 7 days";
+                        : "套件已发送，请在 7 天内领取 / Kit mailed, collect within 7 days";
                 }
                 if (adjust)
                 {
@@ -2359,6 +2441,76 @@ public class Engine(
         }
     }
 
+    BazaarCatalog market;
+
+    // Only standalone Fence listings count. A weapon attachment is not a separate offer.
+    // Snapshot once so a trader restock cannot reshuffle a paid shelf during play.
+    BazaarCatalog MarketStock => market ??= BuildMarket();
+
+    BazaarCatalog BuildMarket()
+    {
+        var fenceStock = new HashSet<string>();
+        if (fenceService != null)
+        {
+            var stock = fenceService.GetMainFenceAssort();
+            if (stock?.Items != null)
+                foreach (var row in stock.Items)
+                    if (row.ParentId == "hideout")
+                        fenceStock.Add(row.Template.ToString());
+        }
+        return new BazaarCatalog(good =>
+        {
+            if (!AvailableGood(good))
+                return false;
+            var item = tables.Items[new MongoId(good.Tpl)];
+            return fenceStock.Contains(good.Tpl)
+                || (
+                    item.Properties.CanSellOnRagfair == true
+                    && (ragfair == null || ragfair.IsItemValidRagfairItem(new(true, item)))
+                );
+        });
+    }
+
+    List<Item> GoodPreset(BazaarGood good) =>
+        globals?.ItemPresets?.GetValueOrDefault(new MongoId(good.Preset))?.Items;
+
+    bool AvailableGood(BazaarGood good)
+    {
+        if (
+            tables?.Items == null
+            || !tables.Items.TryGetValue(new MongoId(good.Tpl), out var template)
+            || string.IsNullOrWhiteSpace(template?.Properties?.Prefab?.Path)
+            || template.Properties.QuestItem == true
+            || template.Properties.Unlootable == true
+        )
+            return false;
+        if (good.Preset == "")
+            return true;
+        var tree = GoodPreset(good);
+        if (
+            json == null
+            || tree == null
+            || tree.Count == 0
+            || tree[0].Template.ToString() != good.Tpl
+        )
+            return false;
+        var seen = new HashSet<string>();
+        foreach (var row in tree)
+        {
+            if (
+                !tables.Items.ContainsKey(row.Template)
+                || (
+                    seen.Count == 0
+                        ? !string.IsNullOrEmpty(row.ParentId)
+                        : !seen.Contains(row.ParentId)
+                )
+                || !seen.Add(row.Id.ToString())
+            )
+                return false;
+        }
+        return true;
+    }
+
     List<Item> ArmoryPreset(Armory.Kit kit)
     {
         var rows = globals?.ItemPresets?.GetValueOrDefault(new MongoId(kit.Preset))?.Items;
@@ -2395,6 +2547,8 @@ public class Engine(
                 }
             );
         }
+        var shelf = MarketStock.Shelf(s, id.ToString(), prices);
+        bool expanded = MarketStock.Goods.Count >= 6;
         var contributions = Totals(records);
         return JsonSerializer.Serialize(
             new
@@ -2425,9 +2579,18 @@ public class Engine(
                         e.tier,
                     };
                 }),
-                canRefresh = s.CanRefresh(id.ToString(), prices),
-                bazaar = s.Bazaar(id.ToString(), prices),
+                canRefresh = expanded || s.CanRefresh(id.ToString(), prices),
+                bazaar = expanded ? shelf.Take(3).ToArray() : shelf,
+                shelf,
+                marketFee = expanded ? BazaarCatalog.Fee : 15,
+                rareLimit = BazaarCatalog.WeeklyLimit,
+                goods = shelf
+                    .Where((sku, i) => i % 3 == 0 && MarketStock.Goods.ContainsKey(sku))
+                    .Select(sku => MarketStock.Goods[sku])
+                    .ToArray(),
                 operation = rolls?.AllowSelection == true,
+                foxOperation = rolls?.AllowFoxSelection == true,
+                foxAvailable = rolls?.FoxAvailable == true,
                 uavAvailable = rolls?.AllowsUav == true,
                 store21 = true,
                 supply32 = Enumerable

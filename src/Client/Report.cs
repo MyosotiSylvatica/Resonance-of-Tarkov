@@ -75,6 +75,7 @@ internal static class Report
             10 => L("重度感染区", "Heavy infection"),
             1 => L("感染区", "Infection"),
             2 => L("双倍通行证经验", "Double pass XP"),
+            12 => Language.Russian ? "Охота на лиса" : L("黑狐猎杀", "Black Fox Hunt"),
             11 => L("双倍技能经验", "Double skill XP"),
             3 => L("联合清剿", "Sweep"),
             4 => L("斩首行动", "Decapitation"),
@@ -274,6 +275,15 @@ internal static class Report
             string unit = V("Event") == 7 ? L(" 秒", " sec") : "";
             string detail =
                 L("团队进度  ", "Progress  ") + V("Progress") + " / " + V("Target") + unit;
+            if (V("Event") == 12)
+                detail =
+                    "Wedge  "
+                    + V("Progress")
+                    + " / 1     "
+                    + (Language.Russian ? "Охрана" : L("护卫", "Guards"))
+                    + "  "
+                    + V("GuardKills")
+                    + " / 3";
             if (V("Event") == 4 && mark != "")
             {
                 detail = Hunt.Trio(mark)
