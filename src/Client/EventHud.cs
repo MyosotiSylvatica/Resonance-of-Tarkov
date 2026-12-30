@@ -27,6 +27,50 @@ internal static class EventHud
     static MethodInfo findCoop;
     static PropertyInfo serverFlag;
 
+    // World list entries may be base IL2CPP wrappers. Read the managed Fika
+    // objects instead, then match by native pointer for this scan only.
+    internal static System.Collections.Generic.Dictionary<IntPtr, EFT.Player> ObservedBots()
+    {
+        if (!hooked || findCoop == null)
+            return null;
+        try
+        {
+            if (serverFlag?.GetValue(null) is not false)
+                return null;
+            object[] args = { null };
+            if (findCoop.Invoke(null, args) is not true)
+                return null;
+            var handler = args[0];
+            var assembly = findCoop.DeclaringType.Assembly;
+            var observed = assembly.GetType("Fika.Core.Main.Players.ObservedPlayer");
+            var flag = assembly
+                .GetType("Fika.Core.Main.Players.FikaPlayer")
+                ?.GetField("IsObservedAI");
+            if (
+                observed == null
+                || flag == null
+                || handler.GetType().GetProperty("Players")?.GetValue(handler)
+                    is not System.Collections.IDictionary players
+            )
+                return null;
+            var bots = new System.Collections.Generic.Dictionary<IntPtr, EFT.Player>();
+            foreach (var item in players.Values)
+                if (
+                    item is EFT.Player p
+                    && p
+                    && observed.IsInstanceOfType(item)
+                    && flag.GetValue(item) is true
+                )
+                    bots[p.Pointer] = p;
+            return bots;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Resonance] UAV Fika fallback: " + e.GetType().Name);
+            return null;
+        }
+    }
+
     internal static class Horde
     {
         static string token = "";

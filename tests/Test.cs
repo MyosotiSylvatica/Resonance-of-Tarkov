@@ -76,6 +76,87 @@ class Test
             || ScanViewport.BadgePoint(1.2f, .5f, 4, 1440, 810, 0, 0, 0, out _, out _)
         )
             throw new System.Exception("ADS projection");
+        foreach (float radius in new[] { 90f, 210f, 320f })
+        {
+            Check(
+                ScanViewport.Marker(.5f, .5f, 4, 1440, 810, 702, 390, radius, true, out bx, out by)
+                    == 1
+                    && bx == 702
+                    && by == 379
+                    && ScanViewport.Marker(
+                        .5f,
+                        .5f,
+                        4,
+                        1440,
+                        810,
+                        702,
+                        390,
+                        radius,
+                        false,
+                        out _,
+                        out _
+                    ) == 0
+                    && ScanViewport.Marker(
+                        .1f,
+                        .5f,
+                        4,
+                        1440,
+                        810,
+                        702,
+                        390,
+                        radius,
+                        false,
+                        out _,
+                        out _
+                    ) == 1
+                    && ScanViewport.Marker(
+                        .5f,
+                        1 - 8f / radius,
+                        4,
+                        1440,
+                        810,
+                        702,
+                        390,
+                        radius,
+                        true,
+                        out _,
+                        out _
+                    ) == 0
+                    && ScanViewport.Marker(
+                        .5f,
+                        .5f,
+                        -1,
+                        1440,
+                        810,
+                        702,
+                        390,
+                        radius,
+                        true,
+                        out _,
+                        out _
+                    ) == 0,
+                "UAV lens edge and fixed head gap " + radius
+            );
+        }
+        Check(
+            new[]
+            {
+                "bossWedgeLab",
+                "followerWedgeLab",
+                "followerBully",
+                "infectedPmc",
+                "pmcBEAR",
+                "sectantWarrior",
+                "exUsec",
+                "assault",
+            }
+                .Select(ScanPolicy.BadgeColor)
+                .Distinct()
+                .Count() == 8
+                && ScanPolicy.BadgeColor("followerBigPipe") == ScanPolicy.BadgeColor("bossKnight")
+                && ScanPolicy.BadgeColor("infectedTagilla") == ScanPolicy.BadgeColor("bossTagilla"),
+            "UAV category colors"
+        );
         var fox34 = new State { Global = [3, 5, 19] };
         var seen35 = new System.Collections.Generic.HashSet<int>();
         var sim35 = new State();

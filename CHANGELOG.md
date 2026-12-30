@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## 1.1.2 · Fika UAV & PiP / 无人机识别与瞄具角标
+
+Fika guests now check the remote AI roster as well as the game’s player list. Recon, Infection and Black Fox keep their own target filters, ranges and timers. Scan logs now include recovered targets.
+
+While aiming, head markers use separate projections inside and outside the scope. Markers fade near the lens rim and use eight colors to distinguish enemy types. Hip-fire outlines are unchanged.
+
+Update the server and all clients together. Tested with simulated Fika guests and projection tests on SPT 5.0.0 and server regression tests on 5.0.1. Live co-op and scope alignment still need in-game confirmation.
+
+Fika 客机扫描时会补查远端 AI，按目标去重，并记录补认数量。侦查手、感染区和黑狐猎杀各自的目标范围和扫描周期保持不变。
+
+开镜时，镜内和镜外分别计算头顶角标的位置，靠近镜框时淡出。首领为红色，黑狐部队橙色，护卫黄色，邪教徒紫色，感染者黄绿色，AI PMC 青色，掠夺者和游荡者蓝色，普通 Scav 和其他目标灰白色。未开镜时保留原有轮廓。
+
+请同步更新服务端和所有客户端，保留存档和配置。已通过客机模拟、投影测试和双版本服务端回归测试，Fika 联机及各类瞄具的实际效果待实测。
+
 ## 1.1.1 · SPT 5.0.0 / 5.0.1
 
 客户端和服务端统一使用 SPT 5.0.0 依赖构建，修复旧版服务端找不到 SPTarkov.Server.Core 5.0.1.0 的问题。无需替换 SPT 核心文件。

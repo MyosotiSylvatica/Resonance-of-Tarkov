@@ -10,6 +10,35 @@ namespace Echo;
 
 internal static class ScanPolicy
 {
+    public static int BadgeColor(string role)
+    {
+        if (string.IsNullOrEmpty(role))
+            return 0xe1e6ef;
+        if (
+            role is "followerBigPipe" or "followerBirdEye" or "infectedTagilla"
+            || role.StartsWith("boss", StringComparison.Ordinal)
+        )
+            return 0xff4857;
+        if (Fox(role) || role == "pmcBotBlackDivSeason")
+            return 0xff9136;
+        if (Infected(role))
+            return 0xb4f246;
+        if (role.StartsWith("follower", StringComparison.Ordinal) || role == "tagillaHelperAgro")
+            return 0xffd153;
+        if (role.StartsWith("sect", StringComparison.Ordinal))
+            return 0xda83ff;
+        return role switch
+        {
+            "pmcBEAR" or "pmcUSEC" => 0x48e3ff,
+            "pmcBot" or "exUsec" or "exUsecFree" or "arenaFighter" or "arenaFighterEvent" =>
+                0x739aff,
+            _ => 0xe1e6ef,
+        };
+    }
+
+    public static bool Hostile(bool nativeAI, bool observedAI, string group, string other) =>
+        (nativeAI || observedAI) && (string.IsNullOrEmpty(group) || group == "0" || group != other);
+
     public static (int Interval, int Duration) FoxTiming(bool paid, bool recon) =>
         !paid ? (30, 5)
         : recon ? (12, 8)
@@ -46,6 +75,36 @@ internal static class ScanPolicy
 
 internal static class ScanViewport
 {
+    // Project the head first. A world-space offset grows with magnification.
+    public static float Marker(
+        float u,
+        float v,
+        float z,
+        float width,
+        float height,
+        float cx,
+        float cy,
+        float radius,
+        bool inside,
+        out float x,
+        out float y
+    )
+    {
+        if (!BadgePoint(u, v, z, width, height, cx, cy, inside ? radius : 0, out x, out y))
+            return 0;
+        y -= 11;
+        if (y < 9)
+            return 0;
+        if (radius <= 0)
+            return 1;
+        float dx = x - cx,
+            dy = y - cy;
+        float distance = MathF.Sqrt(dx * dx + dy * dy);
+        float margin = inside ? radius - distance - 12 : distance - radius - 15;
+        float fade = Math.Clamp(margin / Math.Clamp(radius * .08f, 6f, 18f), 0f, 1f);
+        return fade * fade * (3 - 2 * fade);
+    }
+
     public static bool BadgePoint(
         float u,
         float v,

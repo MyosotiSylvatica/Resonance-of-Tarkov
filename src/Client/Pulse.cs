@@ -27,6 +27,9 @@ internal sealed class Pulse
     sealed class Target
     {
         public Player player;
+        public int headFrame = -1;
+        public Vector3 headOffset;
+        public int color;
         public List<Part> parts = new();
     }
 
@@ -49,12 +52,43 @@ internal sealed class Pulse
     static readonly Pulse infectionScan = new();
     internal static bool Visible => reconScan.visible || infectionScan.visible;
 
-    static bool Enemy(Player me, Player p) =>
-        Alive(p)
-        && p != me
-        && !p.IsYourPlayer
-        && p.IsAI
-        && (string.IsNullOrEmpty(me.GroupId) || me.GroupId == "0" || me.GroupId != p.GroupId);
+    static List<Player> Enemies(GameWorld world, Player me, string mode)
+    {
+        var observed = EventHud.ObservedBots();
+        var list = world.AllAlivePlayersList;
+        var enemies = new List<Player>();
+        int recovered = 0,
+            extra = 0;
+        void Consider(Player p, bool remote)
+        {
+            if (!Alive(p) || p == me || p.IsYourPlayer)
+                return;
+            bool native = p.IsAI;
+            if (!ScanPolicy.Hostile(native, remote, me.GroupId, p.GroupId))
+                return;
+            if (!native)
+                recovered++;
+            enemies.Add(p);
+        }
+        int count = observed?.Count ?? -1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var p = list[i];
+            if (p)
+                Consider(p, observed?.Remove(p.Pointer) == true);
+        }
+        if (observed != null)
+        {
+            int before = enemies.Count;
+            foreach (var p in observed.Values)
+                Consider(p, true);
+            extra = enemies.Count - before;
+        }
+        Debug.Log(
+            $"[Resonance] UAV {mode} world={list.Count} observedAI={count} recovered={recovered} extra={extra} enemies={enemies.Count}"
+        );
+        return enemies;
+    }
 
     float duration = 2.5f;
 
@@ -193,6 +227,9 @@ internal sealed class Pulse
             ready = now + (personal ? 60 : 30);
             if (first)
             {
+                Debug.Log(
+                    $"[Resonance] UAV armed personal={personal} radius={radius} next={ready:0.0}"
+                );
                 if (personal)
                     Tell(
                         "侦查手 · 每 60 秒感知 50 米内敌情",
@@ -205,13 +242,10 @@ internal sealed class Pulse
                     );
                 return;
             }
-            var list = world.AllAlivePlayersList;
-            for (int i = 0; i < list.Count; i++)
+            foreach (var p in Enemies(world, me, personal ? "recon" : "infection"))
             {
-                var p = list[i];
                 if (
-                    !Enemy(me, p)
-                    || !ScanPolicy.InRange(
+                    !ScanPolicy.InRange(
                         personal,
                         RaidPerks.Recon,
                         (p.Position - me.Position).sqrMagnitude,
@@ -250,6 +284,9 @@ internal sealed class Pulse
                 targets.Add(t);
             }
             int n = targets.Count;
+            Debug.Log(
+                $"[Resonance] UAV personal={personal} radius={radius} targets={n} next={ready:0.0}"
+            );
             if (RaidPerks.Recon)
                 RaidPerks.Sample(512, "scan radius -> targets", radius, n);
             if (n > 0)
@@ -407,6 +444,13 @@ internal sealed class Pulse
     }
 
     static bool badgeWarning;
+    static int lensFrame = -1;
+    static IntPtr lensId,
+        opticId;
+    static float lensX,
+        lensY,
+        lensRadius,
+        lastFov;
     static Texture2D badgeMask;
 
     static Texture2D BadgeMask()
@@ -450,21 +494,46 @@ internal sealed class Pulse
             return;
         foxReady = now + timing.Interval;
         foxUntil = now + timing.Duration;
-        var list = world.AllAlivePlayersList;
-        for (int i = 0; i < list.Count; i++)
+        foreach (var p in Enemies(world, world.MainPlayer, "fox"))
         {
-            var p = list[i];
-            if (
-                Enemy(world.MainPlayer, p)
-                && ScanPolicy.Fox(p.Profile?.Info?.Settings?.Role.ToString())
-            )
+            if (ScanPolicy.Fox(p.Profile?.Info?.Settings?.Role.ToString()))
                 foxTargets.Add(new Target { player = p });
         }
+    }
+
+    static void StabilizeLens(IntPtr lens, Camera optic, ref float cx, ref float cy, ref float r)
+    { // Share a single lens sample across simultaneous UAV layers.
+        int tick = Time.frameCount;
+        float fov = optic.fieldOfView;
+        bool same = lensId == lens && opticId == optic.Pointer;
+        if (!same || lensFrame != tick)
+        {
+            float dx = cx - lensX,
+                dy = cy - lensY;
+            bool stable =
+                same
+                && lensFrame == tick - 1
+                && Math.Abs(fov - lastFov) < .25f
+                && Math.Abs(r - lensRadius) < .06f * r
+                && dx * dx + dy * dy <= 144;
+            float blend = stable ? 1 - Mathf.Exp(-32 * Time.unscaledDeltaTime) : 1;
+            lensX = Mathf.Lerp(lensX, cx, blend);
+            lensY = Mathf.Lerp(lensY, cy, blend);
+            lensRadius = Mathf.Lerp(lensRadius, r, blend);
+            lensFrame = tick;
+            lastFov = fov;
+            lensId = lens;
+            opticId = optic.Pointer;
+        }
+        cx = lensX;
+        cy = lensY;
+        r = lensRadius;
     }
 
     static void ScanBadges(Camera cam, Player me, Color tint, List<Target> subjects)
     {
         var saved = GUI.color;
+        var matrix = GUI.matrix;
         try
         {
             float scale = Math.Max(.8f, Screen.height / 810f);
@@ -479,18 +548,21 @@ internal sealed class Pulse
             float cx = 0,
                 cy = 0,
                 r = 0;
-            var scope = me.ProceduralWeaponAnimation?.CurrentScope;
-            if (
-                me.ProceduralWeaponAnimation?.IsAiming == true
-                && (scope?.IsOptic == true || scope?.UsesOpticCamera == true)
-            )
+            bool aiming = me.ProceduralWeaponAnimation?.IsAiming == true;
+            var scope = aiming ? me.ProceduralWeaponAnimation?.CurrentScope : null;
+            if (scope?.IsOptic == true || scope?.UsesOpticCamera == true)
             {
                 var manager = EFT.CameraControl.CameraManager.Instance?.OpticCameraManager;
                 if (manager == null)
                     return;
                 optic = manager.Camera;
                 var lens = manager.CurrentOpticSight?.LensRenderer;
-                if (!optic || !lens || !lens.gameObject.activeInHierarchy)
+                if (
+                    !optic
+                    || optic.Pointer == cam.Pointer
+                    || !lens
+                    || !lens.gameObject.activeInHierarchy
+                )
                     return;
                 // Estimate the projected lens radius from its three local half axes.
                 var bounds = lens.localBounds;
@@ -517,6 +589,7 @@ internal sealed class Pulse
                 }
                 if (!(r > 18 && r < height * .8f))
                     return;
+                StabilizeLens(lens.Pointer, optic, ref cx, ref cy, ref r);
             }
             foreach (var target in subjects)
             {
@@ -524,13 +597,30 @@ internal sealed class Pulse
                 if (!Alive(p))
                     continue;
                 var head = p.PlayerBones?.Head;
-                var pos =
-                    head == null
-                        ? p.Position + Vector3.up * 1.9f
-                        : head.position + Vector3.up * .19f;
-                var point = (optic ? optic : cam).WorldToViewportPoint(pos);
-                if (
-                    !ScanViewport.BadgePoint(
+                if (head == null && aiming)
+                    continue;
+                var pos = head == null ? p.Position + Vector3.up * 1.7f : head.position;
+                if (aiming)
+                {
+                    var root = p.Position;
+                    var offset = pos - root;
+                    float delta = (offset - target.headOffset).sqrMagnitude;
+                    float rate = 8 + 42 * Mathf.Clamp01((delta - .0025f) / .02f);
+                    float blend =
+                        target.headFrame == Time.frameCount - 1 && delta < .09f
+                            ? 1 - Mathf.Exp(-rate * Time.unscaledDeltaTime)
+                            : 1;
+                    target.headOffset = Vector3.Lerp(target.headOffset, offset, blend);
+                    target.headFrame = Time.frameCount;
+                    pos = root + target.headOffset;
+                }
+                float x = 0,
+                    y = 0,
+                    alpha = 0;
+                if (optic)
+                {
+                    var point = optic.WorldToViewportPoint(pos);
+                    alpha = ScanViewport.Marker(
                         point.x,
                         point.y,
                         point.z,
@@ -539,15 +629,45 @@ internal sealed class Pulse
                         cx,
                         cy,
                         r,
-                        out var x,
-                        out var y
-                    )
-                )
+                        true,
+                        out x,
+                        out y
+                    );
+                }
+                if (alpha <= 0)
+                {
+                    var point = cam.WorldToViewportPoint(pos);
+                    alpha = ScanViewport.Marker(
+                        point.x,
+                        point.y,
+                        point.z,
+                        width,
+                        height,
+                        cx,
+                        cy,
+                        r,
+                        false,
+                        out x,
+                        out y
+                    );
+                }
+                if (!(alpha > 0))
                     continue;
-                GUI.color = new Color(.01f, .04f, .06f, .9f * tint.a);
+                if (target.color == 0)
+                    target.color = ScanPolicy.BadgeColor(
+                        p.Profile?.Info?.Settings?.Role.ToString()
+                    );
+                int rgb = target.color;
+                alpha *= tint.a;
+                GUI.color = new Color(.01f, .04f, .06f, .9f * alpha);
                 var mask = BadgeMask();
                 GUI.DrawTexture(new Rect(x - 8, y - 9, 16, 9), mask);
-                GUI.color = tint;
+                GUI.color = new Color(
+                    (rgb >> 16) / 255f,
+                    ((rgb >> 8) & 255) / 255f,
+                    (rgb & 255) / 255f,
+                    alpha
+                );
                 GUI.DrawTexture(new Rect(x - 5, y - 8, 10, 6), mask);
             }
         }
@@ -560,6 +680,7 @@ internal sealed class Pulse
         finally
         {
             GUI.color = saved;
+            GUI.matrix = matrix;
         }
     }
 

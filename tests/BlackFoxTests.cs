@@ -10,6 +10,13 @@ static class BlackFoxTests
 {
     public static void Run(JsonUtil parser, string data)
     {
+        if (
+            !ScanPolicy.Hostile(false, true, "team", "bot")
+            || !ScanPolicy.Hostile(true, false, "0", "0")
+            || ScanPolicy.Hostile(false, false, "team", "human")
+            || ScanPolicy.Hostile(false, true, "team", "team")
+        )
+            throw new Exception("Fika UAV identity and squad filtering");
         LocationBase Read(string map) =>
             parser.DeserializeFromFile<LocationBase>(
                 data + "database/locations/" + map + "/base.json"
