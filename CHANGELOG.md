@@ -1,5 +1,11 @@
 # Changelog / 更新日志
 
+## 1.1.1 · SPT 5.0.0 / 5.0.1
+
+客户端和服务端统一使用 SPT 5.0.0 依赖构建，修复旧版服务端找不到 SPTarkov.Server.Core 5.0.1.0 的问题。无需替换 SPT 核心文件。
+
+Both plugins now target the SPT 5.0.0 assembly baseline so 5.0.0 servers can load the mod without 5.0.1 assemblies. Keep your existing SPT core files.
+
 ## 1.1.0 · 黑狐猎杀与每日黑市 / Black Fox Hunt & Daily Market
 
 **请同步更新服务端和所有客户端，包括 Fika 独立主机。** 保留现有存档和配置。旧客户端无法显示完整的新货架。

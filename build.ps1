@@ -13,6 +13,18 @@ try {
  if(!$GameRoot){throw 'Specify -GameRoot or ROT_GAME.'}
  $root=(Resolve-Path -LiteralPath $GameRoot).Path
  $runtime=Join-Path $root SPT_Runtime
+ if ($Package) {
+  # Keep the binary dependency floor aligned with the declared ~5.0.0 range.
+  $dependencies = @(Get-ChildItem "$runtime/SPTarkov*.dll")
+  $dependencies += Get-Item "$root/BepInEx/plugins/sptushonka/SPTushonka.Common.dll",
+                            "$root/BepInEx/plugins/sptushonka/SPTushonka.Reflection.dll"
+  foreach ($dependency in $dependencies) {
+   $identity = [Reflection.AssemblyName]::GetAssemblyName($dependency.FullName)
+   if ($identity.Version -ne [version]'5.0.0.0') {
+    throw "Packaging requires SPT 5.0.0 references. Found $identity. Use -GameRoot with a separate 5.0.0 build tree."
+   }
+  }
+ }
  $env:ROT_RUNTIME=$runtime
  if(!$CompilerPath){
   $sdk=dotnet --list-sdks | Where-Object {$_ -match '^10\.'} | Select-Object -Last 1
@@ -123,7 +135,7 @@ BuildEcho Server $serverRefs @(
   & ./tests/provision-regression.ps1
  }
  if($Package){
-  $version='1.1.0'
+  $version='1.1.1'
   $clientSource = Get-Content src/Client/Client.cs -Raw
   $serverSource = Get-Content src/Server/Server.cs -Raw
   $expected = [regex]::Escape($version)
