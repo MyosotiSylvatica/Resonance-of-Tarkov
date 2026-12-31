@@ -29,8 +29,8 @@ using Production31 = SPTarkov.Server.Core.Helpers.Profile.HideoutHelper;
 using Profile26 = SPTarkov.Server.Core.Models.Eft.Profile.SptProfile;
 
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Echo")]
-[assembly: System.Reflection.AssemblyVersion("1.1.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.4.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.5.0")]
 
 namespace Echo;
 
@@ -124,7 +124,7 @@ public record Metadata : IModMetadata
     public string Name { get; init; } = "Resonance of Tarkov";
     public string Author { get; init; } = "SPTEcho";
     public List<string> Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("1.1.4", false);
+    public SemanticVersioning.Version Version { get; init; } = new("1.1.5", false);
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0", false);
     public bool HasPrepatcher { get; init; }
     public List<string> Incompatibilities { get; init; }
@@ -613,13 +613,7 @@ public class Engine(
             System.IO.Path.GetDirectoryName(typeof(Engine).Assembly.Location),
             "start.txt"
         );
-        if (!File.Exists(path))
-            File.WriteAllText(path, DateTime.UtcNow.AddHours(8).ToString("yyyy-MM-dd"));
-        epoch = DateTime.ParseExact(
-            File.ReadAllText(path).Trim(),
-            "yyyy-MM-dd",
-            System.Globalization.CultureInfo.InvariantCulture
-        );
+        epoch = Calendar31.LoadEpoch(path, DateTime.UtcNow.AddHours(8).Date);
         rules = PerkRules.Load(System.IO.Path.GetDirectoryName(path));
         if (saves != null)
         {

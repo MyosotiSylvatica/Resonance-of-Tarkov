@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## 1.1.5 · Season calendar fix / 赛季日期修复
+
+Fixed “Season closed” on servers using the Thai Buddhist calendar. New installations now save the start date in the Gregorian calendar regardless of system locale.
+
+At startup, the server backs up and repairs a far-future date if subtracting 543 years yields a valid date within the past ten years, including today. For example, 2569-12-30 becomes 2026-12-30. The original is saved as start.txt.*.bak in the same folder. Normal scheduled starts and the 60-day S1–S4 rotation are unchanged.
+
+Upgrading from 1.1.4? Stop the server, update only the SPT_Runtime folder and restart. Keep your existing start.txt and profiles. No client update is needed.
+
+修复了使用泰国佛历的服务器可能一直提示“赛季未开放”的问题。新安装的服务端统一使用公历保存开赛日期，不受系统地区设置影响。
+
+启动时，若异常的未来日期减去 543 年后是过去十年内的有效日期（含今天），服务端会先备份再自动修正。例如，2569-12-30 会恢复为 2026-12-30。原文件保存在同目录的 start.txt.*.bak。正常的预定开赛日期和每 60 天一次的 S1 至 S4 循环保持不变。
+
+从 1.1.4 升级时，先停服，仅覆盖 SPT_Runtime 目录，保留现有 start.txt 和存档，再重启服务端。客户端无需更新。
+
 ## 1.1.4 · Fika zombie loading / Fika 感染者模型加载修正
 
 Fixed a loading-order issue that could leave infected characters stiff or in a T-pose, especially in regular Infection Zones. Fika could skip zombie model preparation and use the standard player model instead.

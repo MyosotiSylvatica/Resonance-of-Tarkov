@@ -4,6 +4,8 @@
 // https://github.com/MyosotiSylvatica/Resonance-of-Tarkov
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 
 namespace Echo;
@@ -90,6 +92,59 @@ public record SeasonRecord(
 
 public static class Calendar31
 {
+    public static DateTime LoadEpoch(string path, DateTime today)
+    {
+        const string format = "yyyy-MM-dd";
+        var invariant = CultureInfo.InvariantCulture;
+        today = today.Date;
+        if (!File.Exists(path))
+        {
+            File.WriteAllText(path, today.ToString(format, invariant));
+            return today;
+        }
+
+        string raw = File.ReadAllText(path).Trim();
+        // Older builds wrote the local calendar. Convert the year before parsing
+        // so a Buddhist leap date such as 2567-02-29 remains valid.
+        if (
+            raw.Length == 10
+            && int.TryParse(raw.AsSpan(0, 4), NumberStyles.None, invariant, out int year)
+            && year > today.Year + 500
+        )
+        {
+            string corrected = (year - 543).ToString("D4", invariant) + raw[4..];
+            if (
+                DateTime.TryParseExact(
+                    corrected,
+                    format,
+                    invariant,
+                    DateTimeStyles.None,
+                    out var start
+                )
+                && start >= today.AddYears(-10)
+                && start <= today
+            )
+            {
+                var backup = path + "." + Guid.NewGuid().ToString("N") + ".bak";
+                var temp = backup + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, corrected);
+                    File.Replace(temp, path, backup);
+                }
+                finally
+                {
+                    File.Delete(temp);
+                }
+                Console.WriteLine(
+                    $"[Resonance] Repaired Buddhist calendar date {raw} -> {corrected}. Backup {backup}"
+                );
+                return start;
+            }
+        }
+        return DateTime.ParseExact(raw, format, invariant);
+    }
+
     // 0 normal, 1 rare, 2 legendary. Stable IDs stored in calendar.
     public static readonly (int group, int tier, string zh, string en, string ru)[] Pool =
     [

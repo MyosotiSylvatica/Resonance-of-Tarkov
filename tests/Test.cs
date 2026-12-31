@@ -30,8 +30,63 @@ class Test
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.NoInlining
     )]
+    static void TestSeasonClock()
+    {
+        var dir = Directory.CreateTempSubdirectory("resonance-clock-");
+        string path = Path.Combine(dir.FullName, "start.txt");
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        var today = new DateTime(2026, 12, 30);
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(
+                "th-TH"
+            );
+            Check(
+                Calendar31.LoadEpoch(path, today) == today
+                    && File.ReadAllText(path) == "2026-12-30",
+                "Gregorian first start on Thai servers"
+            );
+            File.WriteAllText(path, "2569-12-30");
+            Check(
+                Calendar31.LoadEpoch(path, today.AddDays(1)) == today
+                    && File.ReadAllText(path) == "2026-12-30"
+                    && File.ReadAllText(dir.GetFiles("*.bak").Single().FullName) == "2569-12-30",
+                "Back up and recover Thai start date"
+            );
+            var epoch = Calendar31.LoadEpoch(path, today.AddDays(240));
+            Check(
+                epoch == today && dir.GetFiles("*.bak").Length == 1,
+                "Restart preserves original epoch"
+            );
+            var state = new State();
+            for (int elapsed = 0; elapsed <= 480; elapsed++)
+            {
+                int days = (today.AddDays(elapsed) - epoch).Days;
+                state = state.Advance(Calendar31.Index(days), []);
+                if (state.SeasonIndex != elapsed / 60 || Calendar31.Day(days) != elapsed % 60)
+                    throw new Exception("Season rollover failed on day " + elapsed);
+            }
+            Check(state.SeasonIndex == 8 && state.SeasonIndex % 4 == 0, "Two full S1-S4 cycles");
+            File.WriteAllText(path, "2027-01-01");
+            Check(
+                Calendar31.LoadEpoch(path, today) == new DateTime(2027, 1, 1),
+                "Keep scheduled starts"
+            );
+            File.WriteAllText(path, "2567-02-29");
+            Check(Calendar31.LoadEpoch(path, today) == new DateTime(2024, 2, 29), "Thai leap day");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            foreach (var file in dir.GetFiles())
+                file.Delete();
+            dir.Delete();
+        }
+    }
+
     static void Run()
     {
+        TestSeasonClock();
         foreach (
             var size in new[]
             {
