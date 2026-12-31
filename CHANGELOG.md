@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## 1.1.3 · Stash performance / 仓库性能优化
+
+Fixed a source of recurring frame-time spikes in the stash. While the main menu was hidden, the client could search the entire scene for a missing post-raid screen roughly every two seconds. It now reads the game's menu and results UI references directly.
+
+On one local 1.1.0 installation, 28 logged results-screen searches averaged 23.8 ms and peaked at 30.1 ms. The same search was still in 1.1.2. These are timings of the old lookup. The improvement in gameplay has not yet been measured.
+
+Upgrading from 1.1.2? Update the BepInEx folder on each affected client. The full package includes a matching server build with unchanged server logic. No profile reset or configuration changes are required.
+
+修复了一处可能导致仓库规律性卡顿的问题。此前离开主菜单后，客户端可能每隔约两秒搜索整个场景，寻找尚未出现的战后结算界面。现在直接读取游戏提供的主菜单和结算界面引用。
+
+本地 1.1.0 日志记录了 28 次耗时较长的结算界面搜索，平均耗时 23.8 毫秒，最高 30.1 毫秒。1.1.2 仍有同一段搜索逻辑。以上数据仅代表旧版搜索耗时，实际帧率改善幅度尚待游戏内验证。
+
+从 1.1.2 升级时，受影响的玩家只需覆盖客户端 BepInEx 目录。完整包附带同版本服务端，服务端逻辑未变。无需重置存档或修改配置。
+
 ## 1.1.2 · Fika UAV & PiP / 无人机识别与瞄具角标
 
 Fika guests now check the remote AI roster as well as the game’s player list. Recon, Infection and Black Fox keep their own target filters, ranges and timers. Scan logs now include recovered targets.

@@ -14,12 +14,12 @@ using BepInEx.Unity.IL2CPP;
 using SPTushonka.Common.Http;
 
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Echo")]
-[assembly: System.Reflection.AssemblyVersion("1.1.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.3.0")]
 
 namespace Echo;
 
-[BepInPlugin("sptecho.seasons", "Resonance of Tarkov", "1.1.2")]
+[BepInPlugin("sptecho.seasons", "Resonance of Tarkov", "1.1.3")]
 public sealed class Client : BasePlugin
 {
     [DllImport("user32.dll")]

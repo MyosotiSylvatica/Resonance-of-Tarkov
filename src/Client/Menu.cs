@@ -89,8 +89,6 @@ internal static class HookErrors
 public sealed class SeasonMenu(IntPtr ptr) : MonoBehaviour(ptr)
 {
     MenuScreen menu;
-    float nextEndLookup,
-        nextMenuLookup;
 
     [HideFromIl2Cpp]
     bool MenuActive() =>
@@ -100,35 +98,16 @@ public sealed class SeasonMenu(IntPtr ptr) : MonoBehaviour(ptr)
         && menu._playButton.gameObject.activeInHierarchy;
 
     [HideFromIl2Cpp]
-    void ProbeScreens(float now)
+    void ProbeScreens()
     {
-        if (MenuActive())
-        {
-            nextEndLookup = 0;
-            return;
-        }
-        bool needMenu = !menu && now >= nextMenuLookup;
-        bool needEnd = !end && now >= nextEndLookup;
-        if (!needMenu && !needEnd)
-            return;
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (needMenu)
-        {
-            menu = UnityEngine.Object.FindObjectOfType<MenuScreen>();
-            nextMenuLookup = now + 2;
-        }
-        long mid = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (needEnd && !MenuActive())
-        {
-            end = UnityEngine.Object.FindObjectOfType<EFT.UI.SessionEnd.SessionEndUI>();
-            nextEndLookup = now + 2;
-        }
-        long stop = System.Diagnostics.Stopwatch.GetTimestamp();
-        double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
-        if ((stop - start) * scale >= 5)
-            UnityEngine.Debug.Log(
-                $"[Resonance] screen lookup menuMs={(mid - start) * scale:F2} endMs={(stop - mid) * scale:F2}"
-            );
+        // Both screens have native owners. Searching the entire scene for a missing
+        // results screen caused regular frame spikes in item-heavy inventories.
+        var common = CommonUI.Instantiated ? CommonUI.Instance : null;
+        menu = common ? common.MenuScreen : null;
+        end =
+            !MenuActive() && EFT.UI.SessionEnd.SessionEndUI.Instantiated
+                ? EFT.UI.SessionEnd.SessionEndUI.Instance
+                : null;
     }
 
     float next,
@@ -300,7 +279,6 @@ public sealed class SeasonMenu(IntPtr ptr) : MonoBehaviour(ptr)
         if (finished != EventHud.Finished)
         {
             finished = EventHud.Finished;
-            nextEndLookup = nextMenuLookup = 0;
             refreshAt = next = nextPoll = 0;
             pollUntil = catchup = Time.unscaledTime + 120;
         }
@@ -331,7 +309,7 @@ public sealed class SeasonMenu(IntPtr ptr) : MonoBehaviour(ptr)
             }
             if (!menu && !end)
                 next = Time.unscaledTime + 2;
-            ProbeScreens(Time.unscaledTime);
+            ProbeScreens();
         }
         bool atMenu = MenuActive();
         NativeRank.Tick(atMenu ? menu : null);
