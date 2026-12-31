@@ -135,7 +135,7 @@ BuildEcho Server $serverRefs @(
   & ./tests/provision-regression.ps1
  }
  if($Package){
-  $version='1.1.3'
+  $version='1.1.4'
   $clientSource = Get-Content src/Client/Client.cs -Raw
   $serverSource = Get-Content src/Server/Server.cs -Raw
   $expected = [regex]::Escape($version)

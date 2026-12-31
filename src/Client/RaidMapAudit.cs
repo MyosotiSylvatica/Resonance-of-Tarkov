@@ -98,6 +98,10 @@ internal static class RaidMapAudit
             }
             received = task.Result?.locationLoot;
             Snapshot("start.response", received);
+            // Fika builds its own game and bypasses LocalGame.Create. Use the
+            // returned raid map only for assets, leaving Fika in charge of waves.
+            if (EventHud.UsesFika)
+                PreparePool(received);
         }
         catch (Exception e)
         {
@@ -204,7 +208,7 @@ internal static class RaidMapAudit
                     __6 = map;
                     Note("create solo location replaced before wave setup");
                 }
-                if (same)
+                if (same && !EventHud.UsesFika)
                     PreparePool(__6);
                 Snapshot("create.input", __6);
             }
@@ -217,7 +221,7 @@ internal static class RaidMapAudit
 
     static void PreparePool(Map map)
     {
-        if (received == null || map?.Pointer != received.Pointer || EventHud.UsesFika)
+        if (received == null || map?.Pointer != received.Pointer)
             return;
         if (
             received.Events?.Halloween2024?.InfectionPercentage > 0
@@ -336,8 +340,12 @@ internal static class RaidMapAudit
     sealed class Profiles(MethodBase target) : Hook(target)
     {
         [PatchPostfix]
-        static void Postfix(ref Il2CppSystem.Threading.Tasks.Task __result) =>
+        static void Postfix(ref Il2CppSystem.Threading.Tasks.Task __result)
+        {
+            // The response can arrive between menu ticks and the first bot load.
+            Poll();
             RaidZombiePool.Join(ref __result);
+        }
     }
 
     sealed class Registration(MethodBase target) : Hook(target)

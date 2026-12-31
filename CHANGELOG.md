@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## 1.1.4 · Fika zombie loading / Fika 感染者模型加载修正
+
+Fixed a loading-order issue that could leave infected characters stiff or in a T-pose, especially in regular Infection Zones. Fika could skip zombie model preparation and use the standard player model instead.
+
+Both infection modes now prepare zombie models when Fika receives the raid map. Bot profile loading waits for pending pool setup, with a timeout to avoid blocking the raid. Existing native pools are reused. Regular zones still mix infected and other AI. Heavy zones keep their timed waves.
+
+Upgrading from 1.1.3? Update the BepInEx folder on the host and each guest. Server logic is unchanged. Keep your profiles and settings. All 14 pool simulations passed. Host and guest animations still need in-game confirmation.
+
+修复了 Fika 加载时可能跳过僵尸模型准备的问题。此前感染者可能误用普通人物模型，出现动作僵硬或 T-pose，尤其是在普通感染区。
+
+普通和重度感染区现在都会在 Fika 收到战局地图数据后准备僵尸模型，已有的原生对象池会直接复用。若对象池仍在初始化，AI 档案加载会等待，并设有超时保护。普通区保留感染者与其他 AI 混合刷新，重度区保留定时波次。
+
+从 1.1.3 升级时，房主和每位客机玩家请覆盖 BepInEx 目录。服务端逻辑未变，无需重置存档或修改配置。14 项对象池模拟测试已通过，主客机实际动作表现仍待游戏内验证。
+
 ## 1.1.3 · Stash performance / 仓库性能优化
 
 Fixed a source of recurring frame-time spikes in the stash. While the main menu was hidden, the client could search the entire scene for a missing post-raid screen roughly every two seconds. It now reads the game's menu and results UI references directly.

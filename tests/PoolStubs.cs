@@ -163,6 +163,40 @@ class Check
             Assert((f.p.PlayerZombieAssetPool == made) == (i == 1 || i == 9));
             Assert(made.IsDisposed == (i >= 3 && i <= 7));
         }
-        Console.WriteLine("Zombie pool simulation passed: 10 cases");
+        // Fika can return the infected map before raid registration completes.
+        for (int i = 0; i < 4; i++)
+        {
+            RaidZombiePool.Forget();
+            var factory = new ObjectsFactory();
+            var registration = new TaskCompletionSource<bool>();
+            PlayerZombieAssetPool.source = null;
+            RaidZombiePool.Start();
+            if (i == 1)
+                RaidZombiePool.Stop();
+            RaidZombiePool.Register(factory, default, null, registration.Task);
+            Task profiles = Task.CompletedTask;
+            RaidZombiePool.Join(ref profiles);
+            Assert(profiles.IsCompleted == (i == 1));
+            Assert(PlayerZombieAssetPool.source == null);
+            if (i == 2)
+                registration.SetCanceled();
+            else if (i == 3)
+                Time.realtimeSinceStartup += 16;
+            else
+                registration.SetResult(true);
+            RaidZombiePool.Tick();
+            if (i == 0)
+            {
+                Assert(!profiles.IsCompleted);
+                var pool = new PlayerZombieAssetPool();
+                PlayerZombieAssetPool.source.SetResult(pool);
+                RaidZombiePool.Tick();
+                Assert(factory.p.PlayerZombieAssetPool == pool);
+            }
+            else
+                Assert(PlayerZombieAssetPool.source == null);
+            Assert(profiles.IsCompletedSuccessfully);
+        }
+        Console.WriteLine("Zombie pool simulation passed: 14 cases");
     }
 }

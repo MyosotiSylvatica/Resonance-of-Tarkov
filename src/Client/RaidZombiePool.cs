@@ -18,6 +18,7 @@ internal sealed class RaidZombiePool
 {
     static RaidZombiePool registered,
         active;
+    static bool awaitingRegistration;
     static readonly List<BuildTask> abandoned = new();
     ObjectsFactory factory;
     ObjectsFactory.AssemblyType assembly;
@@ -39,6 +40,7 @@ internal sealed class RaidZombiePool
         Task task
     )
     {
+        bool requested = awaitingRegistration;
         Stop();
         registered = null;
         try
@@ -51,6 +53,8 @@ internal sealed class RaidZombiePool
                 registration = task,
                 raid = owner.CurrentRaidNum,
             };
+            if (requested)
+                Start();
         }
         catch (Exception e)
         {
@@ -58,71 +62,28 @@ internal sealed class RaidZombiePool
         }
     }
 
-    public static void Forget() => registered = null;
+    public static void Forget()
+    {
+        registered = null;
+        awaitingRegistration = false;
+    }
 
     public static void Start()
     {
+        if (active != null)
+            return;
         var work = registered;
         registered = null;
         if (work == null)
         {
-            Log("no raid registration");
+            awaitingRegistration = true;
+            Log("waiting for raid registration");
             return;
         }
         try
         {
-            if (
-                work.registration == null
-                || !work.registration.IsCompleted
-                || work.registration.IsFaulted
-                || work.registration.IsCanceled
-            )
-            {
-                Log("registration unavailable");
-                return;
-            }
-            var f = work.factory;
-            var p = f.GetPools(ObjectsFactory.PoolsCategory.Raid);
-            var key = InGameBundles.ZOMBIE_BUNDLE_NAME;
-            if (
-                p == null
-                || !p.UnloadableParent
-                || p.PlayerAssetPool == null
-                || p.PlayerAssetPool.IsDisposed
-                || f.PoolsCancellationToken.IsCancellationRequested
-            )
-            {
-                Log("raid pools unavailable");
-                return;
-            }
-            var existing = p.PlayerZombieAssetPool;
-            Log(
-                $"raid={f.CurrentRaidNum} expected={key.path} existing={existing?.ResourceKey?.path} disposed={existing?.IsDisposed}"
-            );
-            if (existing != null && !existing.IsDisposed)
-                return;
-            if (work.raid != f.CurrentRaidNum)
-            {
-                Log("registration expired");
-                return;
-            }
-            work.pools = p;
             work.deadline = Time.realtimeSinceStartup + 15f;
             work.gate = new TaskCompletionSource<bool>();
-            if (!EasyAssetsExtensions.IsAssetLoaded(f.EasyAssets, key.path))
-            {
-                Log("requesting missing raid asset");
-                var keys = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
-                keys.Add(key);
-                work.loading = f.LoadBundlesAndCreatePools(
-                    ObjectsFactory.PoolsCategory.Raid,
-                    work.assembly,
-                    keys.Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(),
-                    work.scheduler,
-                    null,
-                    f.PoolsCancellationToken
-                );
-            }
             active = work;
             Tick();
         }
@@ -131,6 +92,61 @@ internal sealed class RaidZombiePool
             Log("start " + e.Message);
             Stop();
         }
+    }
+
+    static bool Initialize(RaidZombiePool work)
+    {
+        if (
+            work.registration == null
+            || work.registration.IsFaulted
+            || work.registration.IsCanceled
+        )
+        {
+            Log("registration unavailable");
+            return false;
+        }
+        var f = work.factory;
+        var p = f.GetPools(ObjectsFactory.PoolsCategory.Raid);
+        var key = InGameBundles.ZOMBIE_BUNDLE_NAME;
+        if (
+            p == null
+            || !p.UnloadableParent
+            || p.PlayerAssetPool == null
+            || p.PlayerAssetPool.IsDisposed
+            || f.PoolsCancellationToken.IsCancellationRequested
+        )
+        {
+            Log("raid pools unavailable");
+            return false;
+        }
+        var existing = p.PlayerZombieAssetPool;
+        Log(
+            $"raid={f.CurrentRaidNum} expected={key.path} existing={existing?.ResourceKey?.path} disposed={existing?.IsDisposed}"
+        );
+        if (existing != null && !existing.IsDisposed)
+            return false;
+        if (work.raid != f.CurrentRaidNum)
+        {
+            Log("registration expired");
+            return false;
+        }
+        work.pools = p;
+
+        if (!EasyAssetsExtensions.IsAssetLoaded(f.EasyAssets, key.path))
+        {
+            Log("requesting missing raid asset");
+            var keys = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
+            keys.Add(key);
+            work.loading = f.LoadBundlesAndCreatePools(
+                ObjectsFactory.PoolsCategory.Raid,
+                work.assembly,
+                keys.Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(),
+                work.scheduler,
+                null,
+                f.PoolsCancellationToken
+            );
+        }
+        return true;
     }
 
     public static void Join(ref Task original)
@@ -152,6 +168,7 @@ internal sealed class RaidZombiePool
 
     public static void Stop()
     {
+        awaitingRegistration = false;
         var w = active;
         active = null;
         if (w == null)
@@ -202,6 +219,25 @@ internal sealed class RaidZombiePool
         try
         {
             var f = w.factory;
+            if (w.pools == null)
+            {
+                if (
+                    Time.realtimeSinceStartup >= w.deadline
+                    || f.PoolsCancellationToken.IsCancellationRequested
+                )
+                {
+                    Log("registration expired or canceled");
+                    Stop();
+                    return;
+                }
+                if (w.registration != null && !w.registration.IsCompleted)
+                    return;
+                if (!Initialize(w))
+                {
+                    Stop();
+                    return;
+                }
+            }
             var p = w.pools;
             if (
                 Time.realtimeSinceStartup >= w.deadline

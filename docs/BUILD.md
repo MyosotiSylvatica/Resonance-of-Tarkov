@@ -6,8 +6,8 @@ The 1.1.0 release builds on the readable 1.0.9 revision (8a54f4a). The original 
 
 ## Requirements / 环境
 
-- For 1.1.3 packages, point -GameRoot at an isolated SPT 5.0.0 tree (EFT 48982) with matching generated interop. Do not downgrade the live server. Run the same artifacts/Test.dll with ROT_RUNTIME and --runtimeconfig pointing at each target SPT_Runtime, without rebuilding between runs.
-- 1.1.3 打包使用独立的 SPT 5.0.0 目录及对应的 48982 interop。保留运行服原有核心库。分别指定 5.0.0 和 5.0.1 的 ROT_RUNTIME 与运行配置，复测同一份测试程序集。
+- For 1.1.4 packages, point -GameRoot at an isolated SPT 5.0.0 tree (EFT 48982) with matching generated interop. Do not downgrade the live server. Run the same artifacts/Test.dll with ROT_RUNTIME and --runtimeconfig pointing at each target SPT_Runtime, without rebuilding between runs.
+- 1.1.4 打包使用独立的 SPT 5.0.0 目录及对应的 48982 interop。保留运行服原有核心库。分别指定 5.0.0 和 5.0.1 的 ROT_RUNTIME 与运行配置，复测同一份测试程序集。
 
 - Windows, PowerShell 7, .NET 10 SDK or .NET 10 runtime with Microsoft.Net.Compilers.Toolset 4.14.0. The latter was used for verification.
 - SPT 5.0 installed locally. Start the game once to generate BepInEx interop assemblies. The game directory must contain BepInEx/core, BepInEx/interop, BepInEx/plugins/sptushonka, dotnet and SPT_Runtime with its server and database.
