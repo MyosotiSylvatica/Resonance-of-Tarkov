@@ -1698,9 +1698,13 @@
       $("hero").textContent =
         "S0" +
         (sn31 + 1) +
-        "　/　Left " +
-        Math.max(0, 60 - data.day) +
-        "  days　/　" +
+        "　/　" +
+        (data.seasonLimit === 0
+          ? "Fixed season"
+          : "Left " +
+            Math.max(0, (data.seasonLimit ?? 60) - data.day) +
+            ((data.seasonLimit ?? 60) - data.day === 1 ? " day" : " days")) +
+        "　/　" +
         rank(s.Rp) +
         "　" +
         s.Rp +

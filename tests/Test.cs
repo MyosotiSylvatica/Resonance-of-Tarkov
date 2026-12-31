@@ -30,6 +30,100 @@ class Test
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.NoInlining
     )]
+    static void TestAdminSchedule()
+    {
+        var temp = Directory.CreateTempSubdirectory("resonance-admin-");
+        try
+        {
+            string dir = temp.CreateSubdirectory("mods/pass").FullName;
+            var profiles = temp.CreateSubdirectory("profiles");
+            File.WriteAllText(Path.Combine(profiles.FullName, "test.json"), "saved");
+            string file = Path.Combine(dir, "season-settings.json");
+            SeasonSchedule.Settings Read() =>
+                JsonSerializer.Deserialize<SeasonSchedule.Settings>(File.ReadAllText(file));
+            void Write(SeasonSchedule.Settings settings) =>
+                File.WriteAllText(file, JsonSerializer.Serialize(settings));
+            var legacy = SeasonSchedule.Load(dir, 251, true);
+            Check(legacy.Resolve(251) == (4, 11), "Upgrade retains cycle and day");
+            Write(new() { StartingSeason = 3, SeasonDurationDays = 30 });
+            var custom = SeasonSchedule.Load(dir, 0, false);
+            Check(
+                custom.Resolve(0) == (2, 0)
+                    && custom.Resolve(30) == (3, 0)
+                    && custom.Resolve(60) == (4, 0),
+                "S3 S4 S1 rotation"
+            );
+            Write(Read() with { SwitchToSeason = 1, AutoRotation = false });
+            var manual = SeasonSchedule.Load(dir, 12, true);
+            Check(
+                manual.Resolve(12) == (4, 0)
+                    && Read().SwitchToSeason == 0
+                    && Read().Anchor == manual,
+                "Manual switch consumed"
+            );
+            var backup = Directory.GetDirectories(Path.Combine(dir, "season-backups")).Single();
+            Check(
+                File.ReadAllText(Path.Combine(backup, "profiles", "test.json")) == "saved"
+                    && SeasonSchedule.Load(Path.Combine(backup, "mod"), 12, true) == custom,
+                "Restorable pre-switch backup"
+            );
+            var player = new State
+            {
+                SeasonIndex = 2,
+                Rebirth = 3,
+                Xp = 10000,
+            };
+            player = player.Advance(manual.Index, []);
+            Write(Read() with { SwitchToSeason = 1 });
+            var held = SeasonSchedule.Load(dir, 86, true);
+            player = player.Advance(held.Resolve(86).Index, []);
+            player.Roll(held.Resolve(86).Day);
+            Check(
+                held == manual
+                    && player.History.Count == 1
+                    && player.Rebirth == 3
+                    && player.Xp == 0
+                    && player.Week == 10
+                    && player.Day == 74,
+                "Fixed season keeps refreshing without repeated rollover"
+            );
+            Write(Read() with { AutoRotation = true, SeasonDurationDays = 90 });
+            var resumed = SeasonSchedule.Load(dir, 86, true);
+            Check(
+                resumed.Resolve(86) == (4, 74) && resumed.Resolve(102) == (5, 0),
+                "Resume preserves day"
+            );
+            Write(Read() with { SwitchToSeason = 5 });
+            try
+            {
+                SeasonSchedule.Load(dir, 87, true);
+                throw new Exception("Invalid target accepted");
+            }
+            catch (InvalidDataException)
+            {
+                Check(Read().Anchor == resumed, "Invalid target rejected before saving");
+            }
+            Write(Read() with { SwitchToSeason = 3 });
+            profiles.MoveTo(Path.Combine(temp.FullName, "offline"));
+            try
+            {
+                SeasonSchedule.Load(dir, 87, true);
+                throw new Exception("Missing backup accepted");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Check(
+                    Read().Anchor == resumed && Read().SwitchToSeason == 3,
+                    "Failed backup preserves pending switch"
+                );
+            }
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
     static void TestSeasonClock()
     {
         var dir = Directory.CreateTempSubdirectory("resonance-clock-");
@@ -87,6 +181,7 @@ class Test
     static void Run()
     {
         TestSeasonClock();
+        TestAdminSchedule();
         foreach (
             var size in new[]
             {

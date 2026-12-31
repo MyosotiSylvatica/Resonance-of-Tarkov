@@ -780,7 +780,7 @@ internal static class RaidPerks
             stash = null;
             return;
         }
-        bool live = day.GetInt32() is >= 0 and < 60;
+        bool live = SeasonClock.Active(root, day.GetInt32());
         int choice =
             live && state.GetProperty("Level").GetInt32() >= 5
                 ? state.GetProperty("Specialization").GetInt32()

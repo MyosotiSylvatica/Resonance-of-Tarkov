@@ -869,7 +869,7 @@ internal sealed class Dashboard
     void Operations()
     {
         int day = data.GetProperty("day").GetInt32();
-        bool live = day >= 0 && day < 60;
+        bool live = SeasonClock.Active(data, day);
         int reserved =
             live && s.TryGetProperty("OpDay", out var d) && d.GetInt32() == day
                 ? (
@@ -899,7 +899,7 @@ internal sealed class Dashboard
 
     void OperationDetails(OperationEntry entry, int day, int reserved, bool fox)
     {
-        bool live = day >= 0 && day < 60;
+        bool live = SeasonClock.Active(data, day);
         bool queued = reserved == entry.Id,
             blocked = reserved != 0 && !queued;
         OperationBrief(entry, fox);
@@ -1356,9 +1356,22 @@ internal sealed class Dashboard
             103,
             sep - 1081,
             36,
-            L("赛季剩余  ", "Remaining  ")
-                + Math.Max(0, 60 - data.GetProperty("day").GetInt32())
-                + L(" 天", " days"),
+            SeasonClock.Limit(data) == 0
+                ? Language.Russian
+                    ? "Без срока"
+                    : L("固定赛季", "Fixed season")
+                : L("赛季剩余  ", "Remaining  ")
+                    + Math.Max(0, SeasonClock.Limit(data) - data.GetProperty("day").GetInt32())
+                    + (
+                        Language.Russian
+                            ? " дн."
+                            : L(
+                                " 天",
+                                data.GetProperty("day").GetInt32() == SeasonClock.Limit(data) - 1
+                                    ? " day"
+                                    : " days"
+                            )
+                    ),
             14,
             Dim,
             2,
@@ -5610,7 +5623,7 @@ internal sealed class Dashboard
             price = current == 0 ? 0 : 30,
             rev = s.GetProperty("Revision").GetInt32();
         bool unlocked =
-            supported && level >= 5 && data.GetProperty("day").GetInt32() is >= 0 and < 60;
+            supported && level >= 5 && SeasonClock.Active(data, data.GetProperty("day").GetInt32());
         if (foxRevision != rev)
         {
             foxRevision = rev;

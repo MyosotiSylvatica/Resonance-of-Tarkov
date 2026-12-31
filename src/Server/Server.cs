@@ -29,8 +29,8 @@ using Production31 = SPTarkov.Server.Core.Helpers.Profile.HideoutHelper;
 using Profile26 = SPTarkov.Server.Core.Models.Eft.Profile.SptProfile;
 
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Echo")]
-[assembly: System.Reflection.AssemblyVersion("1.1.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.6.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.6.0")]
 
 namespace Echo;
 
@@ -109,7 +109,7 @@ public static class ArmoryMail
     {
         return kit != null
             && day >= 0
-            && day < 60
+            && day < Engine.SeasonLimit
             && season == s.SeasonIndex
             && week == s.Week
             && (kit.SeasonNumber == 0 || Armory.Active(kit, season))
@@ -124,7 +124,7 @@ public record Metadata : IModMetadata
     public string Name { get; init; } = "Resonance of Tarkov";
     public string Author { get; init; } = "SPTEcho";
     public List<string> Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("1.1.5", false);
+    public SemanticVersioning.Version Version { get; init; } = new("1.1.6", false);
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0", false);
     public bool HasPrepatcher { get; init; }
     public List<string> Incompatibilities { get; init; }
@@ -275,7 +275,12 @@ public class Engine(
 
     static void QuoteTrader(MongoId __0, MongoId __1, ref TraderAssort __result)
     {
-        if (__result?.BarterScheme == null || active?.rules?.Season != 2 || Day is < 0 or >= 60)
+        if (
+            __result?.BarterScheme == null
+            || active?.rules?.Season != 2
+            || Day < 0
+            || Day >= SeasonLimit
+        )
             return;
         try
         {
@@ -420,7 +425,14 @@ public class Engine(
         var old = __0.CharacterData.PmcData;
         var fresh = __1.CharacterData.PmcData;
         st.SkillBackup.Clear();
-        if (SkillPresets.Plan(st, fresh.Skills?.Common, Day >= 0 && Day < 60, out var applyFresh))
+        if (
+            SkillPresets.Plan(
+                st,
+                fresh.Skills?.Common,
+                Day >= 0 && Day < SeasonLimit,
+                out var applyFresh
+            )
+        )
             applyFresh?.Invoke();
         st.Revision++;
         st.FenceBackup = null;
@@ -429,13 +441,13 @@ public class Engine(
             rank > st.Rebirth
             && st.Level >= 1
             && Day >= 0
-            && Day < 60
+            && Day < SeasonLimit
             && !st.Receipts.Contains("prestige-" + rank)
         )
             st.RebirthGifts.TryAdd(rank, st.Level);
         st.Rebirth = Math.Max(st.Rebirth, rank);
         __1.ExtensionData[key] = JsonSerializer.SerializeToElement(st);
-        if (Day >= 0 && Day < 60)
+        if (Day >= 0 && Day < SeasonLimit)
         {
             fresh.SeasonalPerks ??= new();
             foreach (var native in S2.Native(st.PerkMode, st.Perks))
@@ -524,7 +536,9 @@ public class Engine(
     const string key = "echoSeason01";
     static DateTime epoch;
     static int Elapsed => (DateTime.UtcNow.AddHours(8).Date - epoch).Days;
-    static int Day => Calendar31.Day(Elapsed);
+    static SeasonSchedule schedule = new();
+    internal static int SeasonLimit => schedule.Limit;
+    static int Day => schedule.Resolve(Elapsed).Day;
     bool infection31;
     string calendarFile;
 
@@ -613,7 +627,18 @@ public class Engine(
             System.IO.Path.GetDirectoryName(typeof(Engine).Assembly.Location),
             "start.txt"
         );
-        epoch = Calendar31.LoadEpoch(path, DateTime.UtcNow.AddHours(8).Date);
+        bool existingServer = File.Exists(path);
+        var today = DateTime.UtcNow.AddHours(8).Date;
+        epoch = existingServer ? Calendar31.LoadEpoch(path, today) : today;
+        if (saves != null)
+            schedule = SeasonSchedule.Load(
+                System.IO.Path.GetDirectoryName(path),
+                (today - epoch).Days,
+                existingServer
+            );
+        // Validate new-server settings before creating start.txt so a retry still honors StartingSeason.
+        if (!existingServer)
+            Calendar31.LoadEpoch(path, today);
         rules = PerkRules.Load(System.IO.Path.GetDirectoryName(path));
         if (saves != null)
         {
@@ -750,7 +775,11 @@ public class Engine(
             ),
             prefix: new HarmonyMethod(typeof(Engine), nameof(Insurance))
         );
-        Console.WriteLine($"[Echo] S0{1 + Calendar31.Index(Elapsed) % 4} loaded");
+        var position = schedule.Resolve(Elapsed);
+        string mode = schedule.Rotate ? $"{schedule.Duration} days" : "fixed";
+        Console.WriteLine(
+            $"[Echo] S0{1 + position.Index % 4} loaded, day {position.Day + 1}, {mode}"
+        );
         return Task.CompletedTask;
     }
 
@@ -802,13 +831,13 @@ public class Engine(
                 full.CharacterData.PmcData.Id.ToString(),
                 req,
                 result,
-                day >= 0 && day < 60,
+                day >= 0 && day < Engine.SeasonLimit,
                 room => Activate(1, room),
                 room => Activate(2, room)
             );
             if (
                 day >= 0
-                && day < 60
+                && day < Engine.SeasonLimit
                 && string.Equals(req.PlayerSide, "pmc", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrEmpty(req.Location)
                 && !string.Equals(req.Location, "sandbox_start", StringComparison.OrdinalIgnoreCase)
@@ -1158,7 +1187,7 @@ public class Engine(
         if (calendarFile == null)
             return state;
         int days = Elapsed,
-            index = Calendar31.Index(days);
+            index = schedule.Resolve(days).Index;
         return state.Advance(index, Events(days));
     }
 
@@ -1168,7 +1197,10 @@ public class Engine(
         return ext.TryGetValue(key, out var value)
             ? JsonSerializer.Deserialize<State>(value?.ToString() ?? "null")
                 ?? throw new JsonException("Empty pass profile")
-            : new();
+            : new State
+            {
+                SeasonIndex = calendarFile == null ? 0 : schedule.Resolve(Elapsed).Index,
+            };
     }
 
     // Both the UI and the raid settlement path enter here. Validate the saved
@@ -1227,7 +1259,7 @@ public class Engine(
                     }
                 );
             var picked = Read(id);
-            bool activeSeason = Day >= 0 && Day < 60;
+            bool activeSeason = Day >= 0 && Day < SeasonLimit;
             var selection = new
             {
                 Card = activeSeason ? picked.ActiveCard : 0,
@@ -1328,20 +1360,21 @@ public class Engine(
             }
             if (!UsableHistory(original31))
                 return Error("Invalid pass history / 通行证历史数据异常，请检查服务端备份");
+            int eventDay = Elapsed;
+            var current = schedule.Resolve(eventDay);
             if (req.Action == "snapshot")
             {
                 if (
-                    calendarFile != null && original31.SeasonIndex != Calendar31.Index(Elapsed)
+                    calendarFile != null && original31.SeasonIndex != current.Index
                     || original31.PerkMode != rules.Season
                 )
                     return Error("Refresh at main menu / 请返回主菜单刷新");
-                return Reply(id, original31, Day, "");
+                return Reply(id, original31, current.Day, "");
             }
-            int eventDay = Elapsed;
             var s =
                 calendarFile == null
                     ? original31
-                    : original31.Advance(Calendar31.Index(eventDay), Events(eventDay));
+                    : original31.Advance(current.Index, Events(eventDay));
             var priorSeason = original31;
             bool rollover = priorSeason.SeasonIndex < s.SeasonIndex;
             if (rollover && raid == null && req.Action != "view")
@@ -1376,14 +1409,14 @@ public class Engine(
                 else
                     s.Switch(rules.Season);
             }
-            int day = Day;
+            int day = current.Day;
             s.Roll(day);
             // Refresh today's pending reservation only. Older clients omit this field.
             bool refreshRoom =
                 raid == null
                 && req.Action == "view"
                 && day >= 0
-                && day < 60
+                && day < Engine.SeasonLimit
                 && s.OpDay == day
                 && req.LobbyRequired.HasValue
                 && req.LobbyRequired.Value != s.OpRoom
@@ -1401,7 +1434,7 @@ public class Engine(
                 item = -1,
                 count = 1;
             bool modified = raid != null || req.Action != "view";
-            if (modified && (day < 0 || day >= 60))
+            if (modified && (day < 0 || day >= SeasonLimit))
                 return Error("赛季未开放");
             if (raid != null)
             {
@@ -1959,7 +1992,8 @@ public class Engine(
             }
             var fenceId = new MongoId("579dc571d53a0658a154fbec");
             var fence = pmc.TradersInfo?.GetValueOrDefault(fenceId);
-            bool disfavored = s.PerkMode == 2 && s.Perks.Contains(42) && day >= 0 && day < 60;
+            bool disfavored =
+                s.PerkMode == 2 && s.Perks.Contains(42) && day >= 0 && day < Engine.SeasonLimit;
             bool adjust = disfavored
                 ? s.FenceBackup == null || fence?.Standing != -7
                 : s.FenceBackup != null;
@@ -2006,7 +2040,7 @@ public class Engine(
                 && raid == null
                 && !activity.IsInRaid(id);
             Action applySkills = null;
-            bool live = day >= 0 && day < 60;
+            bool live = day >= 0 && day < Engine.SeasonLimit;
             if (
                 raid == null
                 && (req.Action == "perks" || req.Action == "view" && !activity.IsInRaid(id))
@@ -2605,7 +2639,7 @@ public class Engine(
                     }),
                 weeklyEnd = new DateTimeOffset(
                     DateTime.SpecifyKind(
-                        epoch.AddDays(s.SeasonIndex * 60 + Math.Min(60, (s.Week + 1) * 7)),
+                        epoch.AddDays(Elapsed - day + Math.Min(SeasonLimit, (s.Week + 1) * 7)),
                         DateTimeKind.Unspecified
                     ),
                     TimeSpan.FromHours(8)
@@ -2638,6 +2672,7 @@ public class Engine(
                 played = s.Raids.Count > 0,
                 s,
                 day,
+                seasonLimit = schedule.Rotate ? schedule.Duration : 0,
                 balance = wallet.GetBalance(id),
                 board,
                 msg,

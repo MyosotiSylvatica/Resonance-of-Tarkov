@@ -68,6 +68,7 @@ BuildEcho Server $serverRefs @(
     'src/Server/Bazaar.cs'
     '/resource:assets/data/Bazaar.json,Bazaar.json'
     'src/Server/Rules.cs'
+    'src/Server/SeasonSchedule.cs'
 )
 & {
  $clientRefs=Get-ChildItem "$root\dotnet\*.dll" | Where-Object {$_.Name -match '^(System|netstandard|mscorlib)' -and $_.Name -notmatch 'Native'}
@@ -135,7 +136,7 @@ BuildEcho Server $serverRefs @(
   & ./tests/provision-regression.ps1
  }
  if($Package){
-  $version='1.1.5'
+  $version='1.1.6'
   $clientSource = Get-Content src/Client/Client.cs -Raw
   $serverSource = Get-Content src/Server/Server.cs -Raw
   $expected = [regex]::Escape($version)

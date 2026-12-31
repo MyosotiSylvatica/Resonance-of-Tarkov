@@ -1365,9 +1365,13 @@
       $("hero").textContent =
         "S0" +
         (sn31 + 1) +
-        "　/　剩余 " +
-        Math.max(0, 60 - data.day) +
-        " 天　/　" +
+        "　/　" +
+        (data.seasonLimit === 0
+          ? "固定赛季"
+          : "剩余 " +
+            Math.max(0, (data.seasonLimit ?? 60) - data.day) +
+            " 天") +
+        "　/　" +
         rank(s.Rp) +
         "　" +
         s.Rp +

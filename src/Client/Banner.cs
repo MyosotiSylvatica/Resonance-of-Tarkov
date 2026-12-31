@@ -15,6 +15,17 @@ using Object = UnityEngine.Object;
 
 namespace Echo;
 
+static class SeasonClock
+{
+    public static int Limit(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("seasonLimit", out var limit)
+            ? limit.GetInt32()
+            : 60;
+
+    public static bool Active(JsonElement root, int day) =>
+        day >= 0 && (Limit(root) == 0 || day < Limit(root));
+}
+
 static class Banner
 {
     internal static BepInEx.Configuration.ConfigEntry<bool> Standalone;
@@ -55,7 +66,7 @@ static class Banner
         status;
     static TMP_FontAsset font;
     internal static Font TimerTypeface => font ? font.sourceFontFile : null;
-    static (int, int, int, int, int, bool, bool, bool) last;
+    static (int, int, int, int, int, int, bool, bool, bool) last;
     static bool ready;
 
     static string L(string zh, string en, string ru) =>
@@ -327,6 +338,7 @@ static class Banner
             rp,
             level,
             day,
+            SeasonClock.Limit(root),
             CycleUI.Index,
             Language.English,
             Language.Russian,
@@ -359,18 +371,20 @@ static class Banner
         badge.enabled = badge.texture != null;
         rank.text = rp < 0 ? "—" : Dashboard.ranks[rp].Split(' ')[0];
         counter.text = level < 0 ? "-- / 100" : level + " / 100";
-        int left = 60 - day;
-        bool active = day >= 0 && day < 60;
-        time.text = active ? left.ToString() : "";
-        unit.text = active
-            ? L(
-                "天",
-                left == 1 ? "day" : "days",
-                left % 10 == 1 && left != 11 ? "день"
-                    : left % 10 is 2 or 3 or 4 && left / 10 != 1 ? "дня"
-                    : "дней"
-            )
-            : "";
+        int left = SeasonClock.Limit(root) - day;
+        bool active = SeasonClock.Active(root, day);
+        bool fixedSeason = SeasonClock.Limit(root) == 0;
+        time.text = active && !fixedSeason ? left.ToString() : "";
+        unit.text =
+            active && !fixedSeason
+                ? L(
+                    "天",
+                    left == 1 ? "day" : "days",
+                    left % 10 == 1 && left % 100 != 11 ? "день"
+                        : left % 10 is 2 or 3 or 4 && left / 10 % 10 != 1 ? "дня"
+                        : "дней"
+                )
+                : "";
         time.rectTransform.anchoredPosition = new Vector2(Language.English ? 817 : 831, -84);
         unit.rectTransform.anchoredPosition = new Vector2(
             Language.English ? 871
@@ -385,6 +399,7 @@ static class Banner
                         ? L("同步中", "Syncing", "Загрузка")
                         : L("点击刷新", "Refresh", "Обновить")
                 )
+            : active && fixedSeason ? L("固定", "Fixed", "Без срока")
             : active ? ""
             : day < 0 ? L("未开始", "Upcoming", "Скоро")
             : L("已结束", "Ended", "Завершён");
@@ -563,19 +578,23 @@ static class ClassicBanner
             Text(start, 29, span, 34, level.ToString(), 24, accent, 1);
             Text(start + span, 29, 44, 34, "/ 100", 15, dim, 1);
             int day = root.GetProperty("day").GetInt32(),
-                left = 60 - day;
+                left = SeasonClock.Limit(root) - day;
             string unit = Local(
                 "天",
                 left == 1 ? "day" : "days",
-                left % 10 == 1 && left != 11 ? "день"
-                    : left % 10 is 2 or 3 or 4 && left / 10 != 1 ? "дня"
+                left % 10 == 1 && left % 100 != 11 ? "день"
+                    : left % 10 is 2 or 3 or 4 && left / 10 % 10 != 1 ? "дня"
                     : "дней"
             );
-            if (day < 0 || day >= 60)
+            if (day >= 0 && SeasonClock.Limit(root) == 0)
+                Text(464, 26, 121, 39, Local("固定", "Fixed", "Без срока"), 17, white, 1);
+            else if (!SeasonClock.Active(root, day))
                 Text(464, 26, 121, 39, day < 0 ? "未开始" : "已结束", 17, white, 1);
             else
             {
-                int digits = left < 10 ? 18 : 36,
+                int digits = left < 10 ? 18
+                    : left < 100 ? 36
+                    : 54,
                     unitWidth = Language.English ? 47 : 22;
                 int x = 525 - (digits + unitWidth) / 2;
                 Text(x, 29, digits, 34, left.ToString(), 24, accent, 1);

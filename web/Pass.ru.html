@@ -1696,9 +1696,13 @@
       $("hero").textContent =
         "S0" +
         (sn31 + 1) +
-        "　/　Left " +
-        Math.max(0, 60 - data.day) +
-        "  days　/　" +
+        "　/　" +
+        (data.seasonLimit === 0
+          ? "Бессрочный сезон"
+          : "Осталось " +
+            Math.max(0, (data.seasonLimit ?? 60) - data.day) +
+            " дн.") +
+        "　/　" +
         rank(s.Rp) +
         "　" +
         s.Rp +

@@ -1,5 +1,28 @@
 # Changelog / 更新日志
 
+## 1.1.6 · Season controls / 赛季管理 / Управление сезонами
+
+**Update the server and all clients, including the Fika host.** Back up profiles and keep start.txt and season-settings.json. Existing servers keep their current schedule. By default the server rotates S1 → S2 → S3 → S4 → S1 every 60 days. Completing the pass is optional.
+
+- New servers can choose StartingSeason (1–4). Set SeasonDurationDays (1–365) or disable AutoRotation to keep one season open. Daily and weekly refreshes continue.
+- To switch an existing server to S3, start 1.1.6 once, stop the server, edit only SwitchToSeason to 3 in SPT_Runtime/user/mods/SPTEcho.Seasons/season-settings.json and restart. Leave Anchor intact. The request clears automatically. Choosing the current season keeps its progress and timer.
+- **A different season starts a new cycle for everyone.** The server backs up profiles and settings first. On sync, previous results are archived, seasonal XP and rank reset and permanent rewards carry over. Returning to a previous theme starts fresh.
+- The menu banner, dashboard and web panel now reflect the server schedule. Operations and perks stay active during fixed seasons.
+
+**服务端、Fika 房主和所有客户端都要更新。** 请先备份存档，保留 start.txt 和 season-settings.json。老服默认沿用原进度。每 60 天按 S1 → S2 → S3 → S4 → S1 轮换，无需打满通行证。
+
+- 新服可指定起始赛季 StartingSeason（1–4）。每季时长 SeasonDurationDays 可设为 1–365 天。关闭 AutoRotation 可固定赛季，日常和周常照常刷新。
+- 老服切换至 S3 时，先运行一次 1.1.6，再停服，将 SPT_Runtime/user/mods/SPTEcho.Seasons/season-settings.json 中的 SwitchToSeason 改为 3，保留 Anchor，重启即可。指令自动归零，指定当前赛季不会重置进度或倒计时。
+- **切换到其他赛季会让全服开启新一轮。** 服务端先备份存档和配置。玩家同步时归档原赛季成绩，重置赛季经验和段位，继承永久奖励。切回同名赛季也会重新开始。
+- 横幅、通行证和网页面板同步显示赛季状态。固定赛季超过 60 天后，特殊行动和词条仍可使用。
+
+**Обновите сервер и все клиенты, включая хост Fika.** Сделайте резервную копию профилей и сохраните start.txt и season-settings.json. Текущий график сохранится. По умолчанию сезоны сменяются каждые 60 дней в порядке S1 → S2 → S3 → S4 → S1. Завершать пропуск не нужно.
+
+- На новом сервере можно выбрать StartingSeason (1–4). Задайте SeasonDurationDays (1–365 дней) или отключите AutoRotation для бессрочного сезона. Ежедневные и еженедельные обновления продолжатся.
+- Для перехода на S3 запустите 1.1.6 один раз, остановите сервер, измените только SwitchToSeason на 3 в SPT_Runtime/user/mods/SPTEcho.Seasons/season-settings.json и запустите сервер. Не меняйте Anchor. Команда сбросится автоматически. Выбор текущего сезона сохранит прогресс и таймер.
+- **Смена сезона затронет всех игроков.** Сервер сначала сохранит копии профилей и настроек. При синхронизации результаты попадут в архив, сезонный опыт и ранг обнулятся, постоянные награды сохранятся. Возврат к прежнему сезону начнёт его заново.
+- Баннер и обе панели учитывают график сервера. В бессрочном сезоне операции и перки продолжают работать.
+
 ## 1.1.5 · Season calendar fix / 赛季日期修复
 
 Fixed “Season closed” on servers using the Thai Buddhist calendar. New installations now save the start date in the Gregorian calendar regardless of system locale.
